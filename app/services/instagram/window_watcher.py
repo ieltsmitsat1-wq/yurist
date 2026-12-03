@@ -111,7 +111,9 @@ class InstagramWindowWatcherService:
 
         import httpx
 
-        url = f"https://graph.facebook.com/{settings.INSTAGRAM_GRAPH_API_VERSION}/me/messages"
+        from app.services.instagram.graph import graph_base_url
+
+        url = f"{graph_base_url()}/{settings.INSTAGRAM_GRAPH_API_VERSION}/me/messages"
         payload = {
             "recipient": {"id": recipient_id},
             "message": {"text": text},

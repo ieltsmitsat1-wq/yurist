@@ -12,6 +12,7 @@ from app.services.group_notification_service import GroupNotificationService
 from app.services.instagram.audio_stt import MultimodalVoiceDMSkill
 from app.services.instagram.comment_to_dm import CommentToDMSkill
 from app.services.instagram.contact_capture import ContactCapture24hSkill
+from app.services.instagram.graph import graph_base_url, uses_instagram_login_token
 from app.services.instagram.human_handoff import HumanAgentHandoffSkill
 from app.services.instagram.intake_triage import LegalIntakeTriageSkill, RiskLevel
 from app.services.instagram.lead_conversion import LeadConversionSkill
@@ -82,18 +83,34 @@ class InstagramAutomationService:
             }
 
         headers = {"Authorization": f"Bearer {settings.INSTAGRAM_ACCESS_TOKEN}"}
+        is_ig_token = uses_instagram_login_token()
         result: dict[str, Any] = {
             "graph_token_configured": True,
+            "graph_token_type": "instagram_login" if is_ig_token else "facebook",
             "graph_me_status": None,
             "linked_accounts": [],
         }
+        base_url = graph_base_url()
         async with httpx.AsyncClient(timeout=10.0) as client:
             try:
                 me_response = await client.get(
-                    f"https://graph.facebook.com/{settings.INSTAGRAM_GRAPH_API_VERSION}/me",
+                    f"{base_url}/{settings.INSTAGRAM_GRAPH_API_VERSION}/me",
                     headers=headers,
+                    params={"fields": "user_id,username"} if is_ig_token else None,
                 )
                 result["graph_me_status"] = me_response.status_code
+                if is_ig_token:
+                    if me_response.status_code == 200:
+                        me_data = me_response.json()
+                        result["linked_accounts"] = [
+                            {
+                                "page_id": "",
+                                "page_name": "",
+                                "instagram_account_id": str(me_data.get("user_id") or ""),
+                                "instagram_username": str(me_data.get("username") or ""),
+                            }
+                        ]
+                    return result
 
                 accounts_response = await client.get(
                     f"https://graph.facebook.com/{settings.INSTAGRAM_GRAPH_API_VERSION}/me/accounts",
@@ -548,7 +565,7 @@ class InstagramAutomationService:
             logger.error("INSTAGRAM_ACCESS_TOKEN is not configured")
             return False
 
-        url = f"https://graph.facebook.com{endpoint}"
+        url = f"{graph_base_url()}{endpoint}"
         headers = {
             "Authorization": f"Bearer {settings.INSTAGRAM_ACCESS_TOKEN}",
             "Content-Type": "application/json",
@@ -590,7 +607,8 @@ class InstagramAutomationService:
         """Resolve the connected Instagram Business/Professional account ID from linked Facebook Pages."""
         if self._resolved_business_account_id:
             return self._resolved_business_account_id
-        if not settings.INSTAGRAM_ACCESS_TOKEN:
+        if not settings.INSTAGRAM_ACCESS_TOKEN or uses_instagram_login_token():
+            # Instagram Login tokens act as the account itself: /me/messages is the right endpoint.
             return None
 
         endpoint = (
