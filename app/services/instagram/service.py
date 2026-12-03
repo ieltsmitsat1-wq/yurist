@@ -130,6 +130,7 @@ class InstagramAutomationService:
         """Record non-sensitive webhook object and field names."""
         entries = body.get("entry") or []
         fields: list[str] = []
+        shapes: list[dict[str, Any]] = []
         for entry in entries:
             for change in entry.get("changes") or []:
                 field = str(change.get("field") or "")
@@ -137,6 +138,18 @@ class InstagramAutomationService:
                     fields.append(field)
             for event in entry.get("messaging") or []:
                 fields.append("messages")
+                message = event.get("message") or {}
+                shapes.append(
+                    {
+                        "entry_id": str(entry.get("id") or ""),
+                        "sender_id": str((event.get("sender") or {}).get("id") or ""),
+                        "recipient_id": str((event.get("recipient") or {}).get("id") or ""),
+                        "event_keys": sorted(event.keys()),
+                        "message_keys": sorted(message.keys()) if isinstance(message, dict) else [],
+                        "is_echo": bool(isinstance(message, dict) and message.get("is_echo")),
+                    }
+                )
+        self._diagnostics["last_messaging_shapes"] = shapes[-5:]
         self._diagnostics["last_webhook_object"] = str(body.get("object") or "")
         self._diagnostics["last_webhook_fields"] = list(dict.fromkeys(fields))
 
