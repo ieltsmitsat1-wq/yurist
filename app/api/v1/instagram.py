@@ -87,7 +87,12 @@ async def handle_instagram_webhook_events(
         return {"status": "ignored", "reason": "non-instagram object"}
 
     entries = body.get("entry") or []
+    own_account_id = settings.INSTAGRAM_BUSINESS_ACCOUNT_ID.strip()
     for entry in entries:
+        # Ignore events for other connected accounts (e.g. a tester's inbox) to avoid reply loops.
+        if own_account_id and str(entry.get("id") or "") != own_account_id:
+            continue
+
         # 1. Check for comment feed changes (Skill 1: Comment-to-DM)
         changes = entry.get("changes") or []
         for change in changes:

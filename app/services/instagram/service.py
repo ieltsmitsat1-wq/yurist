@@ -8,6 +8,7 @@ import httpx
 
 from app.bot.bot_instance import bot
 from app.core.config import settings
+from app.services.ai.llm_client import LLMService
 from app.services.group_notification_service import GroupNotificationService
 from app.services.instagram.audio_stt import MultimodalVoiceDMSkill
 from app.services.instagram.comment_to_dm import CommentToDMSkill
@@ -46,6 +47,7 @@ class InstagramAutomationService:
         self.persona_skill = persona_skill or UndetectablePersonaSkill()
         self.triage_skill = triage_skill or LegalIntakeTriageSkill()
         self.rag_skill = rag_skill or LexUzRAGSkill()
+        self._llm = LLMService()
         self.voice_skill = voice_skill or MultimodalVoiceDMSkill()
         self.handoff_skill = handoff_skill or HumanAgentHandoffSkill()
         self.policy_skill = policy_skill or MetaPolicyEnforcerSkill()
@@ -461,6 +463,41 @@ class InstagramAutomationService:
                 top_art.get("article", "modda"),
             )
 
+        ai_text = await self._generate_ai_answer(user_text, _rag_context)
+        if ai_text:
+            response_text = ai_text
+        else:
+            response_text = self._build_template_answer(citation, action_strategy)
+
+        # Skill 3: Sanitize outbound text to guarantee undetectable persona
+        clean_text = self.persona_skill.sanitize_outbound_text(response_text)
+
+        # Skill 2: Add phone request if user hasn't provided one yet
+        cached_phone = await redis_client.get(f"ig_user_phone:{sender_id}") if redis_client else None
+        if not cached_phone and not extracted_phone:
+            clean_text += f"\n\n{self.contact_skill.CONTACT_REQUEST_PROMPT}"
+
+        return await self._finish_inquiry(
+            sender_id, user_text, clean_text, last_inbound, redis_client, start_time,
+            db_session, db_user, _category.value, risk_level.value, _risk_score,
+        )
+
+    async def _generate_ai_answer(self, user_text: str, rag_context: str | None) -> str:
+        """Answer the client's actual question with the same LLM the Telegram bot uses."""
+        try:
+            analysis = await self._llm.analyze_legal_inquiry(
+                question=user_text,
+                language="uz",
+                rag_context=rag_context or None,
+            )
+            return str(analysis.response_text or "").strip()
+        except Exception as e:  # noqa: BLE001
+            logger.error("Instagram LLM answer failed, using template fallback: %s", e)
+            return ""
+
+    @staticmethod
+    def _build_template_answer(citation: str, action_strategy: dict[str, Any]) -> str:
+        """Fallback answer used only when the LLM is unavailable."""
         response_text = (
             f"Vaziyatingizni ko'rib chiqdim. {citation}, ushbu holatda qonuniy tartib "
             f"va huquqlaringiz himoyasi ta'minlanishi shart.\n\n"
@@ -482,15 +519,23 @@ class InstagramAutomationService:
                 "Agar sizga qo'shimcha tushuntirish yoki konsultatsiya kerak bo'lsa, "
                 "savolingizni batafsil yozib qoldirishingiz mumkin."
             )
+        return response_text
 
-        # Skill 3: Sanitize outbound text to guarantee undetectable persona
-        clean_text = self.persona_skill.sanitize_outbound_text(response_text)
-
-        # Skill 2: Add phone request if user hasn't provided one yet
-        cached_phone = await redis_client.get(f"ig_user_phone:{sender_id}") if redis_client else None
-        if not cached_phone and not extracted_phone:
-            clean_text += f"\n\n{self.contact_skill.CONTACT_REQUEST_PROMPT}"
-
+    async def _finish_inquiry(
+        self,
+        sender_id: str,
+        user_text: str,
+        clean_text: str,
+        last_inbound: float,
+        redis_client: Any | None,
+        start_time: float,
+        db_session: Any | None,
+        db_user: Any | None,
+        category: str,
+        risk_level: str,
+        risk_score: int,
+    ) -> list[str]:
+        """Send the answer and persist the inquiry with its outbound messages."""
         chunks = await self._dispatch_response_chunks(sender_id, clean_text, last_inbound, redis_client, start_time)
 
         # Database Persistence: Record inquiry and outbound messages
@@ -501,9 +546,9 @@ class InstagramAutomationService:
                     user=db_user,
                     question_text=user_text,
                     answer_text=clean_text,
-                    category=_category.value,
-                    risk_level=risk_level.value,
-                    risk_score=_risk_score,
+                    category=category,
+                    risk_level=risk_level,
+                    risk_score=risk_score,
                 )
                 for chunk in chunks:
                     await InstagramPersistenceService.record_outbound_message(
