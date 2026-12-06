@@ -309,6 +309,31 @@ async def test_access_service_methods():
 
 
 @pytest.mark.asyncio
+async def test_instagram_role_assignment():
+    """Instagram accounts can be made lawyer/admin, changed and turned back into clients."""
+    from app.services.access_service import AccessService
+
+    async with TestingSessionLocal() as session:
+        assert await AccessService.get_active_instagram_role(session, "ig-1") is None
+
+        access = await AccessService.set_instagram_role(session, "ig-1", "lawyer", "Ali")
+        assert access is not None and access.telegram_id is None
+        assert await AccessService.get_active_instagram_role(session, "ig-1") == "lawyer"
+
+        await AccessService.set_instagram_role(session, "ig-1", "admin", "")
+        assert await AccessService.get_active_instagram_role(session, "ig-1") == "admin"
+
+        # Instagram-only rows must not leak None into Telegram notification lists
+        assert None not in await AccessService.get_active_admin_ids(session)
+
+        with pytest.raises(ValueError):
+            await AccessService.set_instagram_role(session, "ig-1", "group", "")
+
+        assert await AccessService.set_instagram_role(session, "ig-1", None, "") is None
+        assert await AccessService.get_active_instagram_role(session, "ig-1") is None
+
+
+@pytest.mark.asyncio
 async def test_lawyer_table_unlimited_questions_for_existing_user():
     """Test that existing regular users promoted to lawyers in settings table get unlimited messages."""
     from app.services.access_service import AccessService

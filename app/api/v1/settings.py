@@ -84,7 +84,8 @@ class SystemAccessResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
-    telegram_id: int
+    telegram_id: int | None = None
+    instagram_id: str | None = None
     role: str
     name: str
     description: str | None = None
@@ -96,7 +97,8 @@ class SystemAccessResponse(BaseModel):
 
 
 class SystemAccessCreate(BaseModel):
-    telegram_id: int
+    telegram_id: int | None = None
+    instagram_id: str | None = None
     role: str = "lawyer"  # lawyer, group, admin
     name: str
     description: str | None = None
@@ -108,6 +110,7 @@ class SystemAccessCreate(BaseModel):
 
 class SystemAccessUpdate(BaseModel):
     telegram_id: int | None = None
+    instagram_id: str | None = None
     role: str | None = None
     name: str | None = None
     description: str | None = None
@@ -136,6 +139,7 @@ async def create_system_access(
         return await AccessService.create(
             session=session,
             telegram_id=payload.telegram_id,
+            instagram_id=payload.instagram_id,
             role=payload.role,
             name=payload.name,
             description=payload.description,
@@ -187,6 +191,28 @@ async def update_system_access(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Failed to update access entry: {e}",
         )
+
+
+class InstagramRoleUpdate(BaseModel):
+    role: str | None = None  # "lawyer", "admin" or null to make the account a regular client
+    name: str = ""
+
+
+@router.put("/instagram-roles/{instagram_id}")
+async def set_instagram_role(
+    instagram_id: str,
+    payload: InstagramRoleUpdate,
+    session: AsyncSession = Depends(get_db_session),  # noqa: B008
+) -> dict[str, Any]:
+    """Assign or remove a team role for an Instagram account (used from the inbox)."""
+    role = (payload.role or "").strip() or None
+    try:
+        access = await AccessService.set_instagram_role(
+            session, instagram_id.strip(), role, payload.name.strip()
+        )
+    except ValueError as val_err:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(val_err))
+    return {"instagram_id": instagram_id, "role": access.role if access else None}
 
 
 @router.delete("/access/{access_id}")

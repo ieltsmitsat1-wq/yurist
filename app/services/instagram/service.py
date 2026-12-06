@@ -8,6 +8,7 @@ import httpx
 
 from app.bot.bot_instance import bot
 from app.core.config import settings
+from app.services.access_service import AccessService
 from app.services.ai.llm_client import LLMService
 from app.services.group_notification_service import GroupNotificationService
 from app.services.instagram.audio_stt import MultimodalVoiceDMSkill
@@ -238,6 +239,10 @@ class InstagramAutomationService:
             if is_paused:
                 logger.info("AI is paused for user %s due to lawyer takeover. Skipping", sender_id)
                 return []
+
+        # Team members (lawyer/admin) on Instagram are not clients: log the message, no AI reply
+        if db_session is not None and await self._is_team_member(sender_id, message_data, db_session):
+            return []
 
         # Skill 2: Update 24h inbound activity window
         last_inbound = await self.contact_skill.update_inbound_activity(sender_id, redis_client)
@@ -481,6 +486,37 @@ class InstagramAutomationService:
             sender_id, user_text, clean_text, last_inbound, redis_client, start_time,
             db_session, db_user, _category.value, risk_level.value, _risk_score,
         )
+
+    async def _is_team_member(
+        self, sender_id: str, message_data: dict[str, Any], db_session: Any
+    ) -> bool:
+        """Return True (after saving the message) when the sender has a lawyer/admin role."""
+        try:
+            role = await AccessService.get_active_instagram_role(db_session, sender_id)
+        except Exception as e:  # noqa: BLE001
+            logger.error("Instagram role lookup failed for %s: %s", sender_id, e)
+            return False
+        if role is None:
+            return False
+
+        logger.info("Instagram sender %s has role %s; skipping client automation", sender_id, role)
+        text = str(message_data.get("text") or "")
+        if text:
+            try:
+                db_user = await InstagramPersistenceService.get_or_create_user(
+                    session=db_session, instagram_id=sender_id
+                )
+                await InstagramPersistenceService.record_inbound_message(
+                    session=db_session,
+                    user=db_user,
+                    text=text,
+                    message_type="text",
+                    instagram_message_id=str(message_data.get("mid") or ""),
+                )
+                await db_session.commit()
+            except Exception as e:  # noqa: BLE001
+                logger.error("DB error recording team member message: %s", e)
+        return True
 
     async def _generate_ai_answer(self, user_text: str, rag_context: str | None) -> str:
         """Answer the client's actual question with the same LLM the Telegram bot uses."""

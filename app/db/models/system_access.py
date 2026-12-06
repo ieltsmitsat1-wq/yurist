@@ -19,7 +19,9 @@ class SystemAccess(Base, TimestampMixin):
         super().__init__(**kw)
 
     id: Mapped[int] = mapped_column(PK_BIGINT, primary_key=True, autoincrement=True)
-    telegram_id: Mapped[int] = mapped_column(BigInteger, unique=True, index=True, nullable=False)
+    telegram_id: Mapped[int | None] = mapped_column(BigInteger, unique=True, index=True, nullable=True)
+    # Instagram-scoped user ID (IGSID) for team members who work through Instagram
+    instagram_id: Mapped[str | None] = mapped_column(String(100), unique=True, index=True, nullable=True)
     role: Mapped[str] = mapped_column(String(50), nullable=False, default="lawyer")  # "lawyer", "group", "admin"
     name: Mapped[str] = mapped_column(String(255), nullable=False)
     description: Mapped[str | None] = mapped_column(Text, nullable=True)

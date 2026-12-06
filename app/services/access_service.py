@@ -11,6 +11,9 @@ from app.db.models.system_access import SystemAccess
 
 logger = logging.getLogger(__name__)
 
+# Roles that can be given to an Instagram account ("group" is Telegram-only)
+INSTAGRAM_ROLES = ("lawyer", "admin")
+
 
 class AccessService:
     """Manages role-based access for multiple lawyers, notification groups, and admin users."""
@@ -23,7 +26,7 @@ class AccessService:
             SystemAccess.is_active.is_(True),
         )
         res = await session.execute(stmt)
-        lawyer_ids = set(res.scalars().all())
+        lawyer_ids = {tg_id for tg_id in res.scalars().all() if tg_id is not None}
 
         if settings.LAWYER_TELEGRAM_ID:
             lawyer_ids.add(settings.LAWYER_TELEGRAM_ID)
@@ -38,7 +41,7 @@ class AccessService:
             SystemAccess.is_active.is_(True),
         )
         res = await session.execute(stmt)
-        admin_ids = set(res.scalars().all())
+        admin_ids = {tg_id for tg_id in res.scalars().all() if tg_id is not None}
 
         if settings.ADMIN_TELEGRAM_IDS:
             for item in settings.ADMIN_TELEGRAM_IDS.split(","):
@@ -56,7 +59,7 @@ class AccessService:
             SystemAccess.is_active.is_(True),
         )
         res = await session.execute(stmt)
-        group_ids = list(res.scalars().all())
+        group_ids = [tg_id for tg_id in res.scalars().all() if tg_id is not None]
 
         if settings.ADMIN_GROUP_ID and settings.ADMIN_GROUP_ID not in group_ids:
             group_ids.append(settings.ADMIN_GROUP_ID)
@@ -119,13 +122,64 @@ class AccessService:
             col.is_not(None),
         )
         res = await session.execute(stmt)
-        return [(row[0], int(row[1])) for row in res.all() if row[1] is not None]
+        return [(row[0], int(row[1])) for row in res.all() if row[0] is not None and row[1] is not None]
+
+    @classmethod
+    async def get_by_instagram_id(
+        cls, session: AsyncSession, instagram_id: str
+    ) -> SystemAccess | None:
+        """Fetch system access record by Instagram-scoped user ID."""
+        stmt = select(SystemAccess).where(SystemAccess.instagram_id == instagram_id)
+        res = await session.execute(stmt)
+        return res.scalar_one_or_none()
+
+    @classmethod
+    async def get_active_instagram_role(
+        cls, session: AsyncSession, instagram_id: str
+    ) -> str | None:
+        """Return the active team role (lawyer/admin) of an Instagram user, or None for clients."""
+        access = await cls.get_by_instagram_id(session, instagram_id)
+        if access is None or not access.is_active:
+            return None
+        return access.role
+
+    @classmethod
+    async def set_instagram_role(
+        cls,
+        session: AsyncSession,
+        instagram_id: str,
+        role: str | None,
+        name: str,
+    ) -> SystemAccess | None:
+        """Assign, change or remove (role=None) the team role of an Instagram user."""
+        if role is not None and role not in INSTAGRAM_ROLES:
+            raise ValueError(f"Instagram uchun rol faqat {', '.join(INSTAGRAM_ROLES)} bo'lishi mumkin")
+
+        access = await cls.get_by_instagram_id(session, instagram_id)
+        if role is None:
+            if access is not None:
+                await session.delete(access)
+                await session.commit()
+            return None
+
+        if access is None:
+            access = SystemAccess(instagram_id=instagram_id, role=role, name=name or "Instagram", is_active=True)
+            session.add(access)
+        else:
+            access.role = role
+            access.is_active = True
+            if name:
+                access.name = name
+        await session.commit()
+        await session.refresh(access)
+        logger.info("Set Instagram role: InstagramID=%s, Role=%s", instagram_id, role)
+        return access
 
     @classmethod
     async def create(
         cls,
         session: AsyncSession,
-        telegram_id: int,
+        telegram_id: int | None,
         name: str,
         role: str = "lawyer",
         description: str | None = None,
@@ -133,14 +187,20 @@ class AccessService:
         lead_topic_id: int | None = None,
         contact_topic_id: int | None = None,
         payment_topic_id: int | None = None,
+        instagram_id: str | None = None,
     ) -> SystemAccess:
-        """Create new system access record."""
-        existing = await cls.get_by_telegram_id(session, telegram_id)
-        if existing:
+        """Create new system access record keyed by a Telegram ID or an Instagram ID."""
+        instagram_id = (instagram_id or "").strip() or None
+        if telegram_id is None and instagram_id is None:
+            raise ValueError("Telegram ID yoki Instagram ID kiritilishi shart!")
+        if telegram_id is not None and await cls.get_by_telegram_id(session, telegram_id):
             raise ValueError(f"Telegram ID {telegram_id} allaqachon mavjud!")
+        if instagram_id is not None and await cls.get_by_instagram_id(session, instagram_id):
+            raise ValueError(f"Instagram ID {instagram_id} allaqachon mavjud!")
 
         access = SystemAccess(
             telegram_id=telegram_id,
+            instagram_id=instagram_id,
             role=role,
             name=name,
             description=description,
@@ -154,15 +214,15 @@ class AccessService:
         await session.refresh(access)
 
         # Synchronize lawyer status for existing user record
-        if role == "lawyer" and is_active:
+        if role == "lawyer" and is_active and telegram_id is not None:
             from app.services.user_service import UserService
 
             await UserService.sync_lawyer_status(session, telegram_id, is_active_lawyer=True)
 
         logger.info(
-            "Created system access record: ID=%d, TelegramID=%d, Role=%s, Name=%s",
+            "Created system access record: ID=%d, TelegramID=%s, Role=%s, Name=%s",
             access.id,
-            access.telegram_id,
+            access.telegram_id or access.instagram_id,
             access.role,
             access.name,
         )
@@ -181,7 +241,7 @@ class AccessService:
             return None
 
         # If telegram_id is updated, ensure uniqueness
-        if "telegram_id" in fields and fields["telegram_id"] != access.telegram_id:
+        if fields.get("telegram_id") is not None and fields["telegram_id"] != access.telegram_id:
             existing = await cls.get_by_telegram_id(session, fields["telegram_id"])
             if existing and existing.id != access_id:
                 raise ValueError(f"Telegram ID {fields['telegram_id']} boshqa yozuvda mavjud!")
@@ -199,11 +259,11 @@ class AccessService:
         # Synchronize lawyer status if lawyer role or status was affected
         from app.services.user_service import UserService
 
-        if access.role == "lawyer":
+        if access.role == "lawyer" and access.telegram_id is not None:
             await UserService.sync_lawyer_status(
                 session, access.telegram_id, is_active_lawyer=access.is_active
             )
-        elif old_role == "lawyer":
+        elif old_role == "lawyer" and old_tg_id is not None:
             still_lawyer = await cls.is_lawyer(session, old_tg_id)
             if not still_lawyer:
                 await UserService.sync_lawyer_status(session, old_tg_id, is_active_lawyer=False)
@@ -224,7 +284,7 @@ class AccessService:
         await session.delete(access)
         await session.commit()
 
-        if was_lawyer:
+        if was_lawyer and tg_id is not None:
             from app.services.user_service import UserService
 
             still_lawyer = await cls.is_lawyer(session, tg_id)

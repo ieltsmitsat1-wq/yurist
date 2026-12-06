@@ -75,6 +75,23 @@ async def init_database() -> None:
             except Exception as exc:  # noqa: BLE001
                 logger.debug("Column %s.%s migration note: %s", tbl, col, exc)
 
+        # Instagram roles: system_access rows may now be keyed by instagram_id instead of telegram_id
+        if "postgres" in settings.DATABASE_URL:
+            for stmt in (
+                "ALTER TABLE system_access ADD COLUMN IF NOT EXISTS instagram_id VARCHAR(100)",
+                "ALTER TABLE system_access ALTER COLUMN telegram_id DROP NOT NULL",
+                "CREATE UNIQUE INDEX IF NOT EXISTS ix_system_access_instagram_id ON system_access (instagram_id)",
+            ):
+                try:
+                    await conn.execute(text(stmt))
+                except Exception as exc:  # noqa: BLE001
+                    logger.debug("system_access instagram migration note: %s", exc)
+        else:
+            try:
+                await conn.execute(text("ALTER TABLE system_access ADD COLUMN instagram_id VARCHAR(100)"))
+            except Exception as exc:  # noqa: BLE001
+                logger.debug("system_access instagram_id column note: %s", exc)
+
         try:
             if "postgres" in settings.DATABASE_URL:
                 await conn.execute(text("ALTER TABLE services ALTER COLUMN price TYPE VARCHAR(100) USING price::text"))

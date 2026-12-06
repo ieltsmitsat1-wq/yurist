@@ -409,7 +409,8 @@ export const updatePrompts = (prompts: Prompts) =>
 // System Access Management (Lawyers, Groups, Admins)
 export interface SystemAccessItem {
   id: number;
-  telegram_id: number;
+  telegram_id: number | null;
+  instagram_id?: string | null;
   role: "lawyer" | "group" | "admin";
   name: string;
   description: string | null;
@@ -424,7 +425,8 @@ export const getSystemAccessList = (role?: string) =>
   fetchApi<SystemAccessItem[]>(`/settings/access${role ? `?role=${role}` : ""}`);
 
 export const createSystemAccess = (data: {
-  telegram_id: number;
+  telegram_id?: number | null;
+  instagram_id?: string | null;
   role: "lawyer" | "group" | "admin";
   name: string;
   description?: string | null;
@@ -446,6 +448,14 @@ export const updateSystemAccess = (
     method: "PUT",
     body: JSON.stringify(data),
   });
+
+export type InstagramRole = "lawyer" | "admin" | null;
+
+export const setInstagramRole = (instagramId: string, role: InstagramRole, name = "") =>
+  fetchApi<{ instagram_id: string; role: InstagramRole }>(
+    `/settings/instagram-roles/${encodeURIComponent(instagramId)}`,
+    { method: "PUT", body: JSON.stringify({ role, name }) }
+  );
 
 export const deleteSystemAccess = (id: number) =>
   fetchApi<{ ok: boolean }>(`/settings/access/${id}`, {

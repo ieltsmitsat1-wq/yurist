@@ -155,7 +155,7 @@ export default function SettingsPage() {
     setEditingAccess(item);
     setAccessError(null);
     setAccessForm({
-      telegram_id: item.telegram_id.toString(),
+      telegram_id: item.telegram_id?.toString() ?? "",
       role: item.role,
       name: item.name,
       description: item.description || "",
@@ -172,8 +172,10 @@ export default function SettingsPage() {
     setAccessSaving(true);
     setAccessError(null);
 
-    const tgId = Number(accessForm.telegram_id.trim());
-    if (isNaN(tgId) || tgId === 0) {
+    const isInstagramEntry = Boolean(editingAccess?.instagram_id);
+    const tgRaw = accessForm.telegram_id.trim();
+    const tgId: number | null = isInstagramEntry && !tgRaw ? null : Number(tgRaw);
+    if (tgId !== null && (isNaN(tgId) || tgId === 0)) {
       setAccessError("To'g'ri Telegram ID raqamini kiriting!");
       setAccessSaving(false);
       return;
@@ -680,7 +682,7 @@ export default function SettingsPage() {
                         )}
                       </td>
                       <td className="px-4 py-3.5 font-mono text-xs text-slate-700 bg-slate-50/70 rounded-md">
-                        {item.telegram_id}
+                        {item.telegram_id ?? `Instagram: ${item.instagram_id}`}
                       </td>
                       <td className="px-4 py-3.5 text-xs text-slate-500 max-w-xs truncate">
                         {item.description || "—"}
@@ -756,7 +758,7 @@ export default function SettingsPage() {
 
                   <div>
                     <h3 className="font-semibold text-slate-900 text-sm">{item.name}</h3>
-                    <p className="text-xs font-mono text-slate-500 mt-0.5">ID: {item.telegram_id}</p>
+                    <p className="text-xs font-mono text-slate-500 mt-0.5">{item.telegram_id !== null ? `ID: ${item.telegram_id}` : `Instagram: ${item.instagram_id}`}</p>
                     {item.role === "group" && (
                       <div className="flex flex-wrap items-center gap-1.5 mt-2">
                         {item.lead_topic_id && (
@@ -1142,7 +1144,7 @@ export default function SettingsPage() {
                 </label>
                 <input
                   type="text"
-                  required
+                  required={!editingAccess?.instagram_id}
                   value={accessForm.telegram_id}
                   onChange={(e) => setAccessForm({ ...accessForm, telegram_id: e.target.value })}
                   placeholder="Shaxs uchun: 6236820733 | Guruh uchun: -1001234567890"

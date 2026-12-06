@@ -7,8 +7,10 @@ import {
   getDialogs,
   getMessages,
   getReceiptImageBlob,
+  getSystemAccessList,
   getTransactions,
   sendLawyerMessage,
+  setInstagramRole,
   updateLeadProfile,
   type Dialog,
   type ChatMessageItem as Message,
@@ -30,6 +32,14 @@ const LEAD_STATUSES = [
   { value: "closed_won", label: "Muvaffaqiyatli" },
   { value: "lost", label: "Yo‘qotildi" },
 ] as const;
+
+const TEAM_ROLES = [
+  { value: "client", label: "Mijoz" },
+  { value: "lawyer", label: "Yurist" },
+  { value: "admin", label: "Admin" },
+] as const;
+
+type RoleValue = (typeof TEAM_ROLES)[number]["value"];
 
 const PAYMENT_STATUS_LABELS: Record<string, string> = {
   pending: "Tasdiqlash kutilmoqda",
@@ -60,6 +70,9 @@ export default function ChatsPage() {
   const [profileName, setProfileName] = useState("");
   const [profilePhone, setProfilePhone] = useState("");
   const [profileStatus, setProfileStatus] = useState("new");
+  // null = role not touched; the shown role then comes from the loaded access list
+  const [roleDraft, setRoleDraft] = useState<RoleValue | null>(null);
+  const [instagramRoles, setInstagramRoles] = useState<Record<string, "lawyer" | "admin">>({});
   const [savingProfile, setSavingProfile] = useState(false);
   const [loadingDialogs, setLoadingDialogs] = useState(true);
   const [loadingTransactions, setLoadingTransactions] = useState(true);
@@ -87,6 +100,21 @@ export default function ChatsPage() {
       }
     } catch (error) {
       console.debug("Silent dialog poll failed:", error);
+    }
+  }
+
+  async function fetchInstagramRoles() {
+    try {
+      const items = await getSystemAccessList();
+      const map: Record<string, "lawyer" | "admin"> = {};
+      for (const item of items || []) {
+        if (item.instagram_id && item.is_active && (item.role === "lawyer" || item.role === "admin")) {
+          map[item.instagram_id] = item.role;
+        }
+      }
+      setInstagramRoles(map);
+    } catch (error) {
+      console.error("Failed to fetch Instagram roles:", error);
     }
   }
 
@@ -135,6 +163,7 @@ export default function ChatsPage() {
       setProfileName(dialog.full_name || "");
       setProfilePhone(dialog.phone_number || "");
       setProfileStatus(dialog.lead_status || "new");
+      setRoleDraft(null);
     }
     setSelectedUserId(userId);
     setShowMessages(true);
@@ -150,6 +179,22 @@ export default function ChatsPage() {
         phone_number: profilePhone.trim(),
         lead_status: profileStatus,
       });
+      const instagramId = dialogs.find((d) => d.user_id === selectedUserId)?.instagram_id;
+      const currentRole = (instagramId && instagramRoles[instagramId]) || "client";
+      if (instagramId && roleDraft !== null && roleDraft !== currentRole) {
+        const result = await setInstagramRole(
+          instagramId,
+          roleDraft === "client" ? null : roleDraft,
+          profileName.trim()
+        );
+        setInstagramRoles((previous) => {
+          const next = { ...previous };
+          if (result.role) next[instagramId] = result.role;
+          else delete next[instagramId];
+          return next;
+        });
+        setRoleDraft(null);
+      }
       setDialogs((previous) =>
         previous.map((dialog) =>
           dialog.user_id === selectedUserId
@@ -213,6 +258,7 @@ export default function ChatsPage() {
         void fetchMessages(requestedUserId);
       }
       void fetchTransactions();
+      void fetchInstagramRoles();
     }, 0);
     const timer = setInterval(() => {
       fetchDialogsSilently();
@@ -269,6 +315,9 @@ export default function ChatsPage() {
   }, [selectedUserId]);
 
   const selectedDialog = dialogs.find((d) => d.user_id === selectedUserId);
+  const profileRole: RoleValue =
+    roleDraft ??
+    ((selectedDialog?.instagram_id && instagramRoles[selectedDialog.instagram_id]) || "client");
   const selectedTransactions = transactions
     .filter((transaction) => transaction.user_id === selectedUserId)
     .sort(
@@ -583,6 +632,27 @@ export default function ChatsPage() {
                     ))}
                   </select>
                 </div>
+                {selectedPlatformIsInstagram && selectedDialog.instagram_id && (
+                  <div>
+                    <span className="mb-1 block text-slate-400">Rol</span>
+                    <select
+                      value={profileRole}
+                      onChange={(event) => setRoleDraft(event.target.value as RoleValue)}
+                      className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 font-medium text-slate-800"
+                    >
+                      {TEAM_ROLES.map((role) => (
+                        <option key={role.value} value={role.value}>
+                          {role.label}
+                        </option>
+                      ))}
+                    </select>
+                    {profileRole !== "client" && (
+                      <p className="mt-1 text-[10px] text-slate-400">
+                        Bot bu akkauntga mijoz sifatida javob bermaydi
+                      </p>
+                    )}
+                  </div>
+                )}
                 <button
                   type="button"
                   onClick={handleSaveProfile}
