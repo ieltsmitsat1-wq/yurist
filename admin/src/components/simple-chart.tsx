@@ -3,7 +3,7 @@
 import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from "recharts";
 
 interface SimpleChartProps {
-  data: { date: string; [key: string]: any }[];
+  data: { date: string; [key: string]: string | number }[];
   dataKey: string;
   color: string;
 }

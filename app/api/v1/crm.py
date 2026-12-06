@@ -1,5 +1,6 @@
 """Legal CRM endpoints for web dashboard and lawyer intake pipeline."""
 
+import logging
 from datetime import UTC, datetime
 from typing import Annotated, Any
 
@@ -8,17 +9,28 @@ from pydantic import BaseModel
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.redis import get_redis_client
 from app.db.models.appointment import Appointment
 from app.db.models.inquiry import Inquiry
+from app.db.models.service import Service
 from app.db.models.user import User
 from app.db.session import get_db_session
 
 router = APIRouter(prefix="/crm", tags=["crm"])
+logger = logging.getLogger(__name__)
 
 
 class InquiryApprovalRequest(BaseModel):
     final_response: str
     lawyer_id: int | None = None
+    send_to_client: bool = False
+
+
+APPOINTMENT_STATUSES = ("pending_payment", "confirmed", "completed", "cancelled")
+
+
+class AppointmentStatusUpdate(BaseModel):
+    status: str
 
 
 @router.get("/leads")
@@ -92,25 +104,54 @@ async def list_appointments(
     status_filter: str | None = None,
     limit: int = 50,
 ) -> list[dict[str, Any]]:
-    """List scheduled consultation appointments."""
-    stmt = select(Appointment).order_by(Appointment.scheduled_at.desc()).limit(limit)
+    """List scheduled consultation appointments with client and service details."""
+    stmt = (
+        select(Appointment, User, Service)
+        .join(User, Appointment.user_id == User.id)
+        .outerjoin(Service, Appointment.service_id == Service.id)
+        .order_by(Appointment.scheduled_at.desc())
+        .limit(limit)
+    )
     if status_filter:
         stmt = stmt.where(Appointment.status == status_filter)
     res = await session.execute(stmt)
-    appointments = res.scalars().all()
 
     return [
         {
             "id": appt.id,
             "user_id": appt.user_id,
             "service_id": appt.service_id,
+            "service_title": service.title_uz if service else None,
+            "client_name": user.full_name,
+            "phone_number": user.phone_number,
+            "platform": user.platform,
             "appointment_type": appt.appointment_type,
             "scheduled_at": appt.scheduled_at.isoformat() if appt.scheduled_at else None,
             "status": appt.status,
             "created_at": appt.created_at.isoformat() if appt.created_at else None,
         }
-        for appt in appointments
+        for appt, user, service in res.all()
     ]
+
+
+@router.put("/appointments/{appointment_id}/status")
+async def update_appointment_status(
+    appointment_id: int,
+    payload: AppointmentStatusUpdate,
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+) -> dict[str, Any]:
+    """Move an appointment through its lifecycle (confirmed, completed, cancelled)."""
+    if payload.status not in APPOINTMENT_STATUSES:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Noto'g'ri holat. Ruxsat etilgan: {', '.join(APPOINTMENT_STATUSES)}",
+        )
+    appt = await session.get(Appointment, appointment_id)
+    if not appt:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Appointment not found")
+    appt.status = payload.status
+    await session.commit()
+    return {"ok": True, "id": appt.id, "status": appt.status}
 
 
 @router.post("/inquiries/{inquiry_id}/approve")
@@ -118,6 +159,7 @@ async def approve_inquiry(
     inquiry_id: int,
     payload: InquiryApprovalRequest,
     session: Annotated[AsyncSession, Depends(get_db_session)],
+    redis_client: Annotated[Any, Depends(get_redis_client)],
 ) -> dict[str, Any]:
     """Lawyer approves or edits an AI draft legal response."""
     final_response = payload.final_response.strip()
@@ -140,11 +182,37 @@ async def approve_inquiry(
     await session.commit()
     await session.refresh(inquiry)
 
+    delivered = False
+    delivery_error: str | None = None
+    if payload.send_to_client:
+        delivered, delivery_error = await _deliver_to_client(
+            session, inquiry.user_id, final_response, redis_client
+        )
+
     return {
         "ok": True,
         "inquiry_id": inquiry.id,
         "status": inquiry.status,
+        "delivered": delivered,
+        "delivery_error": delivery_error,
     }
+
+
+async def _deliver_to_client(
+    session: AsyncSession, user_id: int, text: str, redis_client: Any
+) -> tuple[bool, str | None]:
+    """Send a lawyer-approved answer to the client's Telegram or Instagram chat."""
+    from app.bot.bot_instance import bot
+    from app.services.chat_service import ChatService
+
+    try:
+        await ChatService.send_lawyer_reply(
+            session=session, bot=bot, user_id=user_id, text=text, redis_client=redis_client
+        )
+        return True, None
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("Approved answer delivery failed for user %d: %s", user_id, exc)
+        return False, str(exc)
 
 
 class LeadStatusUpdate(BaseModel):

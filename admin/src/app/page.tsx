@@ -7,6 +7,8 @@ import {
   getRiskBreakdown,
   getUsersChart,
   getInquiriesChart,
+  getRevenueChart,
+  type RevenuePoint,
   type DashboardStats,
   type PipelineItem,
   type RiskItem,
@@ -22,25 +24,29 @@ export default function DashboardPage() {
   const [risks, setRisks] = useState<RiskItem[]>([]);
   const [usersChart, setUsersChart] = useState<ChartPoint[]>([]);
   const [inquiriesChart, setInquiriesChart] = useState<ChartPoint[]>([]);
+  const [revenueChart, setRevenueChart] = useState<RevenuePoint[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     async function load() {
       try {
-        const [s, p, r, uc, ic] = await Promise.all([
+        const [s, p, r, uc, ic, rc] = await Promise.all([
           getDashboardStats(),
           getLeadPipeline(),
           getRiskBreakdown(),
           getUsersChart(30),
           getInquiriesChart(30),
+          getRevenueChart(30),
         ]);
         setStats(s);
         setPipeline(p);
         setRisks(r);
         setUsersChart(uc);
         setInquiriesChart(ic);
+        setRevenueChart(rc);
       } catch (err) {
-        console.error("Dashboard load error:", err);
+        setError(err instanceof Error ? err.message : "Ma'lumotlarni yuklab bo'lmadi");
       } finally {
         setLoading(false);
       }
@@ -61,8 +67,14 @@ export default function DashboardPage() {
       {/* Header */}
       <div>
         <h1 className="text-2xl font-bold text-slate-900">Dashboard</h1>
-        <p className="text-sm text-slate-500 mt-1">Yurist LegalTech umumiy ko'rsatkichlar</p>
+        <p className="text-sm text-slate-500 mt-1">Yurist LegalTech umumiy ko&apos;rsatkichlar</p>
       </div>
+
+      {error && (
+        <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+          Dashboard yuklanmadi: {error}
+        </div>
+      )}
 
       {/* Stats Cards */}
       {stats && (
@@ -105,9 +117,19 @@ export default function DashboardPage() {
           <SimpleChart data={usersChart} dataKey="count" color="#6366f1" />
         </div>
         <div className="bg-white rounded-xl border border-slate-200 p-6 hover:shadow-md transition-shadow">
-          <h3 className="text-sm font-semibold text-slate-700 mb-4">📊 So'rovlar (30 kun)</h3>
+          <h3 className="text-sm font-semibold text-slate-700 mb-4">📊 So&apos;rovlar (30 kun)</h3>
           <SimpleChart data={inquiriesChart} dataKey="count" color="#3b82f6" />
         </div>
+      </div>
+
+      <div className="bg-white rounded-xl border border-slate-200 p-6 hover:shadow-md transition-shadow">
+        <div className="mb-4 flex items-baseline justify-between">
+          <h3 className="text-sm font-semibold text-slate-700">💰 Daromad (30 kun)</h3>
+          <span className="text-sm font-semibold text-emerald-600">
+            {formatCurrency(revenueChart.reduce((sum, p) => sum + Number(p.revenue || 0), 0))}
+          </span>
+        </div>
+        <SimpleChart data={revenueChart} dataKey="revenue" color="#10b981" />
       </div>
 
       {/* Pipeline & Risk */}

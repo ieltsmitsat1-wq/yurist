@@ -115,6 +115,13 @@ async def update_transaction_status(
     await session.commit()
     await session.refresh(tx)
 
+    if old_status != "completed" and tx.payment_status == "completed":
+        from app.services.lead_automation import on_payment_confirmed
+
+        await on_payment_confirmed(session, tx.user_id, tx.amount)
+        await session.commit()
+        await session.refresh(tx)
+
     # Notify user via Telegram if status changed
     if old_status != tx.payment_status:
         user_stmt = select(User).where(User.id == tx.user_id)

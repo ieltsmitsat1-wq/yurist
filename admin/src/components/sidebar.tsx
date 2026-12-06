@@ -3,12 +3,20 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { removeToken } from "@/lib/api";
+import ThemeToggle from "./theme-toggle";
 
 const NAV_ITEMS = [
+  { href: "/guide", label: "CRM qo'llanma (vaqtinchalik)", icon: "📖" },
   { href: "/", label: "Dashboard", icon: "📊" },
+  { href: "/today", label: "Bugun", icon: "☀️" },
+  { href: "/crm", label: "CRM Pipeline", icon: "🗂️" },
+  { href: "/tasks", label: "Vazifalar", icon: "✅" },
+  { href: "/matters", label: "Ishlar va muddatlar", icon: "⚖️" },
+  { href: "/reports", label: "CRM Hisobotlar", icon: "📈" },
   { href: "/leads", label: "Leadlar (CRM)", icon: "👥" },
   { href: "/chats", label: "Xabarlar (Inbox)", icon: "✉️" },
   { href: "/inquiries", label: "Tasdiqlash navbati", icon: "⚖️" },
+  { href: "/appointments", label: "Uchrashuvlar", icon: "📅" },
   { href: "/services", label: "Xizmatlar", icon: "📋" },
   { href: "/transactions", label: "To'lovlar", icon: "💰" },
   { href: "/referrals", label: "Referral", icon: "🔗" },
@@ -37,10 +45,10 @@ export default function Sidebar({ onClose }: { onClose?: () => void }) {
           <div className="w-8 h-8 bg-indigo-600 rounded-lg flex items-center justify-center">
             <span className="text-white text-sm font-bold">⚖️</span>
           </div>
-          <span className="max-w-0 overflow-hidden whitespace-nowrap text-lg font-bold text-slate-900 md:opacity-0 md:invisible transition-all duration-200 md:group-hover:max-w-20 md:group-hover:opacity-100 md:group-hover:visible">
+          <span className="max-w-0 overflow-hidden whitespace-nowrap text-lg font-bold text-slate-900 md:opacity-0 md:invisible transition-all duration-300 ease-out md:group-hover:delay-150 md:group-hover:max-w-20 md:group-hover:opacity-100 md:group-hover:visible">
             Yurist
           </span>
-          <span className="max-w-0 overflow-hidden whitespace-nowrap text-[10px] bg-indigo-100 text-indigo-700 px-0 py-0 rounded font-semibold tracking-wide uppercase md:opacity-0 md:invisible transition-all duration-200 md:group-hover:max-w-14 md:group-hover:px-1.5 md:group-hover:py-0.5 md:group-hover:opacity-100 md:group-hover:visible">
+          <span className="max-w-0 overflow-hidden whitespace-nowrap text-[10px] bg-indigo-100 text-indigo-700 px-0 py-0 rounded font-semibold tracking-wide uppercase md:opacity-0 md:invisible transition-all duration-300 ease-out md:group-hover:delay-150 md:group-hover:max-w-14 md:group-hover:px-1.5 md:group-hover:py-0.5 md:group-hover:opacity-100 md:group-hover:visible">
             Admin
           </span>
         </div>
@@ -54,7 +62,7 @@ export default function Sidebar({ onClose }: { onClose?: () => void }) {
       </div>
 
       <nav className="flex-1 py-4 px-3 space-y-0.5 overflow-y-auto">
-        <div className="px-3 mb-3 md:opacity-0 md:invisible whitespace-nowrap transition-all duration-200 md:group-hover:opacity-100 md:group-hover:visible">
+        <div className="px-3 mb-3 md:opacity-0 md:invisible whitespace-nowrap transition-all duration-300 ease-out md:group-hover:delay-150 md:group-hover:opacity-100 md:group-hover:visible">
           <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Asosiy</span>
         </div>
         {NAV_ITEMS.map((item) => {
@@ -72,7 +80,7 @@ export default function Sidebar({ onClose }: { onClose?: () => void }) {
               title={item.label}
             >
               <span className="text-base w-5 text-center">{item.icon}</span>
-              <span className="whitespace-nowrap md:opacity-0 md:invisible transition-opacity duration-200 md:group-hover:opacity-100 md:group-hover:visible">
+              <span className="whitespace-nowrap md:opacity-0 md:invisible transition-[opacity,visibility] duration-300 ease-out md:group-hover:delay-150 md:group-hover:opacity-100 md:group-hover:visible">
                 {item.label}
               </span>
             </Link>
@@ -82,6 +90,7 @@ export default function Sidebar({ onClose }: { onClose?: () => void }) {
 
       <div className="px-3 pb-3 space-y-0.5 shrink-0">
         <div className="border-t border-slate-200 pt-3 space-y-1">
+          <ThemeToggle />
           {BOTTOM_ITEMS.map((item) => {
             const isActive = pathname === item.href;
             return (
@@ -97,7 +106,7 @@ export default function Sidebar({ onClose }: { onClose?: () => void }) {
                 title={item.label}
               >
                 <span className="text-base w-5 text-center">{item.icon}</span>
-                <span className="whitespace-nowrap md:opacity-0 md:invisible transition-opacity duration-200 md:group-hover:opacity-100 md:group-hover:visible">
+                <span className="whitespace-nowrap md:opacity-0 md:invisible transition-[opacity,visibility] duration-300 ease-out md:group-hover:delay-150 md:group-hover:opacity-100 md:group-hover:visible">
                   {item.label}
                 </span>
               </Link>
@@ -108,7 +117,7 @@ export default function Sidebar({ onClose }: { onClose?: () => void }) {
             className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-red-600 hover:bg-red-50 hover:text-red-700 transition-all text-left cursor-pointer"
           >
             <span className="text-base w-5 text-center">🚪</span>
-            <span className="whitespace-nowrap md:opacity-0 md:invisible transition-opacity duration-200 md:group-hover:opacity-100 md:group-hover:visible">
+            <span className="whitespace-nowrap md:opacity-0 md:invisible transition-[opacity,visibility] duration-300 ease-out md:group-hover:delay-150 md:group-hover:opacity-100 md:group-hover:visible">
               Chiqish
             </span>
           </button>
@@ -116,7 +125,7 @@ export default function Sidebar({ onClose }: { onClose?: () => void }) {
       </div>
 
       <div className="px-4 py-4 border-t border-slate-200 bg-slate-50/50 shrink-0">
-        <div className="text-[11px] text-slate-400 font-medium whitespace-nowrap md:opacity-0 md:invisible transition-opacity duration-200 md:group-hover:opacity-100 md:group-hover:visible">
+        <div className="text-[11px] text-slate-400 font-medium whitespace-nowrap md:opacity-0 md:invisible transition-[opacity,visibility] duration-300 ease-out md:group-hover:delay-150 md:group-hover:opacity-100 md:group-hover:visible">
           Yurist LegalTech v1.0
         </div>
       </div>

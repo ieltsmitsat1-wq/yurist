@@ -11,11 +11,14 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.api.v1.auth import router as auth_router
 from app.api.v1.chats import router as chats_router
 from app.api.v1.crm import router as crm_router
+from app.api.v1.crm_pro import router as crm_pro_router
 from app.api.v1.dashboard import router as dashboard_router
 from app.api.v1.health import router as health_router
 from app.api.v1.helplines import router as helplines_router
 from app.api.v1.instagram import router as instagram_router
 from app.api.v1.mandatory_channels import router as channels_router
+from app.api.v1.matters import router as matters_router
+from app.api.v1.quick_replies import router as quick_replies_router
 from app.api.v1.services import router as services_router
 from app.api.v1.settings import router as settings_router
 from app.api.v1.transactions import router as transactions_router
@@ -139,12 +142,15 @@ def create_app() -> FastAPI:
     app.include_router(webhook_router, prefix="/api/v1")
     app.include_router(instagram_router, prefix="/api/v1")
     app.include_router(crm_router, prefix="/api/v1", dependencies=admin_auth)
+    app.include_router(matters_router, prefix="/api/v1", dependencies=admin_auth)
+    app.include_router(crm_pro_router, prefix="/api/v1", dependencies=admin_auth)
     app.include_router(dashboard_router, prefix="/api/v1", dependencies=admin_auth)
     app.include_router(services_router, prefix="/api/v1", dependencies=admin_auth)
     app.include_router(helplines_router, prefix="/api/v1", dependencies=admin_auth)
     app.include_router(channels_router, prefix="/api/v1", dependencies=admin_auth)
     app.include_router(transactions_router, prefix="/api/v1", dependencies=admin_auth)
     app.include_router(chats_router, prefix="/api/v1", dependencies=admin_auth)
+    app.include_router(quick_replies_router, prefix="/api/v1", dependencies=admin_auth)
     app.include_router(settings_router, prefix="/api/v1", dependencies=admin_auth)
 
     return app

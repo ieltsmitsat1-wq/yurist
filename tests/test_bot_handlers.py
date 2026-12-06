@@ -265,7 +265,7 @@ async def test_handle_inquiry_button_click_verified_user():
     assert message.answer.called
     response = message.answer.call_args[0][0]
     assert "Yuridik savol berish" in response
-    assert "Savolingizni matn yoki ovozli xabar" in response
+    assert "Savolingizni batafsil yozib qoldiring" in response
 
 
 @pytest.mark.asyncio

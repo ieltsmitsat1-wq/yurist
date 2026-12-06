@@ -71,16 +71,20 @@ class InstagramPersistenceService:
         user: User,
         phone_number: str,
     ) -> User:
-        """Save phone number and upgrade lead status to contacted, merging if phone exists."""
+        """Save phone number, merge into an existing profile with that phone, then run CRM automation.
+
+        The CRM hook (stage → verified_lead, "call the client" task) runs on the profile that is
+        returned, so it lands on the primary lead rather than on a merged-away duplicate.
+        """
+        from app.services.lead_automation import on_phone_captured
+
         clean_phone = phone_number.strip()
         user.phone_number = clean_phone
-        if user.lead_status == "new":
-            user.lead_status = "contacted"
 
         # Check if another user profile exists with this exact phone number
         stmt = select(User).where(User.phone_number == clean_phone, User.id != user.id)
         res = await session.execute(stmt)
-        existing_profile = res.scalar_one_or_none()
+        existing_profile = res.scalars().first()
 
         if existing_profile is not None:
             # Merge Instagram identity into primary profile
@@ -95,8 +99,10 @@ class InstagramPersistenceService:
                 existing_profile.id,
                 clean_phone,
             )
+            await on_phone_captured(session, existing_profile)
             return existing_profile
 
+        await on_phone_captured(session, user)
         return user
 
     @classmethod

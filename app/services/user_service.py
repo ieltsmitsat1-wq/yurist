@@ -145,8 +145,9 @@ class UserService:
         if user:
             normalized = cls.normalize_phone_number(phone_number) or phone_number
             user.phone_number = normalized
-            if user.lead_status == "new":
-                user.lead_status = "verified_lead"
+            from app.services.lead_automation import on_phone_captured
+
+            await on_phone_captured(session, user)
             await session.commit()
             await session.refresh(user)
             logger.info("Verified phone for user %d: %s", user.id, normalized)

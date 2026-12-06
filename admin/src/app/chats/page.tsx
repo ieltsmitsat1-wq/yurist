@@ -17,6 +17,9 @@ import {
   type Transaction,
 } from "@/lib/api";
 import { formatCurrency, formatDate, getStatusColor } from "@/lib/utils";
+import InstagramAiToggle from "@/components/instagram-ai-toggle";
+import LeadAssignee from "@/components/lead-assignee";
+import QuickReplies from "@/components/quick-replies";
 
 const LEAD_STATUSES = [
   { value: "new", label: "Yangi" },
@@ -490,6 +493,9 @@ export default function ChatsPage() {
               }`}>
                 {selectedPlatformIsInstagram ? "Instagram Direct" : "Telegram Bot"}
               </span>
+              {selectedPlatformIsInstagram && selectedDialog?.instagram_id && (
+                <InstagramAiToggle key={selectedDialog.instagram_id} instagramId={selectedDialog.instagram_id} />
+              )}
             </header>
 
             <div className="flex-1 overflow-y-auto px-4 py-5 md:px-7">
@@ -540,6 +546,10 @@ export default function ChatsPage() {
             </div>
 
             <div className="shrink-0 border-t border-slate-200 bg-white px-4 py-3 md:px-5">
+              <QuickReplies
+                draft={replyText}
+                onPick={(text) => setReplyText((prev) => (prev.trim() ? `${prev}\n${text}` : text))}
+              />
               <form onSubmit={handleSendMessage} className="flex items-end gap-2">
                 <textarea
                   value={replyText}
@@ -632,6 +642,7 @@ export default function ChatsPage() {
                     ))}
                   </select>
                 </div>
+                <LeadAssignee key={selectedDialog.user_id} userId={selectedDialog.user_id} />
                 {selectedPlatformIsInstagram && selectedDialog.instagram_id && (
                   <div>
                     <span className="mb-1 block text-slate-400">Rol</span>

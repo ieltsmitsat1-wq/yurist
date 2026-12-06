@@ -43,11 +43,15 @@ textarea:focus {
   border-color: #6366f1;
 }
 
-/* Smooth transitions */
-* {
-  transition-property: background-color, border-color, color, box-shadow;
-  transition-duration: 150ms;
-  transition-timing-function: ease;
+/* Smooth colour transitions by default. Kept in @layer base so Tailwind's
+   transition-* utilities (width, opacity, transform…) can override it —
+   unlayered, this rule silently disabled every width/opacity animation. */
+@layer base {
+  * {
+    transition-property: background-color, border-color, color, box-shadow;
+    transition-duration: 150ms;
+    transition-timing-function: ease;
+  }
 }
 
 /* Mobile-friendly touch targets */
@@ -63,6 +67,290 @@ textarea:focus {
   
   input, textarea {
     font-size: 16px; /* Prevents iOS zoom on focus */
+  }
+}
+
+/* =====================================================================
+   LIQUID GLASS theme — opt-in via <html data-theme="glass">.
+   The classic design is untouched: every rule below is scoped to the
+   attribute and simply re-skins the existing Tailwind utility classes.
+   Rules are unlayered, so they win over Tailwind's @layer utilities.
+   ===================================================================== */
+[data-theme="glass"] {
+  --glass-bg: rgba(255, 255, 255, 0.52);
+  --glass-bg-strong: rgba(255, 255, 255, 0.72);
+  --glass-bg-soft: rgba(255, 255, 255, 0.32);
+  --glass-border: rgba(255, 255, 255, 0.65);
+  --glass-line: rgba(15, 23, 42, 0.08);
+  --glass-blur: blur(22px) saturate(180%);
+  --glass-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.25),
+    0 10px 30px -12px rgba(30, 27, 75, 0.25);
+  --background: transparent;
+}
+
+/* Living colour field behind the glass */
+[data-theme="glass"] body {
+  background:
+    radial-gradient(38rem 38rem at 6% 10%, rgba(165, 180, 252, 0.6), transparent 65%),
+    radial-gradient(34rem 34rem at 95% 5%, rgba(251, 207, 232, 0.75), transparent 65%),
+    radial-gradient(42rem 42rem at 90% 95%, rgba(165, 243, 252, 0.7), transparent 65%),
+    radial-gradient(36rem 36rem at 10% 98%, rgba(221, 214, 254, 0.75), transparent 65%),
+    linear-gradient(135deg, #f8faff 0%, #fbf8ff 50%, #f4feff 100%);
+  background-attachment: fixed;
+}
+
+/* Page-level flat backgrounds become see-through */
+[data-theme="glass"] .bg-slate-50,
+[data-theme="glass"] .bg-slate-50\/50,
+[data-theme="glass"] .bg-gray-50 {
+  background-color: var(--glass-bg-soft);
+}
+[data-theme="glass"] body > div > .bg-slate-50,
+[data-theme="glass"] .h-screen.bg-slate-50 {
+  background-color: transparent;
+}
+
+/* Cards, panels, sidebar, headers: frosted glass */
+[data-theme="glass"] .bg-white {
+  background-color: var(--glass-bg);
+  border-color: var(--glass-border);
+  box-shadow: var(--glass-shadow);
+}
+/* backdrop-filter turns an element into the containing block of its fixed
+   children, so skip it where a modal/drawer lives inside. */
+[data-theme="glass"] .bg-white:not(:has(.fixed)),
+[data-theme="glass"] aside {
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+}
+[data-theme="glass"] aside {
+  background-color: rgba(255, 255, 255, 0.45);
+  border-color: var(--glass-border);
+}
+/* Rounded surfaces get the soft "lens" edge */
+[data-theme="glass"] .rounded-xl.bg-white,
+[data-theme="glass"] .rounded-2xl.bg-white,
+[data-theme="glass"] .rounded-lg.bg-white {
+  border: 1px solid var(--glass-border);
+}
+[data-theme="glass"] .rounded-xl.bg-white,
+[data-theme="glass"] .rounded-2xl.bg-white {
+  border-radius: 1.25rem;
+}
+
+/* Hairlines: slate borders become soft light edges */
+[data-theme="glass"] .border-slate-200,
+[data-theme="glass"] .border-slate-100,
+[data-theme="glass"] .border-gray-200 {
+  border-color: var(--glass-border);
+}
+[data-theme="glass"] .divide-slate-100 > * + *,
+[data-theme="glass"] .divide-slate-200 > * + * {
+  border-color: var(--glass-line);
+}
+
+/* Tinted info boxes keep their hue but turn translucent */
+[data-theme="glass"] [class*="bg-indigo-50"],
+[data-theme="glass"] [class*="bg-emerald-50"],
+[data-theme="glass"] [class*="bg-amber-50"],
+[data-theme="glass"] [class*="bg-red-50"],
+[data-theme="glass"] [class*="bg-blue-50"],
+[data-theme="glass"] [class*="bg-cyan-50"],
+[data-theme="glass"] [class*="bg-purple-50"] {
+  -webkit-backdrop-filter: blur(10px) saturate(160%);
+  backdrop-filter: blur(10px) saturate(160%);
+}
+
+/* Hover states */
+[data-theme="glass"] .hover\:bg-slate-100:hover,
+[data-theme="glass"] .hover\:bg-slate-50:hover {
+  background-color: rgba(255, 255, 255, 0.6);
+}
+[data-theme="glass"] .bg-slate-100 {
+  background-color: rgba(255, 255, 255, 0.45);
+}
+
+/* Active nav item: a raised glass pill */
+[data-theme="glass"] aside .bg-indigo-50 {
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.85), rgba(224, 231, 255, 0.7));
+  box-shadow: var(--glass-shadow);
+}
+
+/* Form controls */
+[data-theme="glass"] input:not([type="checkbox"]):not([type="radio"]),
+[data-theme="glass"] select,
+[data-theme="glass"] textarea {
+  background-color: var(--glass-bg-strong);
+  border-color: var(--glass-border);
+  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.06);
+}
+[data-theme="glass"] input:focus,
+[data-theme="glass"] select:focus,
+[data-theme="glass"] textarea:focus {
+  background-color: rgba(255, 255, 255, 0.9);
+  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.35);
+  border-color: rgba(99, 102, 241, 0.7);
+}
+
+/* Primary buttons: glossy gradient */
+[data-theme="glass"] .bg-indigo-600 {
+  background-image: linear-gradient(135deg, #818cf8 0%, #6366f1 45%, #8b5cf6 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.45),
+    0 8px 20px -8px rgba(99, 102, 241, 0.7);
+}
+
+/* Modal / drawer backdrops blur what's behind them */
+[data-theme="glass"] .fixed.inset-0[class*="bg-slate-900"] {
+  background-color: rgba(15, 23, 42, 0.25);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+
+/* Tables */
+[data-theme="glass"] thead,
+[data-theme="glass"] thead tr {
+  background-color: rgba(255, 255, 255, 0.4);
+}
+
+[data-theme="glass"] ::-webkit-scrollbar-thumb {
+  background: rgba(99, 102, 241, 0.35);
+}
+
+/* ---------- Liquid Glass: extra effects ---------- */
+
+/* 1. Slowly drifting colour blobs behind everything */
+[data-theme="glass"] body::before {
+  content: "";
+  position: fixed;
+  inset: -20vmax;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(22vmax 22vmax at 25% 30%, rgba(129, 140, 248, 0.45), transparent 70%),
+    radial-gradient(20vmax 20vmax at 75% 25%, rgba(244, 114, 182, 0.35), transparent 70%),
+    radial-gradient(24vmax 24vmax at 65% 75%, rgba(45, 212, 191, 0.35), transparent 70%),
+    radial-gradient(18vmax 18vmax at 30% 80%, rgba(192, 132, 252, 0.35), transparent 70%);
+  filter: blur(30px);
+  animation: glass-drift 28s ease-in-out infinite alternate;
+  will-change: transform;
+}
+@keyframes glass-drift {
+  0% { transform: translate3d(0, 0, 0) rotate(0deg) scale(1); }
+  50% { transform: translate3d(4vmax, -3vmax, 0) rotate(8deg) scale(1.06); }
+  100% { transform: translate3d(-3vmax, 4vmax, 0) rotate(-6deg) scale(0.97); }
+}
+
+/* 2. Specular sheen on the top edge + a light that follows the cursor.
+      --mx/--my are set on <html> by ThemeToggle; attachment:fixed makes one
+      shared light source glide across every glass surface. */
+[data-theme="glass"] .bg-white {
+  background-image:
+    radial-gradient(26rem circle at var(--mx, 50%) var(--my, -30%), rgba(255, 255, 255, 0.55), transparent 45%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.5) 0%, rgba(255, 255, 255, 0) 38%);
+  background-attachment: fixed, scroll;
+}
+
+/* 3. Interactive glass cards float up on hover */
+[data-theme="glass"] a.bg-white,
+[data-theme="glass"] button.bg-white {
+  transition:
+    transform 0.35s cubic-bezier(0.32, 0.72, 0, 1),
+    box-shadow 0.35s ease,
+    background-color 0.2s ease;
+}
+[data-theme="glass"] a.bg-white:hover,
+[data-theme="glass"] button.bg-white:hover {
+  transform: translateY(-2px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.3),
+    0 18px 40px -14px rgba(79, 70, 229, 0.35);
+}
+
+/* 4. Light sweep across primary buttons */
+[data-theme="glass"] button.bg-indigo-600:not(.absolute):not(.fixed),
+[data-theme="glass"] a.bg-indigo-600:not(.absolute):not(.fixed) {
+  position: relative;
+}
+[data-theme="glass"] button.bg-indigo-600,
+[data-theme="glass"] a.bg-indigo-600 {
+  overflow: hidden;
+  isolation: isolate;
+}
+[data-theme="glass"] button.bg-indigo-600::after,
+[data-theme="glass"] a.bg-indigo-600::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(110deg, transparent 30%, rgba(255, 255, 255, 0.45) 50%, transparent 70%);
+  transform: translateX(-120%);
+  transition: transform 0.7s cubic-bezier(0.32, 0.72, 0, 1);
+}
+[data-theme="glass"] button.bg-indigo-600:hover::after,
+[data-theme="glass"] a.bg-indigo-600:hover::after {
+  transform: translateX(120%);
+}
+[data-theme="glass"] button.bg-indigo-600:active {
+  transform: scale(0.97);
+}
+
+/* 5. Modals and drawers: thicker glass that "pops" in */
+[data-theme="glass"] .fixed.inset-0 > .bg-white,
+[data-theme="glass"] .fixed > .bg-white.shadow-xl {
+  background-color: rgba(255, 255, 255, 0.7);
+  -webkit-backdrop-filter: blur(30px) saturate(190%);
+  backdrop-filter: blur(30px) saturate(190%);
+  animation: glass-pop 0.35s cubic-bezier(0.32, 0.72, 0, 1);
+}
+@keyframes glass-pop {
+  from { opacity: 0; transform: scale(0.96) translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* 6. Sidebar: glowing active pill and soft hover pills */
+[data-theme="glass"] aside nav a {
+  transition:
+    background-color 0.25s ease,
+    box-shadow 0.25s ease,
+    transform 0.25s cubic-bezier(0.32, 0.72, 0, 1);
+}
+[data-theme="glass"] aside nav a:hover {
+  transform: translateX(2px);
+}
+[data-theme="glass"] aside .bg-indigo-50 {
+  box-shadow:
+    var(--glass-shadow),
+    0 0 0 1px rgba(255, 255, 255, 0.8),
+    0 6px 18px -6px rgba(99, 102, 241, 0.45);
+}
+
+/* 7. Status chips get a little glass gloss too */
+[data-theme="glass"] .rounded-full[class*="bg-"][class*="-50"],
+[data-theme="glass"] .rounded-full[class*="bg-"][class*="-100"] {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-theme="glass"] body::before {
+    animation: none;
+  }
+  [data-theme="glass"] .fixed.inset-0 > .bg-white,
+  [data-theme="glass"] .fixed > .bg-white.shadow-xl {
+    animation: none;
+  }
+}
+
+/* Respect users who ask for less visual effects */
+@media (prefers-reduced-transparency: reduce) {
+  [data-theme="glass"] .bg-white,
+  [data-theme="glass"] aside {
+    background-color: rgba(255, 255, 255, 0.92);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
   }
 }
 

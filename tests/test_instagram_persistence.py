@@ -148,7 +148,7 @@ async def test_full_direct_message_persistence_flow(async_session: AsyncSession)
     user = res.scalar_one_or_none()
     assert user is not None
     assert user.phone_number == "+998901234567"
-    assert user.lead_status == "contacted"
+    assert user.lead_status == "verified_lead"  # phone shared -> auto-promoted by lead_automation
     assert user.platform == "instagram"
 
     # Verify chat messages recorded

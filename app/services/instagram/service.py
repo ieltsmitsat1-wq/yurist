@@ -23,6 +23,7 @@ from app.services.instagram.persistence import InstagramPersistenceService
 from app.services.instagram.persona import UndetectablePersonaSkill
 from app.services.instagram.policy_enforcer import MetaPolicyEnforcerSkill
 from app.services.instagram.triggers import StoryAndAdsTriggerSkill
+from app.services.lead_automation import on_sos
 
 logger = logging.getLogger(__name__)
 
@@ -427,6 +428,7 @@ class InstagramAutomationService:
                             text=chunk,
                             sender_type="bot",
                         )
+                    await on_sos(db_session, db_user, user_text)
                     await db_session.commit()
                     # Phase 6: Urgent Telegram SOS Alert
                     await GroupNotificationService.notify_instagram_sos(
@@ -444,6 +446,8 @@ class InstagramAutomationService:
         # If High Risk: Also trigger high-priority Telegram alert for lawyer attention
         if risk_level == RiskLevel.HIGH and db_session is not None and db_user is not None:
             try:
+                await on_sos(db_session, db_user, user_text)
+                await db_session.commit()
                 await GroupNotificationService.notify_instagram_sos(
                     bot=bot,
                     session=db_session,

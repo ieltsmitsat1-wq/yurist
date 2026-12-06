@@ -3,8 +3,12 @@
 import { useEffect, useState } from "react";
 import { getLeads, updateLeadStatus, type Lead } from "@/lib/api";
 import { formatDate, getStatusColor, PIPELINE_STAGES } from "@/lib/utils";
+import { useTeam } from "@/lib/use-team";
+import LeadDrawer from "@/components/crm/lead-drawer";
 
 export default function LeadsPage() {
+  const team = useTeam();
+  const [openLead, setOpenLead] = useState<number | null>(null);
   const [leads, setLeads] = useState<Lead[]>([]);
   const [filter, setFilter] = useState<string>("");
   const [loading, setLoading] = useState(true);
@@ -93,7 +97,9 @@ export default function LeadsPage() {
                   <tr key={lead.id} className="hover:bg-slate-50 transition-colors">
                     <td className="px-4 py-3.5 font-mono text-slate-400 text-xs">#{lead.id}</td>
                     <td className="px-4 py-3.5">
-                      <div className="font-medium text-slate-900">{lead.full_name || "—"}</div>
+                      <button onClick={() => setOpenLead(lead.id)} className="font-medium text-slate-900 hover:text-indigo-600 hover:underline text-left">
+                        {lead.full_name || "—"}
+                      </button>
                       <div className="text-xs text-slate-400 mt-0.5">TG: {lead.telegram_id}</div>
                     </td>
                     <td className="px-4 py-3.5 text-slate-700">{lead.phone_number || "—"}</td>
@@ -152,7 +158,9 @@ export default function LeadsPage() {
                   </span>
                 </div>
                 <div>
-                  <div className="font-medium text-slate-900">{lead.full_name || "—"}</div>
+                  <button onClick={() => setOpenLead(lead.id)} className="font-medium text-slate-900 hover:text-indigo-600 text-left">
+                    {lead.full_name || "—"}
+                  </button>
                   <div className="text-sm text-slate-600 mt-1">{lead.phone_number || "—"}</div>
                 </div>
                 <div>
@@ -173,6 +181,8 @@ export default function LeadsPage() {
           )}
         </div>
       </div>
+
+      <LeadDrawer key={openLead ?? "none"} leadId={openLead} team={team} onClose={() => setOpenLead(null)} onChanged={load} />
     </div>
   );
 }

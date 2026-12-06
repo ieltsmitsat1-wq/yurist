@@ -253,7 +253,11 @@ class GroupNotificationService:
         risk_score: int,
         risk_level: str = "critical",
     ) -> int:
-        """Send immediate high-priority SOS alert for critical Instagram inquiries."""
+        """Send immediate high-priority SOS alert for critical Instagram inquiries.
+
+        Only sends messages; the caller records the CRM side (``lead_automation.on_sos``)
+        and owns the commit.
+        """
         destinations = await AccessService.get_topic_destinations(session, topic_type="lead")
         snippet = question.strip()
         if len(snippet) > 600:

@@ -103,20 +103,312 @@ export const updateLeadProfile = (
   data: { full_name?: string; phone_number?: string; lead_status?: string }
 ) =>
   fetchApi<{ ok: boolean; full_name: string | null; phone_number: string | null; lead_status: string }>(
-    `/crm/leads/${id}/status`,
+    `/crm/leads/${id}/profile`,
     {
       method: "PUT",
       body: JSON.stringify(data),
     }
   );
 
+// Appointments (office / online consultations)
+export interface Appointment {
+  id: number;
+  user_id: number;
+  service_id: number | null;
+  service_title: string | null;
+  client_name: string | null;
+  phone_number: string | null;
+  platform: string | null;
+  appointment_type: "online" | "offline" | string;
+  scheduled_at: string | null;
+  status: "pending_payment" | "confirmed" | "completed" | "cancelled" | string;
+  created_at: string | null;
+}
+
+export const getAppointments = (status?: string, limit = 200) =>
+  fetchApi<Appointment[]>(`/crm/appointments?limit=${limit}${status ? `&status_filter=${status}` : ""}`);
+export const updateAppointmentStatus = (id: number, status: string) =>
+  fetchApi<{ ok: boolean; id: number; status: string }>(`/crm/appointments/${id}/status`, {
+    method: "PUT",
+    body: JSON.stringify({ status }),
+  });
+
+// Instagram AI pause (human takeover)
+export const getInstagramPause = (instagramId: string) =>
+  fetchApi<{ instagram_id: string; paused: boolean }>(`/instagram/pause/${encodeURIComponent(instagramId)}`);
+export const setInstagramPause = (instagram_id: string, pause: boolean, duration_minutes = 60) =>
+  fetchApi<{ ok: boolean; paused: boolean }>("/instagram/pause", {
+    method: "POST",
+    body: JSON.stringify({ instagram_id, pause, duration_minutes }),
+  });
+
+// CRM (full): board, lead card, notes, tasks, analytics, export
+export interface CrmProfile {
+  email: string | null;
+  company: string | null;
+  source: string | null;
+  tags: string[];
+  deal_value: number | null;
+  priority: "low" | "normal" | "high";
+  assigned_to_id: number | null;
+  assigned_to_name: string | null;
+  next_follow_up_at: string | null;
+  lost_reason: string | null;
+}
+
+export interface CrmLead extends Lead, CrmProfile {
+  platform: string;
+  instagram_username: string | null;
+  inquiry_count: number;
+  open_tasks: number;
+  total_paid: number;
+  last_activity_at: string | null;
+  days_idle: number | null;
+  health: "ok" | "warning" | "danger";
+  next_task: { id: number; title: string; due_at: string | null; is_overdue: boolean } | null;
+  needs_next_step: boolean;
+  practice_area: string | null;
+  temperature: "hot" | "warm" | "cold" | null;
+  score: number;
+  score_reasons: string[];
+}
+
+export type CrmTodayLead = Pick<
+  CrmLead,
+  | "id" | "full_name" | "phone_number" | "platform" | "instagram_username" | "lead_status"
+  | "priority" | "deal_value" | "days_idle" | "temperature" | "practice_area" | "next_follow_up_at"
+>;
+
+export interface CrmToday {
+  generated_at: string;
+  counts: Record<
+    "overdue_tasks" | "today_tasks" | "follow_ups" | "new_leads" | "forgotten" | "no_next_step" | "hot" | "unanswered" | "deadlines" | "total_actions",
+    number
+  >;
+  unanswered: CrmUnansweredChat[];
+  deadlines: CrmMatter[];
+  overdue_tasks: CrmTask[];
+  today_tasks: CrmTask[];
+  follow_ups: CrmTodayLead[];
+  new_leads: CrmTodayLead[];
+  forgotten: CrmTodayLead[];
+  no_next_step: CrmTodayLead[];
+  hot: CrmTodayLead[];
+}
+
+export interface CrmUnansweredChat {
+  id: number;
+  full_name: string | null;
+  platform: string;
+  instagram_username: string | null;
+  last_message: string;
+  last_time: string;
+}
+
+// Legal cases (ishlar) with court dates / deadlines
+export interface CrmMatter {
+  id: number;
+  user_id: number;
+  lead_name: string | null;
+  title: string;
+  case_number: string | null;
+  court: string | null;
+  status: "open" | "closed";
+  next_date: string | null;
+  next_date_label: string | null;
+  notes: string | null;
+  assigned_to_id: number | null;
+  assigned_to_name: string | null;
+  is_overdue: boolean;
+  is_soon: boolean;
+}
+
+export type CrmMatterInput = Omit<CrmMatter, "id" | "lead_name" | "assigned_to_name" | "is_overdue" | "is_soon">;
+
+export const getCrmMatters = (p: { status?: string; user_id?: number } = {}) =>
+  fetchApi<CrmMatter[]>(`/crm/matters${toQuery(p)}`);
+export const createCrmMatter = (data: CrmMatterInput) =>
+  fetchApi<CrmMatter>("/crm/matters", { method: "POST", body: JSON.stringify(data) });
+export const updateCrmMatter = (id: number, data: CrmMatterInput) =>
+  fetchApi<CrmMatter>(`/crm/matters/${id}`, { method: "PUT", body: JSON.stringify(data) });
+export const deleteCrmMatter = (id: number) =>
+  fetchApi<{ ok: boolean }>(`/crm/matters/${id}`, { method: "DELETE" });
+
+export const getCrmToday = () => fetchApi<CrmToday>("/crm/today");
+
+export interface CrmNote {
+  id: number;
+  user_id: number;
+  note_type: "note" | "call" | "meeting" | "email" | "stage_change" | "system";
+  text: string;
+  author: string | null;
+  created_at: string | null;
+}
+
+export interface CrmTask {
+  id: number;
+  user_id: number | null;
+  lead_name: string | null;
+  title: string;
+  description: string | null;
+  due_at: string | null;
+  priority: "low" | "normal" | "high";
+  status: "open" | "done";
+  assigned_to_id: number | null;
+  assigned_to_name: string | null;
+  completed_at: string | null;
+  created_at: string | null;
+  is_overdue: boolean;
+}
+
+export interface CrmLeadCard {
+  id: number;
+  telegram_id: number;
+  full_name: string | null;
+  phone_number: string | null;
+  language: string;
+  platform: string;
+  instagram_username: string | null;
+  lead_status: string;
+  free_questions_left: number;
+  is_subscribed: boolean;
+  referral_code: string | null;
+  referral_count: number;
+  created_at: string | null;
+  total_paid: number;
+  insights: Pick<
+    CrmLead,
+    "last_activity_at" | "days_idle" | "health" | "next_task" | "needs_next_step" | "practice_area" | "temperature" | "score" | "score_reasons"
+  >;
+  profile: CrmProfile;
+  notes: CrmNote[];
+  tasks: CrmTask[];
+  inquiries: {
+    id: number;
+    question_text: string | null;
+    risk_level: string | null;
+    status: string;
+    channel: string | null;
+    detected_category: string | null;
+    created_at: string | null;
+  }[];
+  transactions: { id: number; amount: number; payment_method: string; payment_status: string; created_at: string | null }[];
+  appointments: { id: number; appointment_type: string; scheduled_at: string | null; status: string }[];
+}
+
+export interface CrmAnalytics {
+  period_days: number;
+  total_leads: number;
+  new_leads_period: number;
+  won: number;
+  lost: number;
+  conversion_rate: number;
+  win_rate: number;
+  open_pipeline_value: number;
+  revenue_period: number;
+  total_revenue: number;
+  paying_clients: number;
+  avg_revenue_per_client: number;
+  funnel: { stage: string; count: number; value: number }[];
+  other_stages: { stage: string; count: number }[];
+  sources: { source: string; count: number }[];
+  tasks: { open: number; overdue: number; done_period: number };
+  team: { id: number; name: string; leads: number }[];
+}
+
+export interface CrmBoardFilters {
+  search?: string;
+  platform?: string;
+  assigned_to_id?: number | "";
+  tag?: string;
+  priority?: string;
+}
+
+export interface CrmProfileUpdate {
+  full_name?: string;
+  phone_number?: string;
+  email?: string;
+  company?: string;
+  source?: string;
+  tags?: string[] | string;
+  deal_value?: number | null;
+  priority?: "low" | "normal" | "high";
+  assigned_to_id?: number | null;
+  next_follow_up_at?: string | null;
+  lost_reason?: string;
+  clear_fields?: string[];
+}
+
+function toQuery(params: Record<string, string | number | undefined | null>): string {
+  const q = new URLSearchParams();
+  Object.entries(params).forEach(([k, v]) => {
+    if (v !== undefined && v !== null && v !== "") q.set(k, String(v));
+  });
+  const s = q.toString();
+  return s ? `?${s}` : "";
+}
+
+export const getCrmBoard = (f: CrmBoardFilters = {}) =>
+  fetchApi<CrmLead[]>(`/crm/board${toQuery({ ...f })}`);
+export const getLeadCard = (id: number) => fetchApi<CrmLeadCard>(`/crm/leads/${id}/card`);
+export const createCrmLead = (data: CrmProfileUpdate & { full_name: string; language?: string; lead_status?: string; note?: string }) =>
+  fetchApi<{ ok: boolean; id: number }>("/crm/leads", { method: "POST", body: JSON.stringify(data) });
+export const updateCrmProfile = (id: number, data: CrmProfileUpdate) =>
+  fetchApi<CrmLeadCard>(`/crm/leads/${id}/crm-profile`, { method: "PUT", body: JSON.stringify(data) });
+export const moveLeadStage = (id: number, lead_status: string, lost_reason?: string) =>
+  fetchApi<{ ok: boolean; lead_status: string }>(`/crm/leads/${id}/stage`, {
+    method: "PUT",
+    body: JSON.stringify({ lead_status, lost_reason }),
+  });
+export const bulkMoveStage = (user_ids: number[], lead_status: string) =>
+  fetchApi<{ ok: boolean; updated: number }>("/crm/leads/bulk-stage", {
+    method: "POST",
+    body: JSON.stringify({ user_ids, lead_status }),
+  });
+export const addLeadNote = (id: number, text: string, note_type: string = "note") =>
+  fetchApi<CrmNote>(`/crm/leads/${id}/notes`, { method: "POST", body: JSON.stringify({ text, note_type }) });
+export const deleteLeadNote = (noteId: number) =>
+  fetchApi<{ ok: boolean }>(`/crm/notes/${noteId}`, { method: "DELETE" });
+export const getCrmTasks = (p: { task_status?: string; due?: string; assigned_to_id?: number | ""; user_id?: number } = {}) =>
+  fetchApi<CrmTask[]>(`/crm/tasks${toQuery(p)}`);
+export const createCrmTask = (data: {
+  title: string;
+  description?: string;
+  user_id?: number | null;
+  due_at?: string | null;
+  priority?: string;
+  assigned_to_id?: number | null;
+}) => fetchApi<CrmTask>("/crm/tasks", { method: "POST", body: JSON.stringify(data) });
+export const updateCrmTask = (id: number, data: Partial<Omit<CrmTask, "id">> & { clear_fields?: string[] }) =>
+  fetchApi<CrmTask>(`/crm/tasks/${id}`, { method: "PUT", body: JSON.stringify(data) });
+export const deleteCrmTask = (id: number) =>
+  fetchApi<{ ok: boolean }>(`/crm/tasks/${id}`, { method: "DELETE" });
+export const getCrmAnalytics = (days = 30) => fetchApi<CrmAnalytics>(`/crm/analytics?days=${days}`);
+
+export async function downloadLeadsCsv(f: CrmBoardFilters = {}): Promise<void> {
+  const token = getSavedToken() || ADMIN_KEY;
+  const res = await fetch(`${API_BASE}/crm/export.csv${toQuery({ ...f })}`, {
+    headers: token ? { "X-Admin-Key": token, Authorization: `Bearer ${token}` } : {},
+  });
+  if (!res.ok) throw new Error(`Eksport xatosi: ${res.status}`);
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `leads_${new Date().toISOString().slice(0, 10)}.csv`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+}
+
 // Inquiries
 export const getInquiries = (risk?: string, limit = 50, inquiryStatus?: string) =>
   fetchApi<Inquiry[]>(`/crm/inquiries?limit=${limit}${risk ? `&risk_level=${risk}` : ""}${inquiryStatus ? `&inquiry_status=${inquiryStatus}` : ""}`);
-export const approveInquiry = (id: number, final_response: string) =>
-  fetchApi<{ ok: boolean }>(`/crm/inquiries/${id}/approve`, {
+export const approveInquiry = (id: number, final_response: string, send_to_client = false) =>
+  fetchApi<{ ok: boolean; delivered: boolean; delivery_error: string | null }>(`/crm/inquiries/${id}/approve`, {
     method: "POST",
-    body: JSON.stringify({ final_response }),
+    body: JSON.stringify({ final_response, send_to_client }),
   });
 
 // Services
@@ -262,36 +554,15 @@ export interface Helpline {
   is_active: boolean;
 }
 
-export async function getHelplines(): Promise<Helpline[]> {
-  const res = await fetch(`${API_BASE}/helplines`);
-  if (!res.ok) throw new Error("Failed to fetch helplines");
-  return res.json();
-}
-
-export async function createHelpline(data: Partial<Helpline>): Promise<Helpline> {
-  const res = await fetch(`${API_BASE}/helplines`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(data),
-  });
-  if (!res.ok) throw new Error("Failed to create helpline");
-  return res.json();
-}
-
-export async function updateHelpline(id: number, data: Partial<Helpline>): Promise<Helpline> {
-  const res = await fetch(`${API_BASE}/helplines/${id}`, {
-    method: "PUT",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(data),
-  });
-  if (!res.ok) throw new Error("Failed to update helpline");
-  return res.json();
-}
-
-export async function deleteHelpline(id: number): Promise<void> {
-  const res = await fetch(`${API_BASE}/helplines/${id}`, { method: "DELETE" });
-  if (!res.ok) throw new Error("Failed to delete helpline");
-}
+// Helpline routes are admin-protected, so they must go through fetchApi (auth headers).
+export const getHelplines = () => fetchApi<Helpline[]>("/helplines");
+export const createHelpline = (data: Partial<Helpline>) =>
+  fetchApi<Helpline>("/helplines", { method: "POST", body: JSON.stringify(data) });
+export const updateHelpline = (id: number, data: Partial<Helpline>) =>
+  fetchApi<Helpline>(`/helplines/${id}`, { method: "PUT", body: JSON.stringify(data) });
+export const deleteHelpline = async (id: number): Promise<void> => {
+  await fetchApi<{ ok: boolean }>(`/helplines/${id}`, { method: "DELETE" });
+};
 
 // Mandatory Subscription Channels & Groups
 export interface MandatoryChannel {
@@ -456,6 +727,20 @@ export const setInstagramRole = (instagramId: string, role: InstagramRole, name 
     `/settings/instagram-roles/${encodeURIComponent(instagramId)}`,
     { method: "PUT", body: JSON.stringify({ role, name }) }
   );
+
+// Inbox quick-reply templates
+export interface QuickReply {
+  id: number;
+  title: string;
+  text: string;
+  sort_order: number;
+}
+
+export const getQuickReplies = () => fetchApi<QuickReply[]>("/quick-replies");
+export const createQuickReply = (data: { title: string; text: string; sort_order?: number }) =>
+  fetchApi<QuickReply>("/quick-replies", { method: "POST", body: JSON.stringify(data) });
+export const deleteQuickReply = (id: number) =>
+  fetchApi<{ ok: boolean }>(`/quick-replies/${id}`, { method: "DELETE" });
 
 export const deleteSystemAccess = (id: number) =>
   fetchApi<{ ok: boolean }>(`/settings/access/${id}`, {

@@ -40,13 +40,13 @@ _TRANSLATIONS: dict[str, dict[str, str]] = {
     "inquiry_invite": {
         "uz": (
             "💬 <b>Yuridik savol berish</b>\n\n"
-            "Savolingizni matn yoki ovozli xabar ko'rinishida yozib qoldiring. "
-            "Huquqshunos masalani o'rganib, qisqa va aniq huquqiy xulosa beradi."
+            "Savolingizni batafsil yozib qoldiring. Biz sizni masalangizni o'rganib chiqib "
+            "qisqa va aniq holatda huquqiy xulosa beramiz."
         ),
         "ru": (
             "💬 <b>Задать правовой вопрос</b>\n\n"
-            "Отправьте ваш вопрос текстом или голосовым сообщением. "
-            "Юрист предоставит краткий и точный правовой ответ."
+            "Подробно опишите ваш вопрос. Мы изучим вашу ситуацию "
+            "и дадим краткое и точное правовое заключение."
         ),
     },
     "greeting_reply": {

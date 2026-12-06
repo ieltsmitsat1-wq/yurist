@@ -468,6 +468,10 @@ async def process_aggregated_inquiry(
 
             # 6. Notify admin if high risk
             if analysis.is_legal_case and analysis.risk_level == "high":
+                from app.services.lead_automation import on_sos
+
+                await on_sos(session, fresh_user, combined_text)
+                await session.commit()
                 await _notify_admin_high_risk(bot, fresh_user, combined_text, analysis.risk_score)
 
             # 7. Notify supergroup forum topics for new lead
@@ -618,6 +622,10 @@ async def handle_voice_inquiry(
         )
 
         if analysis.is_legal_case and analysis.risk_level == "high":
+            from app.services.lead_automation import on_sos
+
+            await on_sos(session, user, inquiry.stt_transcript or "Ovozli murojaat")
+            await session.commit()
             await _notify_admin_high_risk(
                 bot, user, inquiry.stt_transcript or "Ovozli murojaat", analysis.risk_score
             )

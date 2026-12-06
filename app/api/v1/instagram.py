@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
 from app.core.redis import get_redis_client
+from app.core.security import verify_admin_access
 from app.db.session import get_db_session
 from app.services.chat_service import ChatService
 from app.services.instagram.security import verify_meta_hub_signature
@@ -21,8 +22,11 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/instagram", tags=["instagram"])
 _instagram_service = InstagramAutomationService()
 
+# Webhook routes stay public (Meta calls them); admin routes require dashboard credentials.
+_admin_only = [Depends(verify_admin_access)]
 
-@router.get("/diagnostics")
+
+@router.get("/diagnostics", dependencies=_admin_only)
 async def instagram_diagnostics() -> dict[str, Any]:
     """Return non-sensitive runtime diagnostics for the Instagram integration."""
     account_diagnostics = await _instagram_service.resolve_account_diagnostics()
@@ -132,7 +136,7 @@ class InstagramPauseRequest(BaseModel):
     duration_minutes: int = 30
 
 
-@router.get("/chats")
+@router.get("/chats", dependencies=_admin_only)
 async def list_instagram_chats(
     db_session: AsyncSession = Depends(get_db_session),  # noqa: B008
     limit: int = 50,
@@ -145,7 +149,7 @@ async def list_instagram_chats(
     ]
 
 
-@router.post("/send", status_code=status.HTTP_201_CREATED)
+@router.post("/send", status_code=status.HTTP_201_CREATED, dependencies=_admin_only)
 async def send_manual_instagram_reply(
     payload: InstagramSendRequest,
     redis_client: Any = Depends(get_redis_client),  # noqa: B008
@@ -169,7 +173,18 @@ async def send_manual_instagram_reply(
     return {"ok": True, "instagram_id": payload.instagram_id}
 
 
-@router.post("/pause")
+@router.get("/pause/{instagram_id}", dependencies=_admin_only)
+async def get_instagram_ai_pause(
+    instagram_id: str,
+    redis_client: Any = Depends(get_redis_client),  # noqa: B008
+) -> dict[str, Any]:
+    """Report whether AI auto-replies are currently paused for an Instagram conversation."""
+    ig_id = instagram_id.strip()
+    paused = await _instagram_service.handoff_skill.is_ai_paused(chat_id=ig_id, redis_client=redis_client)
+    return {"instagram_id": ig_id, "paused": bool(paused)}
+
+
+@router.post("/pause", dependencies=_admin_only)
 async def toggle_instagram_ai_pause(
     payload: InstagramPauseRequest,
     redis_client: Any = Depends(get_redis_client),  # noqa: B008

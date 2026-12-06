@@ -22,6 +22,8 @@ export default function InquiriesPage() {
   const [editingId, setEditingId] = useState<number | null>(null);
   const [editText, setEditText] = useState("");
   const [savingId, setSavingId] = useState<number | null>(null);
+  const [sendToClient, setSendToClient] = useState(true);
+  const [notice, setNotice] = useState<{ kind: "ok" | "warn" | "error"; text: string } | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -45,8 +47,19 @@ export default function InquiriesPage() {
 
   async function handleApprove(id: number) {
     setSavingId(id);
+    setNotice(null);
     try {
-      await approveInquiry(id, editText);
+      const res = await approveInquiry(id, editText, sendToClient);
+      if (!sendToClient) {
+        setNotice({ kind: "ok", text: `#${id} tasdiqlandi (mijozga yuborilmadi).` });
+      } else if (res.delivered) {
+        setNotice({ kind: "ok", text: `#${id} tasdiqlandi va mijozga yuborildi ✅` });
+      } else {
+        setNotice({
+          kind: "warn",
+          text: `#${id} tasdiqlandi, lekin mijozga yetkazilmadi: ${res.delivery_error || "noma'lum xato"}`,
+        });
+      }
       setInquiries((previous) =>
         previous.map((item) =>
           item.id === id
@@ -57,7 +70,7 @@ export default function InquiriesPage() {
       setEditingId(null);
       setEditText("");
     } catch (error) {
-      console.error(error);
+      setNotice({ kind: "error", text: error instanceof Error ? error.message : "Tasdiqlashda xatolik" });
     } finally {
       setSavingId(null);
     }
@@ -110,6 +123,21 @@ export default function InquiriesPage() {
           <span className="text-xs text-slate-400">{visibleInquiries.length} ta ish</span>
         </div>
       </div>
+
+      {notice && (
+        <div
+          className={`flex items-start justify-between gap-3 rounded-lg border px-4 py-3 text-sm ${
+            notice.kind === "ok"
+              ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+              : notice.kind === "warn"
+                ? "border-amber-200 bg-amber-50 text-amber-800"
+                : "border-red-200 bg-red-50 text-red-700"
+          }`}
+        >
+          <span>{notice.text}</span>
+          <button type="button" onClick={() => setNotice(null)} className="text-xs opacity-60 hover:opacity-100">✕</button>
+        </div>
+      )}
 
       <div className="flex gap-1 overflow-x-auto rounded-lg border border-slate-200 bg-white p-1">
         {QUEUE_TABS.map((tab) => (
@@ -214,6 +242,15 @@ export default function InquiriesPage() {
                     <div className="flex gap-2">
                       {isEditing ? (
                         <>
+                          <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50">
+                            <input
+                              type="checkbox"
+                              checked={sendToClient}
+                              onChange={(event) => setSendToClient(event.target.checked)}
+                              className="h-3.5 w-3.5 accent-indigo-600"
+                            />
+                            Mijozga ham yuborish
+                          </label>
                           <button
                             type="button"
                             onClick={() => {
