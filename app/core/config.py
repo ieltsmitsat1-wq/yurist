@@ -72,6 +72,17 @@ class Settings(BaseSettings):
     WHISPER_MODEL: str = "gemini-3.5-flash-lite"
     EMBEDDING_MODEL: str = "gemini-embedding-2"
 
+    # Claude (hybrid: complex Instagram questions go to Claude, simple ones stay on Gemini)
+    ANTHROPIC_API_KEY: str = Field(default="")
+    CLAUDE_MODEL: str = "claude-sonnet-5-5"
+    CLAUDE_ROUTER_MODEL: str = "claude-haiku-5-5"
+    CLAUDE_EFFORT: str = "low"
+    CLAUDE_MAX_TOKENS: int = 4096
+
+    @property
+    def claude_enabled(self) -> bool:
+        return bool(self.ANTHROPIC_API_KEY.strip())
+
     # Business Rules
     FREE_QUESTIONS_LIMIT: int = 3
     BUSINESS_TAKEOVER_PAUSE_SECONDS: int = 1800  # 30 minutes

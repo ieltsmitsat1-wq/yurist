@@ -9,6 +9,7 @@ import httpx
 from app.bot.bot_instance import bot
 from app.core.config import settings
 from app.services.access_service import AccessService
+from app.services.ai.complexity_router import ComplexityRouter
 from app.services.ai.llm_client import LLMService
 from app.services.group_notification_service import GroupNotificationService
 from app.services.instagram.audio_stt import MultimodalVoiceDMSkill
@@ -50,6 +51,7 @@ class InstagramAutomationService:
         self.triage_skill = triage_skill or LegalIntakeTriageSkill()
         self.rag_skill = rag_skill or LexUzRAGSkill()
         self._llm = LLMService()
+        self._router = ComplexityRouter()
         self.voice_skill = voice_skill or MultimodalVoiceDMSkill()
         self.handoff_skill = handoff_skill or HumanAgentHandoffSkill()
         self.policy_skill = policy_skill or MetaPolicyEnforcerSkill()
@@ -523,12 +525,15 @@ class InstagramAutomationService:
         return True
 
     async def _generate_ai_answer(self, user_text: str, rag_context: str | None) -> str:
-        """Answer the client's actual question with the same LLM the Telegram bot uses."""
+        """Answer the client's question: complex ones with Claude, simple ones with Gemini."""
         try:
+            complexity = await self._router.classify(user_text)
+            logger.info("Instagram question routed as %s", complexity)
             analysis = await self._llm.analyze_legal_inquiry(
                 question=user_text,
                 language="uz",
                 rag_context=rag_context or None,
+                use_claude=complexity == "complex",
             )
             return str(analysis.response_text or "").strip()
         except Exception as e:  # noqa: BLE001
