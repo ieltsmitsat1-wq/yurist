@@ -11,7 +11,8 @@ from aiogram.exceptions import (
     TelegramRetryAfter,
     TelegramUnauthorizedError,
 )
-from sqlalchemy import func, select, text
+from sqlalchemy import func, make_url, select, text
+from sqlalchemy.exc import ArgumentError
 
 import app.db.models  # noqa: F401 - register all SQLAlchemy models
 from app.api.main import app as fastapi_app
@@ -33,6 +34,14 @@ logging.basicConfig(
     format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
 )
 logger = logging.getLogger("yurist_runner")
+
+
+def masked_database_url(url: str) -> str:
+    """Return the database URL with its password replaced by ***, safe for logs."""
+    try:
+        return make_url(url).render_as_string(hide_password=True)
+    except (ArgumentError, ValueError):
+        return "<unparseable DATABASE_URL>"
 
 
 async def init_database() -> None:
@@ -174,7 +183,7 @@ async def main() -> None:
         settings.GEMINI_MODEL,
         settings.GEMINI_FALLBACK_MODEL,
     )
-    logger.info("💾 Database URL: %s", settings.DATABASE_URL)
+    logger.info("💾 Database URL: %s", masked_database_url(settings.DATABASE_URL))
     logger.info("=" * 60)
     logger.info("Telegram'da botingizga /start buyrug'ini yuboring!")
 
