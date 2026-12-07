@@ -133,10 +133,14 @@ async def test_skill_lexuz_rag() -> None:
     citation = skill.format_citation("Fuqarolik Kodeksi", "354-modda")
     assert "O'zbekiston Respublikasi Fuqarolik Kodeksining 354-moddasiga muvofiq" in citation
 
-    articles = await skill.retrieve_top_articles("Aliment undirish bo'yicha")
-    assert len(articles) > 0
-    context = skill.build_rag_context_block(articles)
-    assert "<legal_context>" in context
+    # No DB: no legal context is invented
+    assert await skill.retrieve_top_articles("Aliment undirish bo'yicha") == []
+    assert skill.fallback_article("Aliment undirish bo'yicha")["code"] == "Oila Kodeksi"
+
+    context = skill.build_rag_context_block(
+        [{"code": "Oila kodeksi", "article": "96-modda", "snippet": "Ota-ona...", "url": "u"}]
+    )
+    assert "Oila kodeksi 96-modda [Lex.uz: u]" in context
 
 
 # ---------------------------------------------------------------------------

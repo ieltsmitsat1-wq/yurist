@@ -79,6 +79,9 @@ class Settings(BaseSettings):
     CLAUDE_EFFORT: str = "low"
     CLAUDE_MAX_TOKENS: int = 4096
 
+    # RAG: articles farther than this cosine distance from the question are not used
+    RAG_MAX_COSINE_DISTANCE: float = 0.6
+
     @property
     def claude_enabled(self) -> bool:
         return bool(self.ANTHROPIC_API_KEY.strip())

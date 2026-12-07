@@ -50,49 +50,68 @@ class RAGService:
             logger.error("Failed to generate embedding: %s", e)
             raise
 
+    async def find_relevant_chunks(
+        self,
+        query: str,
+        session: AsyncSession,
+        limit: int = 3,
+    ) -> list[LegalChunk]:
+        """Shared retrieval for Telegram and Instagram: only articles close to the question.
+
+        Runs inside a savepoint, so a failed search never aborts the caller's transaction.
+        """
+        if not query.strip():
+            return []
+        try:
+            async with session.begin_nested():
+                return await self._search(query, session, limit)
+        except Exception as e:  # noqa: BLE001
+            logger.warning("RAG search failed, answering without legal context: %s", e)
+            return []
+
+    async def _search(self, query: str, session: AsyncSession, limit: int) -> list[LegalChunk]:
+        bind = session.bind
+        if bind is None or bind.dialect.name == "sqlite":
+            # Keyword matching for local SQLite dev
+            words = [w.strip() for w in query.split() if len(w) > 3][:4]
+            if not words:
+                return []
+            conditions = [LegalChunk.chunk_text.ilike(f"%{w}%") for w in words]
+            conditions.extend(LegalChunk.law_title.ilike(f"%{w}%") for w in words)
+            result = await session.execute(select(LegalChunk).where(or_(*conditions)).limit(limit))
+            return list(result.scalars().all())
+
+        query_embedding = await self.get_embedding(query)
+        if not query_embedding:
+            return []
+        distance = LegalChunk.embedding.cosine_distance(query_embedding).label("distance")
+        stmt = (
+            select(LegalChunk, distance)
+            .where(LegalChunk.embedding.is_not(None))
+            .order_by(distance)
+            .limit(limit)
+        )
+        rows = (await session.execute(stmt)).all()
+        logger.info(
+            "RAG distances: %s",
+            ", ".join(f"{r[0].law_title[:30]} {r[0].article_number}={float(r[1]):.3f}" for r in rows),
+        )
+        return [r[0] for r in rows if float(r[1]) <= settings.RAG_MAX_COSINE_DISTANCE]
+
+    @staticmethod
+    def format_chunks(chunks: list[LegalChunk]) -> str:
+        sections = []
+        for chunk in chunks:
+            art = f" ({chunk.article_number})" if chunk.article_number else ""
+            url = f" [Lex.uz: {chunk.lex_url}]" if chunk.lex_url else ""
+            sections.append(f"📖 {chunk.law_title}{art}{url}:\n{chunk.chunk_text}")
+        return "\n\n".join(sections)
+
     async def search_relevant_laws(
         self,
         query: str,
         session: AsyncSession,
         limit: int = 3,
     ) -> str:
-        """Search top-K relevant legal articles in vector store or SQLite keywords."""
-        try:
-            bind = session.bind
-            dialect_name = bind.dialect.name if bind else "sqlite"
-
-            if dialect_name == "sqlite":
-                # Keyword matching for local SQLite dev
-                words = [w.strip() for w in query.split() if len(w) > 3][:4]
-                if words:
-                    conditions = [LegalChunk.chunk_text.ilike(f"%{w}%") for w in words]
-                    conditions.extend([LegalChunk.law_title.ilike(f"%{w}%") for w in words])
-                    stmt = select(LegalChunk).where(or_(*conditions)).limit(limit)
-                else:
-                    stmt = select(LegalChunk).limit(limit)
-            else:
-                query_embedding = await self.get_embedding(query)
-                if not query_embedding:
-                    return ""
-                stmt = (
-                    select(LegalChunk)
-                    .order_by(LegalChunk.embedding.cosine_distance(query_embedding))
-                    .limit(limit)
-                )
-
-            result = await session.execute(stmt)
-            chunks = result.scalars().all()
-
-            if not chunks:
-                return ""
-
-            formatted_sections = []
-            for chunk in chunks:
-                art = f" ({chunk.article_number})" if chunk.article_number else ""
-                url = f" [Lex.uz: {chunk.lex_url}]" if chunk.lex_url else ""
-                formatted_sections.append(f"📖 {chunk.law_title}{art}{url}:\n{chunk.chunk_text}")
-
-            return "\n\n".join(formatted_sections)
-        except Exception as e:  # noqa: BLE001
-            logger.warning("RAG vector search warning (falling back gracefully): %s", e)
-            return ""
+        """Relevant articles formatted for the LLM prompt ("" when nothing matches)."""
+        return self.format_chunks(await self.find_relevant_chunks(query, session, limit))

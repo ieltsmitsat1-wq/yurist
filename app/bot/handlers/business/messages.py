@@ -15,6 +15,7 @@ from app.db.models.inquiry import Inquiry
 from app.db.models.service import Service
 from app.db.models.transaction import Transaction
 from app.services.ai.llm_client import LLMService
+from app.services.ai.rag import RAGService
 from app.services.chat_service import ChatService
 from app.services.group_notification_service import GroupNotificationService
 from app.services.org_settings_service import OrgSettingsService
@@ -25,6 +26,7 @@ logger = logging.getLogger(__name__)
 
 router = Router(name="business_router")
 llm_service = LLMService()
+rag_service = RAGService()
 
 PHONE_REGEX = re.compile(
     r"(?:\+?998[\s-]?)?(?:9[01345789]|33|77|88|50|95)[\s-]?\d{3}[\s-]?\d{2}[\s-]?\d{2}\b"
@@ -1179,9 +1181,11 @@ async def handle_business_message(
                 limit=10,
                 language=client_user.language or "uz",
             )
+            rag_context = await rag_service.search_relevant_laws(question_text, session=session)
             analysis = await llm_service.analyze_legal_inquiry(
                 question=question_text,
                 language=client_user.language or "uz",
+                rag_context=rag_context or None,
                 conversation_history=history_context,
             )
 

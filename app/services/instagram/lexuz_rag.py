@@ -9,6 +9,8 @@ from typing import Any, ClassVar
 
 logger = logging.getLogger(__name__)
 
+_MAX_SNIPPET_CHARS = 1500
+
 
 class LexUzRAGSkill:
     """Retrieves relevant Lex.uz articles and generates precise legal citations."""
@@ -45,60 +47,53 @@ class LexUzRAGSkill:
             return f"O'zbekiston Respublikasi {code_name}ning {art}{suffix} muvofiq"
         return f"O'zbekiston Respublikasi {code_name}ning {art}{suffix} muvofiq"
 
-    @classmethod
+    def __init__(self, rag_service: Any | None = None) -> None:
+        self._rag_service = rag_service
+
+    def _get_rag_service(self) -> Any:
+        if self._rag_service is None:
+            from app.services.ai.rag import RAGService
+
+            self._rag_service = RAGService()
+        return self._rag_service
+
     async def retrieve_top_articles(
-        cls,
+        self,
         query_text: str,
         limit: int = 3,
         db_session: Any | None = None,
     ) -> list[dict[str, Any]]:
-        """Retrieve top matching legal articles via pgvector or fallback curated database."""
-        if not query_text:
+        """Articles matching the question from the shared knowledge base ([] when none match)."""
+        if not query_text or db_session is None:
             return []
+        chunks = await self._get_rag_service().find_relevant_chunks(query_text, db_session, limit)
+        return [
+            {
+                "code": chunk.law_title,
+                "article": chunk.article_number or "",
+                "title": chunk.law_title,
+                "snippet": chunk.chunk_text[:_MAX_SNIPPET_CHARS],
+                "url": chunk.lex_url or "",
+            }
+            for chunk in chunks
+        ]
 
-        # If a DB session is provided, we can query LegalChunk table if available
-        if db_session is not None:
-            try:
-                from sqlalchemy import text
-
-                # Check if legal_chunks exists
-                stmt = text(
-                    "SELECT title, content, article_number FROM legal_chunks "
-                    "LIMIT :limit"
-                )
-                result = await db_session.execute(stmt, {"limit": limit})
-                rows = result.fetchall()
-                if rows:
-                    return [
-                        {
-                            "code": row[0] or "Qonun",
-                            "article": row[2] or "modda",
-                            "title": row[0] or "",
-                            "snippet": (row[1] or "")[:200],
-                        }
-                        for row in rows
-                    ]
-            except Exception as e:  # noqa: BLE001
-                logger.debug("Database vector search fallback: %s", e)
-
-        # Keyword-based relevance fallback
+    @classmethod
+    def fallback_article(cls, query_text: str) -> dict[str, Any]:
+        """Generic article used only for the template answer when the LLM is down."""
         lower_q = query_text.lower()
         if any(w in lower_q for w in ("aliment", "ajrashish", "oila")):
-            return [cls.DEFAULT_FALLBACK_ARTICLES[1]]
+            return cls.DEFAULT_FALLBACK_ARTICLES[1]
         if any(w in lower_q for w in ("ish", "maosh", "mehnat", "ta'til")):
-            return [cls.DEFAULT_FALLBACK_ARTICLES[2]]
-        return [cls.DEFAULT_FALLBACK_ARTICLES[0]]
+            return cls.DEFAULT_FALLBACK_ARTICLES[2]
+        return cls.DEFAULT_FALLBACK_ARTICLES[0]
 
     @classmethod
     def build_rag_context_block(cls, articles: list[dict[str, Any]]) -> str:
-        """Construct structured context block for injection into LLM prompt."""
-        if not articles:
-            return ""
-
-        lines = ["<legal_context>"]
+        """Plain-text article list; the LLM prompt wraps it in <legal_context>."""
+        lines = []
         for art in articles:
-            lines.append(
-                f"- {art.get('code', 'Qonun')} {art.get('article', '')}: {art.get('snippet', '')}"
-            )
-        lines.append("</legal_context>")
-        return "\n".join(lines)
+            url = f" [Lex.uz: {art['url']}]" if art.get("url") else ""
+            lines.append(f"- {art.get('code', 'Qonun')} {art.get('article', '')}{url}:\n"
+                         f"{art.get('snippet', '')}")
+        return "\n\n".join(lines)

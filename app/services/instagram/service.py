@@ -462,13 +462,13 @@ class InstagramAutomationService:
                 logger.warning("Failed sending high-risk Instagram alert: %s", e)
 
         # Skill 5: Lex.uz RAG retrieval
-        articles = await self.rag_skill.retrieve_top_articles(user_text, limit=2, db_session=db_session)
+        articles = await self.rag_skill.retrieve_top_articles(user_text, limit=3, db_session=db_session)
         _rag_context = self.rag_skill.build_rag_context_block(articles)
 
         # Generate response using LLM or curated legal synthesis
+        top_art = articles[0] if articles else self.rag_skill.fallback_article(user_text)
         citation = ""
-        if articles:
-            top_art = articles[0]
+        if top_art:
             citation = self.rag_skill.format_citation(
                 top_art.get("code", "Fuqarolik Kodeksi"),
                 top_art.get("article", "modda"),
