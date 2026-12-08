@@ -5,6 +5,7 @@ import logging
 from aiogram import Dispatcher
 
 from app.bot.handlers.business.messages import router as business_router
+from app.bot.handlers.public.answer_tuning import router as answer_tuning_router
 from app.bot.handlers.public.audit import router as audit_router
 from app.bot.handlers.public.commands import router as commands_router
 from app.bot.handlers.public.deadlines import router as deadlines_router
@@ -67,6 +68,7 @@ def setup_bot_dispatcher(dp: Dispatcher) -> None:
     dp.include_router(my_documents_router)
     dp.include_router(lawyer_request_router)
     dp.include_router(lawyer_tools_router)
+    dp.include_router(answer_tuning_router)  # /sozlash: lawyers teach the bot
     dp.include_router(quiz_router)
     dp.include_router(quiz_arena_router)
     dp.include_router(services_router)

@@ -26,8 +26,8 @@ def test_dispatcher_router_registration():
 
     # start, registration, commands, drafting, fines, my_documents, lawyer_request, lawyer_tools, quiz,
     # quiz_arena, services, referral, sos, helplines, audit, push, deadlines, finance, hr, inquiry, business
-    # + jobs, investor, teacher, university, sections, group, tax
-    assert len(dp.sub_routers) == 28
+    # + jobs, investor, teacher, university, sections, group, tax, answer_tuning (/sozlash)
+    assert len(dp.sub_routers) == 29
 
 
 def test_keyboards_structure():

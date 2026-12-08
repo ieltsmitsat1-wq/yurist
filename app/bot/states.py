@@ -22,5 +22,13 @@ class LawyerToolStates(StatesGroup):
     collecting = State()
 
 
+class AnswerTuningStates(StatesGroup):
+    """/sozlash: lawyer tests answers and teaches the bot."""
+
+    waiting_question = State()
+    reviewing = State()
+    waiting_instruction = State()
+
+
 class QuizStates(StatesGroup):
     waiting_nickname = State()

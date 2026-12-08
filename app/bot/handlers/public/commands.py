@@ -80,6 +80,7 @@ BOT_COMMANDS: dict[str, list[tuple[str, str]]] = {
 
 # Shown only in the lawyer's own chat (TZ F6).
 LAWYER_COMMANDS: list[tuple[str, str]] = [
+    ("sozlash", "Bot javoblarini sinash va o'rgatish"),
     ("tahlil", "Ish tahlili (delo materiallari)"),
     ("etiroz", "Qarshi tomon hujjati + e'tiroz DOCX"),
     ("majlis", "Sud majlisiga tayyorgarlik"),
@@ -172,13 +173,27 @@ async def setup_bot_commands(bot: Bot) -> None:
     except Exception as e:  # noqa: BLE001
         logger.warning("Could not set group commands: %s", e)
 
-    if settings.LAWYER_TELEGRAM_ID:
-        lawyer_commands = [
-            BotCommand(command=c, description=d) for c, d in LAWYER_COMMANDS + BOT_COMMANDS["uz"]
-        ]
+    lawyer_commands = [
+        BotCommand(command=c, description=d) for c, d in LAWYER_COMMANDS + BOT_COMMANDS["uz"]
+    ]
+    for chat_id in await _lawyer_chat_ids():
         try:
-            await bot.set_my_commands(
-                lawyer_commands, scope=BotCommandScopeChat(chat_id=settings.LAWYER_TELEGRAM_ID)
-            )
+            await bot.set_my_commands(lawyer_commands, scope=BotCommandScopeChat(chat_id=chat_id))
         except Exception as e:  # noqa: BLE001
-            logger.warning("Could not set lawyer commands: %s", e)
+            logger.warning("Could not set lawyer commands for %s: %s", chat_id, e)
+
+
+async def _lawyer_chat_ids() -> list[int]:
+    """The .env lawyer plus everyone marked as lawyer in the CRM."""
+    ids: set[int] = set()
+    if settings.LAWYER_TELEGRAM_ID:
+        ids.add(int(settings.LAWYER_TELEGRAM_ID))
+    try:
+        from app.db.session import AsyncSessionLocal
+        from app.services.access_service import AccessService
+
+        async with AsyncSessionLocal() as session:
+            ids.update(await AccessService.get_active_lawyer_ids(session))
+    except Exception as e:  # noqa: BLE001
+        logger.warning("Could not load CRM lawyers for command menu: %s", e)
+    return sorted(ids)
