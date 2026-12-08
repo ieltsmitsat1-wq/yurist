@@ -117,12 +117,10 @@ async def handle_start(message: Message, session: AsyncSession, user: User | Non
         if order_type:
             from app.bot.handlers.public.services import format_service_details_text
             from app.bot.keyboards.keyboards import payment_methods_kb
+            from app.services.consultation_offer import resolve_cta_service
             from app.services.payment_service import PaymentService
 
-            service = await PaymentService.get_service_by_type(session, order_type)
-            if not service:
-                await PaymentService.seed_default_services(session)
-                service = await PaymentService.get_service_by_type(session, order_type)
+            service = await resolve_cta_service(session, order_type)
 
             if service:
                 title = service.title_uz if lang == "uz" else service.title_ru

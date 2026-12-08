@@ -6,7 +6,7 @@ from aiogram import Bot, F, Router
 from aiogram.types import Message
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.bot.keyboards.keyboards import main_menu_kb, phone_request_kb
+from app.bot.keyboards.keyboards import MAIN_MENU_TEXTS, main_menu_kb, phone_request_kb
 from app.db.models.user import User
 from app.services.referral_service import ReferralService
 from app.services.user_service import UserService
@@ -17,22 +17,7 @@ router = Router(name="registration_router")
 router.message.filter(F.chat.type == "private")
 
 
-MENU_BUTTON_TEXTS: set[str] = {
-    "💬 Yuridik savol berish",
-    "💬 Задать правовой вопрос",
-    "📑 Hujjat auditi",
-    "📑 Аудит документа",
-    "💼 Xizmatlar va Narxlar",
-    "💼 Услуги и Цены",
-    "👥 Taklif qilish (+1 savol)",
-    "👥 Пригласить (+1 вопрос)",
-    "🆘 Favqulodda yordam (SOS)",
-    "🆘 Экстренная помощь (SOS)",
-    "📞 Ishonch telefon raqamlari",
-    "📞 Телефоны доверия",
-    "⚙️ Sozlamalar",
-    "⚙️ Настройки",
-}
+MENU_BUTTON_TEXTS: frozenset[str] = MAIN_MENU_TEXTS
 
 
 async def _complete_registration(

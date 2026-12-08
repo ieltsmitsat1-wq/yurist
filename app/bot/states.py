@@ -1,0 +1,26 @@
+"""FSM states for multi-step bot sections."""
+
+from aiogram.fsm.state import State, StatesGroup
+
+
+class DocumentDraftStates(StatesGroup):
+    waiting_request = State()
+    waiting_answers = State()
+
+
+class FineStates(StatesGroup):
+    waiting_input = State()
+
+
+class LawyerRequestStates(StatesGroup):
+    waiting_region = State()
+    waiting_summary = State()
+    waiting_contact_time = State()
+
+
+class LawyerToolStates(StatesGroup):
+    collecting = State()
+
+
+class QuizStates(StatesGroup):
+    waiting_nickname = State()

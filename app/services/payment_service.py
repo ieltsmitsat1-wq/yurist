@@ -245,20 +245,17 @@ class PaymentService:
 
     @classmethod
     async def seed_default_services(cls, session: AsyncSession) -> int:
-        """Seed initial legal services catalog if empty or missing any default types."""
-        stmt = select(Service.service_type)
-        res = await session.execute(stmt)
-        existing_types = set(res.scalars().all())
+        """Seed the default legal services catalog only when the table is completely empty.
 
-        added = 0
+        Once the catalog has any row, it belongs to the admin: services they edited,
+        retyped or deactivated must never be re-created on restart or deploy.
+        """
+        res = await session.execute(select(Service.id).limit(1))
+        if res.scalar_one_or_none() is not None:
+            return 0
+
         for item in DEFAULT_LEGAL_SERVICES:
-            if item["service_type"] not in existing_types:
-                srv = Service(**item)
-                session.add(srv)
-                existing_types.add(item["service_type"])
-                added += 1
-
-        if added > 0:
-            await session.commit()
-            logger.info("Successfully seeded %d missing legal services into catalog.", added)
-        return added
+            session.add(Service(**item))
+        await session.commit()
+        logger.info("Services table was empty. Seeded %d default services.", len(DEFAULT_LEGAL_SERVICES))
+        return len(DEFAULT_LEGAL_SERVICES)

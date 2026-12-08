@@ -16,6 +16,7 @@ from app.bot.keyboards.keyboards import (
 )
 from app.core.config import settings
 from app.db.models.user import User
+from app.services.consultation_offer import resolve_cta_service
 from app.services.payment_service import PaymentService
 from app.services.referral_service import ReferralService
 from app.services.user_service import UserService
@@ -156,10 +157,7 @@ async def handle_order_service_cta(
         return
 
     service_type = callback.data.split(":")[1]
-    service = await PaymentService.get_service_by_type(session, service_type)
-    if not service:
-        await PaymentService.seed_default_services(session)
-        service = await PaymentService.get_service_by_type(session, service_type)
+    service = await resolve_cta_service(session, service_type)
 
     lang = user.language if user else "uz"
 
@@ -362,9 +360,13 @@ async def handle_contact_lawyer(
         f"⏰ График: {working_hours}\n\n"
         "<i>В экстренных случаях используйте кнопку SOS.</i>"
     )
+    request_btn = "📝 Murojaat qoldirish" if lang == "uz" else "📝 Оставить обращение"
+    kb = InlineKeyboardMarkup(
+        inline_keyboard=[[InlineKeyboardButton(text=request_btn, callback_data="lreq:start")]]
+    )
     await callback.answer()
     if isinstance(callback.message, Message):
-        await callback.message.answer(text)
+        await callback.message.answer(text, reply_markup=kb)
 
 
 @router.callback_query(F.data.startswith("pay_ok:"))

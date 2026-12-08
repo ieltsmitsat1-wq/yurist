@@ -11,6 +11,7 @@ from openai.types.chat import ChatCompletionMessageParam
 from app.core.config import settings
 from app.services.ai.pii_masker import PIIMasker
 from app.services.ai.prompts import PromptManager
+from app.utils.humanize import humanize_reply
 from app.utils.text import adjust_greeting, normalize_uzbek_text
 
 logger = logging.getLogger(__name__)
@@ -26,27 +27,27 @@ class LegalAnalysisResult:
     is_legal_case: bool = True
 
 
+CONSULTATION_CTA_TYPES = ("phone_consultation", "office_consultation")
+VALID_CTA_TYPES = ("none", "consultation", "audit", "court", "claim", "business", *CONSULTATION_CTA_TYPES)
+
+# Words showing the client wants to come in person (office visit / face-to-face meeting).
+_OFFICE_WISH_MARKERS = (
+    "ofis", "idorangiz", "uchrash", "yuzma-yuz", "yuzma yuz", "qabulingiz",
+    "huzuringiz", "oldingizga", "manzilingiz", "офис", "встрет", "встреч",
+    "к вам прийти", "к вам приехать", "ваш адрес", "office", "in person", "meet you",
+)
+
+
 def detect_service_cta_from_question(question: str) -> str:
-    """Heuristic detector mapping question subject to legal service type."""
-    q = question.lower()
+    """Pick the consultation offer for a legal answer.
 
-    # Audit / Shartnoma tekshirish
-    if any(k in q for k in ["shartnoma", "dogovor", "kontrakt", "ijara", "oldi-sotdi", "ekspertiza", "hujjat tahlili"]):
-        return "audit"
-
-    # Claim / Da'vo arizasi / Talabnoma / Qarz undirish
-    if any(k in q for k in ["da'vo", "davo", "ariza", "talabnoma", "qarz", "undirish", "pulimni", "qoplash", "zarar", "aliment", "pretenz", "isk"]):
-        return "claim"
-
-    # Court / Sud majlisi / Himoya
-    if any(k in q for k in ["sud", "sudya", "prokuror", "tergov", "iib", "militsiya", "jinoyat", "mahkama", "apellats", "kassats"]):
-        return "court"
-
-    # Business / MChJ / Korxona
-    if any(k in q for k in ["mchj", "ooo", "firma", "biznes", "korxona", "yatt", "tadbirkor", "soliq", "ta'sischi", "ulush"]):
-        return "business"
-
-    return "consultation"
+    Sales focus on consultations only: clients who want to come in person get the
+    office consultation, everyone else gets the phone consultation.
+    """
+    q = question.lower().replace("ʻ", "'").replace("’", "'")
+    if any(k in q for k in _OFFICE_WISH_MARKERS):
+        return "office_consultation"
+    return "phone_consultation"
 
 
 _STYLE_RULE_UZ = """
@@ -55,10 +56,16 @@ ENG ASOSIY USLUB QOIDASI (boshqa barcha ko'rsatma va namunalardan ustun):
 Siz tirik yuristsiz va Telegramda mijozga o'zingiz yozayotgandek yozasiz: iliq, sodda, ishonchli. Javob uch qismdan iborat:
 1) Munosabat — faqat mijoz muammo, tashvish yoki noqulay vaziyat bilan yozgan bo'lsa: boshida bitta qisqa, tabiiy jumla (masalan: "Afsuski, bunday holat tez-tez uchraydi.", "Xavotir olmang, bu hal qilsa bo'ladigan masala.", "Vaqtida so'raganingiz yaxshi bo'ldi."). Har safar bir xil iborani takrorlamang va javobni "Afsuski" bilan boshlashni odat qilmang. Oddiy faktik savolda bu qismni tashlab keting.
 2) Mohiyat — vaziyat qonun bo'yicha qanday va mijozning asosiy huquqi nima, oddiy kundalik so'zlar bilan. Modda raqamini faqat <legal_context> ichida bo'lsa ayting.
-3) Keyingi qadam — bitta aniq maslahat ("avval ... qilgan ma'qul"). Agar javob mijozning biror tafsilotiga bog'liq bo'lsa, maslahat o'rniga bitta qisqa aniqlashtiruvchi savol bering. Xavf o'rtacha yoki yuqori bo'lsa, xizmatni shu yerda suhbat ichida tabiiy taklif qiling (masalan: "Xohlasangiz, da'vo arizasini o'zim tayyorlab beraman.").
+3) Keyingi qadam — bitta aniq maslahat ("avval ... qilgan ma'qul"). Agar javob mijozning biror tafsilotiga bog'liq bo'lsa, maslahat o'rniga bitta qisqa aniqlashtiruvchi savol bering. Xavf o'rtacha yoki yuqori bo'lsa, konsultatsiyani shu yerda suhbat ichida tabiiy taklif qiling (masalan: "Xohlasangiz, telefon orqali batafsil gaplashib, ishingizni birga ko'rib chiqamiz."; mijoz ofisga kelmoqchi bo'lsa — ofisda konsultatsiyani).
 Uzunlik: 2-4 ta qisqa gap, taxminan 30-70 so'z (JSON blok hisobga kirmaydi). Bu Telegram xabari: ro'yxat, sarlavha, qalin shrift va idoraviy iboralar ("amalga oshiriladi", "belgilangan tartibda", "murojaat etishingiz lozim") ishlatmang. Mijozga "siz" deb murojaat qiling, lekin kitobiy emas, jonli tilda.
 QURUQ (bunday yozmang): "Fuqarolik qonunchiligiga ko'ra qarz undirilishi mumkin. Sudga murojaat qilish lozim."
 TABIIY (shunday yozing): "Tilxat bo'lsa, ishingiz ancha mustahkam — qarzni sud orqali undirsa bo'ladi. Avval qarzdorga yozma talabnoma yuborgan ma'qul. Qo'lingizda tilxat yoki pul o'tkazilgani haqida biror dalil bormi?"
+Sun'iy intellekt yozgani bilinib qoladigan narsalardan qoching:
+- "Hurmatli mijoz", "Ajoyib savol", "Savolingiz uchun rahmat", "Albatta!" bilan boshlamang; "Umid qilamanki, yordam berdi", "Yana savollaringiz bo'lsa..." bilan tugatmang.
+- "O'zbekiston Respublikasi Fuqarolik kodeksiga muvofiq" o'rniga oddiygina "Fuqarolik kodeksiga ko'ra" yoki "qonun bo'yicha" deng.
+- Uzun tire (—), qalin shrift, ro'yxat va raqamlash ishlatmang.
+- Har javobni bir xil qolipda boshlamang; mijozning so'zlarini va vaziyatidagi aniq tafsilotni (summa, muddat, kim) javobda ishlating, shunda javob aynan unga yozilgani sezilsin.
+- Jumlalar har xil uzunlikda bo'lsin, bir-biriga o'xshash uchta gapni ketma-ket yozmang.
 <approved_response_examples> dagi namunalardan faqat ohangni oling, uzunlik va faktlarni emas."""
 
 _STYLE_RULE_RU = """
@@ -67,10 +74,16 @@ _STYLE_RULE_RU = """
 Вы живой юрист и пишете клиенту в Telegram сами: тепло, просто, уверенно. Ответ из трёх частей:
 1) Реакция — только если клиент пишет о проблеме, тревоге или неприятной ситуации: одна короткая естественная фраза в начале (например: «К сожалению, такое случается часто.», «Не волнуйтесь, это решаемо.», «Хорошо, что спросили заранее.»). Не повторяйте одну и ту же фразу каждый раз и не начинайте ответ по привычке с «К сожалению». На простой фактический вопрос эту часть пропускайте.
 2) Суть — как ситуация оценивается по закону и в чём главное право клиента, простыми словами. Номер статьи называйте только если он есть в <legal_context>.
-3) Следующий шаг — один конкретный совет («для начала стоит ...»). Если ответ зависит от деталей, вместо совета задайте один короткий уточняющий вопрос. При среднем или высоком риске естественно предложите услугу прямо в разговоре (например: «Если хотите, я сам подготовлю исковое заявление.»).
+3) Следующий шаг — один конкретный совет («для начала стоит ...»). Если ответ зависит от деталей, вместо совета задайте один короткий уточняющий вопрос. При среднем или высоком риске естественно предложите консультацию прямо в разговоре (например: «Если хотите, созвонимся и подробно разберём вашу ситуацию.»; если клиент хочет прийти — консультацию в офисе).
 Длина: 2-4 коротких предложения, примерно 30-70 слов (JSON блок не считается). Это сообщение в Telegram: без списков, заголовков, жирного шрифта и канцелярита («осуществляется», «в установленном порядке», «вам надлежит обратиться»). Обращайтесь на «вы», но живым языком, а не книжным.
 СУХО (так не пишите): «Согласно гражданскому законодательству долг может быть взыскан. Необходимо обратиться в суд.»
 ЕСТЕСТВЕННО (так пишите): «Если есть расписка, позиция у вас сильная — долг можно взыскать через суд. Для начала стоит направить должнику письменную претензию. Расписка или подтверждение перевода денег у вас на руках?»
+Избегайте того, что выдаёт текст, написанный ИИ:
+- Не начинайте с «Уважаемый клиент», «Отличный вопрос», «Спасибо за вопрос», «Конечно!» и не заканчивайте «Надеюсь, это поможет», «Если остались вопросы...».
+- Вместо «Согласно Гражданскому кодексу Республики Узбекистан» пишите просто «по Гражданскому кодексу» или «по закону».
+- Без длинного тире (—), жирного шрифта, списков и нумерации.
+- Не начинайте каждый ответ по одному шаблону; используйте слова клиента и конкретику его ситуации (сумма, срок, кто), чтобы было видно, что ответ написан именно ему.
+- Делайте предложения разной длины, не пишите три похожих предложения подряд.
 Из примеров в <approved_response_examples> берите только тон, а не длину и факты."""
 
 
@@ -209,6 +222,43 @@ class LLMService:
 
         raise RuntimeError(f"All Gemini models failed to generate response. Last error: {last_error}")
 
+    async def generate_plain(
+        self, prompt: str, system_instruction: str, temperature: float = 0.3
+    ) -> str:
+        """Public text generation entry point for drafting and analysis services."""
+        return await self._generate_text(
+            prompt=prompt,
+            system_instruction=system_instruction,
+            model=settings.GEMINI_MODEL,
+            temperature=temperature,
+        )
+
+    async def read_image(self, image_bytes: bytes, mime_type: str, instruction: str) -> str:
+        """Transcribe the text of an image (e.g. a fine notice) with Gemini multimodal."""
+        if not (hasattr(self.client, "aio") and hasattr(self.client.aio, "models")):
+            raise RuntimeError("Image reading needs the Gemini client")
+        image_part = types.Part.from_bytes(data=image_bytes, mime_type=mime_type)
+        last_error: Exception | None = None
+        for model_name in dict.fromkeys(
+            [settings.GEMINI_MODEL, "gemini-3.5-flash-lite", settings.GEMINI_FALLBACK_MODEL]
+        ):
+            try:
+                response = await self.client.aio.models.generate_content(
+                    model=model_name,
+                    contents=[image_part, instruction],
+                    config=types.GenerateContentConfig(
+                        temperature=0.1,
+                        automatic_function_calling=types.AutomaticFunctionCallingConfig(
+                            disable=True
+                        ),
+                    ),
+                )
+                return (response.text or "").strip()
+            except Exception as e:  # noqa: BLE001
+                last_error = e
+                logger.warning("Image reading failed on %s: %s", model_name, e)
+        raise RuntimeError(f"All models failed to read the image: {last_error}")
+
     async def analyze_legal_inquiry(
         self,
         question: str,
@@ -267,16 +317,14 @@ class LLMService:
             '  "risk_level": "none" | "low" | "medium" | "high",\n'
             '  "risk_score": 0-100,\n'
             '  "upsell_offer": "Mijozga taklif qilinadigan xizmat matni yoki bo\'sh",\n'
-            '  "cta_type": "consultation" | "audit" | "court" | "claim" | "business" | "none"\n'
+            '  "cta_type": "phone_consultation" | "office_consultation" | "none"\n'
             "}\n"
             "```\n"
             "cta_type tanlash qoidalari:\n"
-            "- Shartnomalar, ijara, oldi-sotdi, hujjat tekshirish: 'audit'\n"
-            "- Qarz undirish, sudga da'vo arizasi, talabnoma tuzish, zarar qoplash, aliment: 'claim'\n"
-            "- Sud majlisi, tergov, sudda himoya yoki vakillik: 'court'\n"
-            "- Biznes, MChJ, soliq, korxona va tadbirkorlik masalalari: 'business'\n"
-            "- Boshqa shaxsiy yoki umumiy yuridik savollar: 'consultation'\n"
+            "- Mijoz ofisga kelish, shaxsan uchrashish yoki manzil haqida yozgan bo'lsa: 'office_consultation'\n"
+            "- Boshqa barcha huquqiy savollar: 'phone_consultation'\n"
             "- Faqat salomlashish yoki nohuquqiy xabar: 'none'\n"
+            "Xizmat taklif qilsangiz, faqat telefon orqali konsultatsiyani (ofisga kelmoqchi bo'lganlarga — ofisda konsultatsiyani) taklif qiling. Da'vo arizasi, talabnoma yoki boshqa xizmatlarni o'zingizdan taklif qilmang.\n"
         )
         if language == "ru":
             format_instruction = (
@@ -296,16 +344,14 @@ class LLMService:
                 '  "risk_level": "none" | "low" | "medium" | "high",\n'
                 '  "risk_score": 0-100,\n'
                 '  "upsell_offer": "Текст предлагаемой услуги или пусто",\n'
-                '  "cta_type": "consultation" | "audit" | "court" | "claim" | "business" | "none"\n'
+                '  "cta_type": "phone_consultation" | "office_consultation" | "none"\n'
                 "}\n"
                 "```\n"
                 "Правила выбора cta_type:\n"
-                "- Договоры, аренда, купля-продажа, экспертиза документов: 'audit'\n"
-                "- Взыскание долга, исковое заявление, досудебная претензия, алименты: 'claim'\n"
-                "- Судебное заседание, следствие, защита в суде: 'court'\n"
-                "- Бизнес, ООО, налоги, корпоративные вопросы: 'business'\n"
-                "- Другие личные или общие юридические вопросы: 'consultation'\n"
+                "- Клиент хочет прийти в офис, встретиться лично или спрашивает адрес: 'office_consultation'\n"
+                "- Все остальные юридические вопросы: 'phone_consultation'\n"
                 "- Приветствие или неюридический вопрос: 'none'\n"
+                "Если предлагаете услугу, предлагайте только консультацию по телефону (тем, кто хочет прийти, — консультацию в офисе). Не предлагайте сами составление иска, претензии или другие услуги.\n"
             )
 
         inquiry_guard = (
@@ -459,14 +505,13 @@ class LLMService:
         if risk_level not in ("none", "low", "medium", "high"):
             risk_level = "medium"
 
-        # Validate and dynamically infer cta_type from question if default
-        if cta_type not in ("none", "consultation", "audit", "court", "claim", "business"):
+        if cta_type not in VALID_CTA_TYPES:
             cta_type = "consultation"
 
-        if is_legal_case and question and (cta_type == "consultation" or not cta_type):
-            detected = detect_service_cta_from_question(question)
-            if detected != "consultation":
-                cta_type = detected
+        # Legal Q&A answers (question given) always offer a consultation: office for
+        # clients who want to come in, phone for everyone else.
+        if is_legal_case and question:
+            cta_type = detect_service_cta_from_question(question)
 
         # Always clean any accidental risk lines from the visible text
         lines = [
@@ -491,6 +536,8 @@ class LLMService:
         if language == "uz":
             response_body = normalize_uzbek_text(response_body)
             upsell_offer = normalize_uzbek_text(upsell_offer)
+
+        response_body = humanize_reply(response_body)
 
         if question:
             response_body = adjust_greeting(response_body, question=question, language=language)

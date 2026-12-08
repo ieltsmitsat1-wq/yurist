@@ -221,6 +221,16 @@ async def test_skill_lead_conversion(mock_redis: InMemoryRedisClient) -> None:
 
     exhausted_uz = skill.get_exhausted_limit_message(is_russian=False)
     assert "3 ta bepul dastlabki yuridik tahlil yakunlandi" in exhausted_uz
+    assert "telefon orqali" in exhausted_uz
+    assert "da'vo" not in exhausted_uz
+
+    office_uz = skill.get_exhausted_limit_message(is_russian=False, wants_office=True)
+    assert "ofisda" in office_uz
+    assert "telefon" not in office_uz
+
+    phone_ru = skill.get_exhausted_limit_message(is_russian=True)
+    assert "по телефону" in phone_ru
+    assert "иск" not in phone_ru
 
 
 # ---------------------------------------------------------------------------

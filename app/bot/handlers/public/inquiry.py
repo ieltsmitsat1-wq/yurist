@@ -13,7 +13,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.bot.i18n import t
-from app.bot.keyboards.keyboards import cta_keyboard, phone_request_kb
+from app.bot.keyboards.keyboards import MAIN_MENU_TEXTS, cta_keyboard, phone_request_kb
 from app.core.config import settings
 from app.db.models.user import User
 from app.db.session import AsyncSessionLocal
@@ -507,22 +507,7 @@ inquiry_debouncer.set_processor(process_aggregated_inquiry)
 @router.message(
     F.text
     & ~F.text.startswith("/")
-    & ~F.text.in_(
-        [
-            "💬 Yuridik savol berish",
-            "💬 Задать правовой вопрос",
-            "📑 Hujjat auditi",
-            "📑 Аудит документа",
-            "💼 Xizmatlar va Narxlar",
-            "💼 Услуги и Цены",
-            "👥 Taklif qilish (+1 savol)",
-            "👥 Пригласить (+1 вопрос)",
-            "🆘 Favqulodda yordam (SOS)",
-            "🆘 Экстренная помощь (SOS)",
-            "⚙️ Sozlamalar",
-            "⚙️ Настройки",
-        ]
-    )
+    & ~F.text.in_(MAIN_MENU_TEXTS)
 )
 async def handle_text_inquiry(
     message: Message,

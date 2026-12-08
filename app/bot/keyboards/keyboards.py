@@ -13,6 +13,40 @@ from aiogram.types import (
 
 from app.db.models.service import Service
 
+MENU_DRAFT = {"uz": "📝 Hujjat tayyorlash", "ru": "📝 Составить документ"}
+MENU_FINES = {"uz": "🚦 Jarimalar", "ru": "🚦 Штрафы"}
+MENU_MY_DOCS = {"uz": "🗂 Mening hujjatlarim", "ru": "🗂 Мои документы"}
+MENU_LAWYER = {"uz": "👤 Huquqshunosga murojaat", "ru": "👤 Обратиться к юристу"}
+MENU_QUIZ = {"uz": "🎓 Huquqiy testlar", "ru": "🎓 Правовые тесты"}
+MENU_SECTIONS = {"uz": "🧩 Boshqa bo'limlar", "ru": "🧩 Другие разделы"}
+
+MAIN_MENU_TEXTS: frozenset[str] = frozenset(
+    {
+        "💬 Yuridik savol berish",
+        "💬 Задать правовой вопрос",
+        "📑 Hujjat auditi",
+        "📑 Аудит документа",
+        "💼 Xizmatlar va Narxlar",
+        "💼 Услуги и Цены",
+        "📞 Ishonch telefon raqamlari",
+        "📞 Телефоны доверия",
+        "👥 Taklif qilish (+1 savol)",
+        "👥 Пригласить (+1 вопрос)",
+        "🆘 Favqulodda yordam (SOS)",
+        "🆘 Экстренная помощь (SOS)",
+        "⚙️ Sozlamalar",
+        "⚙️ Настройки",
+        "🔙 Asosiy menyuga qaytish",
+        "🔙 Главное меню",
+        *MENU_DRAFT.values(),
+        *MENU_FINES.values(),
+        *MENU_MY_DOCS.values(),
+        *MENU_LAWYER.values(),
+        *MENU_QUIZ.values(),
+        *MENU_SECTIONS.values(),
+    }
+)
+
 
 def remove_kb() -> ReplyKeyboardRemove:
     return ReplyKeyboardRemove()
@@ -48,17 +82,27 @@ def main_menu_kb(lang: str = "uz") -> ReplyKeyboardMarkup:
                 KeyboardButton(text="💬 Yuridik savol berish"),
                 KeyboardButton(text="📑 Hujjat auditi"),
             ],
+            [KeyboardButton(text=MENU_LAWYER["uz"])],
             [
-                KeyboardButton(text="💼 Xizmatlar va Narxlar"),
-                KeyboardButton(text="📞 Ishonch telefon raqamlari"),
+                KeyboardButton(text=MENU_DRAFT["uz"]),
+                KeyboardButton(text=MENU_FINES["uz"]),
             ],
             [
-                KeyboardButton(text="👥 Taklif qilish (+1 savol)"),
+                KeyboardButton(text="💼 Xizmatlar va Narxlar"),
+                KeyboardButton(text=MENU_MY_DOCS["uz"]),
+            ],
+            [
+                KeyboardButton(text="📞 Ishonch telefon raqamlari"),
                 KeyboardButton(text="🆘 Favqulodda yordam (SOS)"),
             ],
             [
+                KeyboardButton(text=MENU_QUIZ["uz"]),
+                KeyboardButton(text="👥 Taklif qilish (+1 savol)"),
+            ],
+            [
+                KeyboardButton(text=MENU_SECTIONS["uz"]),
                 KeyboardButton(text="⚙️ Sozlamalar"),
-            ]
+            ],
         ]
     else:
         keyboard = [
@@ -66,17 +110,27 @@ def main_menu_kb(lang: str = "uz") -> ReplyKeyboardMarkup:
                 KeyboardButton(text="💬 Задать правовой вопрос"),
                 KeyboardButton(text="📑 Аудит документа"),
             ],
+            [KeyboardButton(text=MENU_LAWYER["ru"])],
             [
-                KeyboardButton(text="💼 Услуги и Цены"),
-                KeyboardButton(text="📞 Телефоны доверия"),
+                KeyboardButton(text=MENU_DRAFT["ru"]),
+                KeyboardButton(text=MENU_FINES["ru"]),
             ],
             [
-                KeyboardButton(text="👥 Пригласить (+1 вопрос)"),
+                KeyboardButton(text="💼 Услуги и Цены"),
+                KeyboardButton(text=MENU_MY_DOCS["ru"]),
+            ],
+            [
+                KeyboardButton(text="📞 Телефоны доверия"),
                 KeyboardButton(text="🆘 Экстренная помощь (SOS)"),
             ],
             [
+                KeyboardButton(text=MENU_QUIZ["ru"]),
+                KeyboardButton(text="👥 Пригласить (+1 вопрос)"),
+            ],
+            [
+                KeyboardButton(text=MENU_SECTIONS["ru"]),
                 KeyboardButton(text="⚙️ Настройки"),
-            ]
+            ],
         ]
     return ReplyKeyboardMarkup(keyboard=keyboard, resize_keyboard=True)
 
@@ -88,6 +142,8 @@ def cta_keyboard(cta_type: str, lang: str = "uz") -> InlineKeyboardMarkup | None
     - audit: Shartnoma auditi va ekspertiza
     - claim: Da'vo arizasi va talabnoma tuzish
     - court: Sudda huquqshunos vakilligi
+    - phone_consultation: Telefon orqali konsultatsiya (default for legal answers)
+    - office_consultation: Ofisda konsultatsiya (client wants to come in person)
     - business: Biznes uchun yuridik hamrohlik
     - consultation: Shaxsiy konsultatsiyaga yozilish
     """
@@ -116,6 +172,24 @@ def cta_keyboard(cta_type: str, lang: str = "uz") -> InlineKeyboardMarkup | None
             else "⚖️ Представительство в суде"
         )
         buttons.append([InlineKeyboardButton(text=btn_text, callback_data="order_service:court")])
+    elif cta_type == "phone_consultation":
+        btn_text = (
+            "📞 Telefon orqali konsultatsiya"
+            if lang == "uz"
+            else "📞 Консультация по телефону"
+        )
+        buttons.append(
+            [InlineKeyboardButton(text=btn_text, callback_data="order_service:phone_consultation")]
+        )
+    elif cta_type == "office_consultation":
+        btn_text = (
+            "🏢 Ofisda konsultatsiya"
+            if lang == "uz"
+            else "🏢 Консультация в офисе"
+        )
+        buttons.append(
+            [InlineKeyboardButton(text=btn_text, callback_data="order_service:office_consultation")]
+        )
     elif cta_type == "business":
         btn_text = (
             "🏢 Biznes uchun yuridik xizmat"

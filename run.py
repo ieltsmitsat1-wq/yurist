@@ -17,6 +17,7 @@ from sqlalchemy.exc import ArgumentError
 import app.db.models  # noqa: F401 - register all SQLAlchemy models
 from app.api.main import app as fastapi_app
 from app.bot.bot_instance import bot, dp
+from app.bot.handlers.public.commands import setup_bot_commands
 from app.bot.main import setup_bot_dispatcher
 from app.core.config import settings
 from app.db.base import Base
@@ -158,6 +159,7 @@ async def main() -> None:
     await init_database()
 
     setup_bot_dispatcher(dp)
+    await setup_bot_commands(bot)
 
     bot_info = None
     try:

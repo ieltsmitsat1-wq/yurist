@@ -24,15 +24,21 @@ type SettingsSection = "organization" | "bot" | "access" | "prompts";
 export default function SettingsPage() {
   const [activeSection, setActiveSection] = useState<SettingsSection>("organization");
 
-  // Organization & Payment Settings State
+  // Organization & Payment Settings State.
+  // Starts empty: real values come only from the server. Hardcoded demo values here used to be
+  // shown (and could be saved back) whenever the API was briefly unreachable, e.g. during a deploy.
   const [orgSettings, setOrgSettings] = useState<OrgSettings>({
-    id: 1,
-    card_number: "9860 0001 2345 6789",
-    card_holder: "Yuridik Xizmatlar",
-    contact_phone: "+998 (71) 200-00-00",
-    office_address: "Toshkent sh., Chilonzor tumani, Bunyodkor shoh ko'chasi, 15-uy",
-    working_hours: "Dushanba — Shanba, 09:00 dan 18:00 gacha",
+    id: 0,
+    card_number: "",
+    card_holder: "",
+    contact_phone: "",
+    office_address: "",
+    working_hours: "",
   });
+  // Which sections were actually loaded from the server; saving is blocked for the rest.
+  const [loaded, setLoaded] = useState({ org: false, bot: false, prompts: false });
+  const LOAD_ERROR_TEXT =
+    "Ma'lumotlar serverdan yuklanmadi. Saqlash o'chirilgan — eski ma'lumotlar ustidan yozilmasligi uchun. Sahifani yangilang.";
   const [savingOrg, setSavingOrg] = useState(false);
   const [orgMessage, setOrgMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
 
@@ -112,6 +118,12 @@ export default function SettingsPage() {
       if (orgRes.status === "fulfilled" && orgRes.value) {
         setOrgSettings(orgRes.value);
       }
+
+      setLoaded({
+        org: orgRes.status === "fulfilled" && Boolean(orgRes.value),
+        bot: settingsRes.status === "fulfilled" && Boolean(settingsRes.value),
+        prompts: promptsRes.status === "fulfilled" && Boolean(promptsRes.value?.prompts),
+      });
     } catch (error) {
       console.error("Failed to fetch settings data:", error);
     } finally {
@@ -121,6 +133,10 @@ export default function SettingsPage() {
 
   const handleSaveOrgSettings = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!loaded.org) {
+      setOrgMessage({ type: "error", text: LOAD_ERROR_TEXT });
+      return;
+    }
     setSavingOrg(true);
     setOrgMessage(null);
     try {
@@ -253,6 +269,11 @@ export default function SettingsPage() {
     e.preventDefault();
     setSaving(true);
     setMessage(null);
+    if (!loaded.bot) {
+      setMessage({ type: "error", text: LOAD_ERROR_TEXT });
+      setSaving(false);
+      return;
+    }
 
     try {
       const payload: BotSettings = {
@@ -277,6 +298,10 @@ export default function SettingsPage() {
 
   const handleSavePrompts = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!loaded.prompts) {
+      setPromptMessage({ type: "error", text: LOAD_ERROR_TEXT });
+      return;
+    }
     setSavingPrompts(true);
     setPromptMessage(null);
 
@@ -433,6 +458,11 @@ export default function SettingsPage() {
           )}
 
           <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+            {!loaded.org && (
+              <div className="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+                ⚠️ {LOAD_ERROR_TEXT}
+              </div>
+            )}
             <form onSubmit={handleSaveOrgSettings}>
               <div className="divide-y divide-slate-100">
                 {/* 1. Karta raqami */}
@@ -533,7 +563,7 @@ export default function SettingsPage() {
               <div className="px-6 py-4 bg-slate-50 border-t border-slate-200 flex justify-end">
                 <button
                   type="submit"
-                  disabled={savingOrg}
+                  disabled={savingOrg || !loaded.org}
                   className="px-6 py-2.5 bg-indigo-600 text-white rounded-xl text-sm font-semibold hover:bg-indigo-700 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
                 >
                   {savingOrg ? "Saqlanmoqda..." : "Ma'lumotlarni Saqlash"}

@@ -16,23 +16,31 @@ class LeadConversionSkill:
     """Manages free question limits and high-ticket service conversion funnels."""
 
     UPSELL_EXHAUSTED_LIMIT_UZ = (
-        "Hurmatli mijoz! Sizga taqdim etilgan 3 ta bepul dastlabki yuridik tahlil "
-        "yakunlandi. Masalangizni to'liq hal qilish va sizga xos individual strategiya "
-        "ishlab chiqish uchun quyidagi xizmatlardan birini tanlashingiz mumkin:\n"
-        "1. 🏢 Advokat bilan shaxsiy qabulda ko'rishish (Ofisda konsultatsiya)\n"
-        "2. 📄 Shartnoma yoki hujjatlarning to'liq yuridik ekspertizasi\n"
-        "3. ⚖️ Sudda professional vakillik va da'vo arizasi tayyorlash\n\n"
-        "To'lovni amalga oshirish va qabulga yozilish uchun 'To'lov' deb yozing."
+        "3 ta bepul dastlabki yuridik tahlil yakunlandi. Masalangizni oxirigacha "
+        "ko'rib chiqish uchun telefon orqali konsultatsiyaga yozilishingiz mumkin: "
+        "o'zim qo'ng'iroq qilaman va vaziyatingizni birga tahlil qilamiz.\n\n"
+        "Yozilmoqchi bo'lsangiz, 'To'lov' deb yozing."
+    )
+
+    UPSELL_EXHAUSTED_LIMIT_OFFICE_UZ = (
+        "3 ta bepul dastlabki yuridik tahlil yakunlandi. Masalangizni oxirigacha "
+        "ko'rib chiqish uchun ofisda konsultatsiyaga yozilishingiz mumkin, yuzma-yuz "
+        "gaplashamiz. Ofis manzili va qabul vaqtini to'lov tasdiqlangach yuboraman.\n\n"
+        "Yozilmoqchi bo'lsangiz, 'To'lov' deb yozing."
     )
 
     UPSELL_EXHAUSTED_LIMIT_RU = (
-        "Уважаемый клиент! Ваш лимит из 3 бесплатных вводных консультаций исчерпан. "
-        "Для детального ведения вашего дела и подготовки правовой позиции вы можете "
-        "воспользоваться следующими услугами:\n"
-        "1. 🏢 Очная консультация в офисе адвоката\n"
-        "2. 📄 Правовая экспертиза договоров и документов\n"
-        "3. ⚖️ Представительство в суде и составление искового заявления\n\n"
-        "Чтобы записаться и произвести оплату, напишите 'Оплата'."
+        "Лимит из 3 бесплатных вводных консультаций исчерпан. Чтобы разобрать "
+        "ваше дело до конца, запишитесь на консультацию по телефону: я сам позвоню "
+        "и мы вместе всё обсудим.\n\n"
+        "Чтобы записаться, напишите 'Оплата'."
+    )
+
+    UPSELL_EXHAUSTED_LIMIT_OFFICE_RU = (
+        "Лимит из 3 бесплатных вводных консультаций исчерпан. Чтобы разобрать "
+        "ваше дело до конца, запишитесь на консультацию в офисе, поговорим лично. "
+        "Адрес и время приёма отправлю после подтверждения оплаты.\n\n"
+        "Чтобы записаться, напишите 'Оплата'."
     )
 
     @classmethod
@@ -87,8 +95,12 @@ class LeadConversionSkill:
         return bool(interactions_count >= 2 and risk_score >= 60)
 
     @classmethod
-    def get_exhausted_limit_message(cls, is_russian: bool = False) -> str:
-        """Return upsell message when free questions are exhausted."""
+    def get_exhausted_limit_message(cls, is_russian: bool = False, wants_office: bool = False) -> str:
+        """Return the consultation offer sent when free questions are exhausted.
+
+        Clients who want to come in person get the office consultation, everyone
+        else the phone consultation.
+        """
         if is_russian:
-            return cls.UPSELL_EXHAUSTED_LIMIT_RU
-        return cls.UPSELL_EXHAUSTED_LIMIT_UZ
+            return cls.UPSELL_EXHAUSTED_LIMIT_OFFICE_RU if wants_office else cls.UPSELL_EXHAUSTED_LIMIT_RU
+        return cls.UPSELL_EXHAUSTED_LIMIT_OFFICE_UZ if wants_office else cls.UPSELL_EXHAUSTED_LIMIT_UZ

@@ -24,8 +24,10 @@ def test_dispatcher_router_registration():
     dp = Dispatcher(storage=MemoryStorage())
     setup_bot_dispatcher(dp)
 
-    # Sub-routers included: start, registration, services, referral, sos, helplines, audit, inquiry, business
-    assert len(dp.sub_routers) == 9
+    # start, registration, commands, drafting, fines, my_documents, lawyer_request, lawyer_tools, quiz,
+    # quiz_arena, services, referral, sos, helplines, audit, push, deadlines, finance, hr, inquiry, business
+    # + jobs, investor, teacher, university, sections, group, tax
+    assert len(dp.sub_routers) == 28
 
 
 def test_keyboards_structure():
@@ -41,8 +43,11 @@ def test_keyboards_structure():
 
     # 3. Main menu keyboard
     menu_uz = main_menu_kb("uz")
-    assert len(menu_uz.keyboard) == 4
+    assert len(menu_uz.keyboard) == 7
     assert menu_uz.keyboard[0][0].text == "💬 Yuridik savol berish"
+    assert menu_uz.keyboard[1][0].text == "👤 Huquqshunosga murojaat"
+    assert menu_uz.keyboard[2][0].text == "📝 Hujjat tayyorlash"
+    assert [b.text for b in menu_uz.keyboard[6]] == ["🧩 Boshqa bo'limlar", "⚙️ Sozlamalar"]
 
     menu_ru = main_menu_kb("ru")
     assert menu_ru.keyboard[0][0].text == "💬 Задать правовой вопрос"
@@ -545,11 +550,11 @@ async def test_dynamic_cta_and_service_fulfillment():
     from app.services.ai.llm_client import detect_service_cta_from_question
 
     # 1. Test heuristic detector
-    assert detect_service_cta_from_question("Qarzimni undirish uchun sudga ariza yozish kerak") == "claim"
-    assert detect_service_cta_from_question("Ijara shartnomasini tekshirib berolasizmi?") == "audit"
-    assert detect_service_cta_from_question("Ertaga sud majlisi bo'ladi, himoyachi kerak") == "court"
-    assert detect_service_cta_from_question("MChJ ochish va korxona soliqlari haqida") == "business"
-    assert detect_service_cta_from_question("Oddiy savolim bor edi") == "consultation"
+    # Sales focus: every legal answer offers a consultation, office only when asked for.
+    assert detect_service_cta_from_question("Qarzimni undirish uchun sudga ariza yozish kerak") == "phone_consultation"
+    assert detect_service_cta_from_question("Ijara shartnomasini tekshirib berolasizmi?") == "phone_consultation"
+    assert detect_service_cta_from_question("Ertaga sud majlisi bo'ladi, himoyachi kerak") == "phone_consultation"
+    assert detect_service_cta_from_question("Ofisingizga kelib uchrashsam bo'ladimi?") == "office_consultation"
 
     # 2. Test dynamic CTA keyboards
     kb_claim = cta_keyboard("claim", "uz")

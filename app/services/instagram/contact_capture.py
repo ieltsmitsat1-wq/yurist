@@ -22,14 +22,13 @@ class ContactCapture24hSkill:
     )
 
     CONTACT_REQUEST_PROMPT = (
-        "Hurmatli mijoz, vaziyatingiz bo'yicha aniqroq yordam berishimiz uchun "
-        "ismingiz va bog'lanish uchun telefon raqamingizni qoldiring."
+        "Ismingiz va telefon raqamingizni qoldirsangiz, o'zim qo'ng'iroq qilib, "
+        "batafsil gaplashib olamiz."
     )
 
     WINDOW_EXPIRING_WARNING = (
-        "Hurmatli mijoz! Instagram Direct'dagi 24 soatlik bepul muloqot oynasi "
-        "yaqin 2 soat ichida yakunlanadi. Qo'shimcha savollaringiz yoki advokat "
-        "konsultatsiyasi bo'yicha masalangiz bo'lsa, xabaringizni yozib qoldiring."
+        "Yana biror narsa so'ramoqchi bo'lsangiz, yaqin 2 soat ichida yozib qo'ying: "
+        "keyin Instagram bu yerda javob yozishimga ruxsat bermay qoladi."
     )
 
     WINDOW_SECONDS = 86400  # 24 hours

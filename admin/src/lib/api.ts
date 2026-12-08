@@ -764,4 +764,131 @@ export const updateOrgSettings = (data: Partial<Omit<OrgSettings, "id">>) =>
     body: JSON.stringify(data),
   });
 
+// --- Daily quiz questions (bot push "Kunlik savol") ---
+export type QuizOption = "A" | "B" | "C" | "D";
 
+export interface DailyQuestionInput {
+  law_title: string;
+  question: string;
+  option_a: string;
+  option_b: string;
+  option_c: string;
+  option_d: string;
+  correct_option: QuizOption;
+  explanation: string;
+  source: string;
+  lex_url: string | null;
+  is_active: boolean;
+}
+
+export interface DailyQuestion extends DailyQuestionInput {
+  id: number;
+  answers_total: number;
+  answers_correct: number;
+}
+
+export const getDailyQuestions = () => fetchApi<DailyQuestion[]>("/daily-questions");
+export const createDailyQuestion = (data: DailyQuestionInput) =>
+  fetchApi<DailyQuestion>("/daily-questions", { method: "POST", body: JSON.stringify(data) });
+export const updateDailyQuestion = (id: number, data: DailyQuestionInput) =>
+  fetchApi<DailyQuestion>(`/daily-questions/${id}`, { method: "PUT", body: JSON.stringify(data) });
+export const deleteDailyQuestion = (id: number) =>
+  fetchApi<{ ok: boolean }>(`/daily-questions/${id}`, { method: "DELETE" });
+
+// --- Huquqshunosga murojaatlar (TZ F5.5) ---
+export type LawyerRequestStatus = "new" | "accepted" | "called" | "rejected" | "closed";
+
+export interface LawyerRequest {
+  id: number;
+  user_id: number;
+  client_name: string | null;
+  client_phone: string | null;
+  client_telegram_id: number | null;
+  region: string;
+  summary: string;
+  contact_time: string;
+  attachments_count: number;
+  status: LawyerRequestStatus;
+  lawyer_note: string | null;
+  handled_by: string | null;
+  created_at: string | null;
+  responded_at: string | null;
+  status_changed_at: string | null;
+  client_notified?: boolean;
+}
+
+export interface LawyerRequestStats {
+  counts: Record<LawyerRequestStatus, number>;
+  avg_response_minutes: number | null;
+}
+
+export const getLawyerRequests = (p: { status?: LawyerRequestStatus } = {}) =>
+  fetchApi<LawyerRequest[]>(`/lawyer-requests${toQuery(p)}`);
+export const getLawyerRequestStats = () => fetchApi<LawyerRequestStats>("/lawyer-requests/stats");
+export const updateLawyerRequest = (
+  id: number,
+  data: { status?: LawyerRequestStatus; lawyer_note?: string | null; notify_client?: boolean }
+) => fetchApi<LawyerRequest>(`/lawyer-requests/${id}`, { method: "PATCH", body: JSON.stringify(data) });
+
+// --- Huquqiy testlar (TZ F12) ---
+export type QuizOptionLetter = "A" | "B" | "C" | "D";
+
+export interface QuizQuestionInput {
+  subject: string;
+  topic: string | null;
+  question: string;
+  option_a: string;
+  option_b: string;
+  option_c: string;
+  option_d: string;
+  correct_option: QuizOptionLetter;
+  explanation: string;
+  source: string;
+  lex_url: string | null;
+  difficulty: number;
+  is_active: boolean;
+}
+
+export interface QuizQuestion extends QuizQuestionInput {
+  id: number;
+  times_answered: number;
+  times_correct: number;
+  open_reports: number;
+}
+
+export interface QuizReport {
+  id: number;
+  status: "open" | "resolved" | "dismissed";
+  comment: string | null;
+  created_at: string | null;
+  question: QuizQuestion;
+}
+
+export interface QuizStats {
+  questions: number;
+  active_questions: number;
+  sessions: number;
+  answers: number;
+  open_reports: number;
+  subjects: { name: string; count: number }[];
+  weekly_top: { name: string; points: number }[];
+}
+
+export const getQuizQuestions = (p: { subject?: string } = {}) =>
+  fetchApi<QuizQuestion[]>(`/quiz/questions${toQuery(p)}`);
+export const createQuizQuestion = (data: QuizQuestionInput) =>
+  fetchApi<QuizQuestion>("/quiz/questions", { method: "POST", body: JSON.stringify(data) });
+export const updateQuizQuestion = (id: number, data: QuizQuestionInput) =>
+  fetchApi<QuizQuestion>(`/quiz/questions/${id}`, { method: "PUT", body: JSON.stringify(data) });
+export const deleteQuizQuestion = (id: number) =>
+  fetchApi<{ ok: boolean }>(`/quiz/questions/${id}`, { method: "DELETE" });
+export const importQuizQuestions = (csv_text: string) =>
+  fetchApi<{ created: number; errors: string[] }>("/quiz/questions/import", {
+    method: "POST",
+    body: JSON.stringify({ csv_text }),
+  });
+export const getQuizReports = (status: "open" | "resolved" | "dismissed" = "open") =>
+  fetchApi<QuizReport[]>(`/quiz/reports${toQuery({ status })}`);
+export const updateQuizReport = (id: number, status: "open" | "resolved" | "dismissed") =>
+  fetchApi<{ id: number; status: string }>(`/quiz/reports/${id}`, { method: "PATCH", body: JSON.stringify({ status }) });
+export const getQuizStats = () => fetchApi<QuizStats>("/quiz/stats");

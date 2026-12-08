@@ -8,6 +8,8 @@ and mirrors client's language (Uzbek Latin, Cyrillic, Russian).
 import logging
 import re
 
+from app.services.ai.personal_inquiry import is_personal_identity_inquiry
+
 logger = logging.getLogger(__name__)
 
 
@@ -19,12 +21,6 @@ class UndetectablePersonaSkill:
     # Regex detecting prohibited AI / bot disclosure tokens
     PROHIBITED_BOT_TOKENS_REGEX = re.compile(
         r"\b(sun'?iy\s+intellekt|ai\s+yordamchi|ai|botman|bot\s+sifatida|robotman|til\s+modeli|language\s+model|chatgpt|gpt)\b",
-        re.IGNORECASE,
-    )
-
-    # Regex detecting non-legal personal questions
-    PERSONAL_QUESTIONS_REGEX = re.compile(
-        r"\b(yoshingiz\s*nechada|necha\s*yoshdasiz|qayerda\s*yashaysiz|uylanganmisiz|oilangiz|shaxsiy\s*hayotingiz|qayerdansiz|kim\s*bilan\s*yashaysiz)\b",
         re.IGNORECASE,
     )
 
@@ -53,7 +49,7 @@ class UndetectablePersonaSkill:
         """Check if message is inquiring about personal non-legal matters."""
         if not text:
             return False
-        return bool(cls.PERSONAL_QUESTIONS_REGEX.search(text))
+        return is_personal_identity_inquiry(text)
 
     @classmethod
     def get_personal_question_response(cls, text: str) -> str:

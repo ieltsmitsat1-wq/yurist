@@ -125,8 +125,10 @@ async def test_llm_service_gemini_inquiry_generation():
 
     assert res.risk_level == "high"
     assert res.risk_score == 85
-    assert res.cta_type == "court"
-    assert "Hurmatli fuqaro" in res.response_text
+    assert res.cta_type == "phone_consultation"
+    # Humanizer strips the stock "Hurmatli fuqaro," opener
+    assert "Hurmatli fuqaro" not in res.response_text
+    assert res.response_text.startswith("Sizning masalangiz")
 
 
 @pytest.mark.asyncio

@@ -153,7 +153,7 @@ async def test_window_watcher_sends_warning(async_session: AsyncSession) -> None
     assert warnings_sent == 1
     assert len(sent_messages) == 1
     assert sent_messages[0][0] == ig_id
-    assert "24 soatlik bepul muloqot oynasi" in sent_messages[0][1]
+    assert "2 soat ichida" in sent_messages[0][1]
 
     # Verify warning flag was set so it won't send again
     assert await redis.get(f"{InstagramWindowWatcherService.WARNING_KEY_PREFIX}:{ig_id}") == "1"

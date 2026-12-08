@@ -1,0 +1,62 @@
+"""Resolve which catalog service a CTA button (order_service:<type>) should open.
+
+Phone and office consultations are not separate service_type values in the catalog,
+so they are matched by title among active services, falling back to the generic
+"consultation" service.
+"""
+
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.db.models.service import Service
+from app.services.org_settings_service import OrgSettingsService
+from app.services.payment_service import PaymentService
+
+_PHONE_MARKERS = ("telefon", "телефон", "phone", "qo'ng'iroq", "звон")
+
+
+def _title(service: Service) -> str:
+    return f"{service.title_uz or ''} {service.title_ru or ''}"
+
+
+def is_office_service(service: Service) -> bool:
+    """True if the service is the in-person office consultation."""
+    return OrgSettingsService.is_office_service_ref(_title(service))
+
+
+def is_phone_service(service: Service) -> bool:
+    """True if the service is a phone consultation."""
+    title = _title(service).lower()
+    return not is_office_service(service) and any(m in title for m in _PHONE_MARKERS)
+
+
+def pick_consultation_service(services: list[Service], cta_type: str) -> Service | None:
+    """Choose the phone or office consultation from active services (no DB access)."""
+    if cta_type == "office_consultation":
+        office = [s for s in services if is_office_service(s)]
+        if office:
+            return office[0]
+    elif cta_type == "phone_consultation":
+        phone = [s for s in services if is_phone_service(s)]
+        if phone:
+            return phone[0]
+
+    generic = [s for s in services if s.service_type == "consultation"]
+    if cta_type == "phone_consultation":
+        generic = [s for s in generic if not is_office_service(s)] or generic
+    return generic[0] if generic else None
+
+
+async def resolve_cta_service(session: AsyncSession, cta_type: str) -> Service | None:
+    """Return the active service that a CTA button of this type should open."""
+    if cta_type not in ("phone_consultation", "office_consultation"):
+        service = await PaymentService.get_service_by_type(session, cta_type)
+        if not service:
+            await PaymentService.seed_default_services(session)
+            service = await PaymentService.get_service_by_type(session, cta_type)
+        return service
+
+    services = list(await PaymentService.get_active_services(session))
+    if not services:
+        await PaymentService.seed_default_services(session)
+        services = list(await PaymentService.get_active_services(session))
+    return pick_consultation_service(services, cta_type)

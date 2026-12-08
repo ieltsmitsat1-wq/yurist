@@ -10,9 +10,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.bot.handlers.public.inquiry import _simulate_typing
 from app.bot.keyboards.keyboards import cta_keyboard, phone_request_kb
 from app.db.models.user import User
+from app.db.models.user_document import DIRECTION_SENT
 from app.services.access_service import AccessService
 from app.services.chat_service import ChatService
 from app.services.inquiry_service import InquiryService
+from app.services.user_document_service import UserDocumentService
 from app.services.user_service import UserService
 
 logger = logging.getLogger(__name__)
@@ -109,6 +111,15 @@ async def handle_document_upload(
             text=f"📑 Hujjat yuklandi: {filename}",
             message_type="document",
             telegram_message_id=message.message_id,
+        )
+        await UserDocumentService.save(
+            session,
+            user_id=user.id,
+            direction=DIRECTION_SENT,
+            kind="audit_upload",
+            title=filename,
+            file_name=filename,
+            telegram_file_id=message.document.file_id,
         )
 
         # Simulate typing and run express audit

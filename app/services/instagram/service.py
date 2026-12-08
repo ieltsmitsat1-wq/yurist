@@ -1,6 +1,8 @@
 """Central facade orchestrating all 9 Instagram DM Automation skills."""
 
 import logging
+import random
+import re
 import time
 from typing import Any
 
@@ -10,7 +12,7 @@ from app.bot.bot_instance import bot
 from app.core.config import settings
 from app.services.access_service import AccessService
 from app.services.ai.complexity_router import ComplexityRouter
-from app.services.ai.llm_client import LLMService
+from app.services.ai.llm_client import LLMService, detect_service_cta_from_question
 from app.services.group_notification_service import GroupNotificationService
 from app.services.instagram.audio_stt import MultimodalVoiceDMSkill
 from app.services.instagram.comment_to_dm import CommentToDMSkill
@@ -25,8 +27,21 @@ from app.services.instagram.persona import UndetectablePersonaSkill
 from app.services.instagram.policy_enforcer import MetaPolicyEnforcerSkill
 from app.services.instagram.triggers import StoryAndAdsTriggerSkill
 from app.services.lead_automation import on_sos
+from app.utils.humanize import humanize_reply
 
 logger = logging.getLogger(__name__)
+
+# Fallback (no-LLM) phrasing is varied so repeat clients don't see the same text.
+_TEMPLATE_OPENERS = (
+    "Yozganingizni o'qidim.",
+    "Vaziyatingizni tushundim.",
+    "Savolingizni ko'rdim.",
+)
+_TEMPLATE_DETAIL_QUESTIONS = (
+    "Aniq javob berishim uchun ayting-chi: bu qachon bo'lgan va qo'lingizda qanday hujjat bor?",
+    "To'g'ri yo'l ko'rsatishim uchun biroz batafsilroq yozing: nima bo'ldi va qachon?",
+    "Aniqroq aytishim uchun bitta narsani bilishim kerak: bu borada yozma hujjat yoki tilxat bormi?",
+)
 
 
 class InstagramAutomationService:
@@ -384,7 +399,10 @@ class InstagramAutomationService:
         # Skill 9: Check remaining free questions
         remaining = await self.conversion_skill.get_remaining_free_questions(sender_id, redis_client)
         if remaining <= 0:
-            upsell_msg = self.conversion_skill.get_exhausted_limit_message()
+            upsell_msg = self.conversion_skill.get_exhausted_limit_message(
+                is_russian=bool(re.search(r"[а-яё]", user_text.lower())),
+                wants_office=detect_service_cta_from_question(user_text) == "office_consultation",
+            )
             chunks = await self._dispatch_response_chunks(sender_id, upsell_msg, last_inbound, redis_client, start_time)
             if db_session is not None and db_user is not None:
                 try:
@@ -478,7 +496,11 @@ class InstagramAutomationService:
         if ai_text:
             response_text = ai_text
         else:
-            response_text = self._build_template_answer(citation, action_strategy)
+            response_text = self._build_template_answer(
+                citation,
+                action_strategy,
+                wants_office=detect_service_cta_from_question(user_text) == "office_consultation",
+            )
 
         # Skill 3: Sanitize outbound text to guarantee undetectable persona
         clean_text = self.persona_skill.sanitize_outbound_text(response_text)
@@ -541,30 +563,32 @@ class InstagramAutomationService:
             return ""
 
     @staticmethod
-    def _build_template_answer(citation: str, action_strategy: dict[str, Any]) -> str:
-        """Fallback answer used only when the LLM is unavailable."""
-        response_text = (
-            f"Vaziyatingizni ko'rib chiqdim. {citation}, ushbu holatda qonuniy tartib "
-            f"va huquqlaringiz himoyasi ta'minlanishi shart.\n\n"
-        )
+    def _build_template_answer(
+        citation: str, action_strategy: dict[str, Any], wants_office: bool = False
+    ) -> str:
+        """Fallback answer used only when the LLM is unavailable.
 
-        if action_strategy.get("upsell_type") == "COURT_REPRESENTATION":
-            response_text += (
-                "Ushbu nizo yuzasidan zudlik bilan sudda vakillik va professional da'vo arizasi "
-                "tayyorlash zarur. Sizga individual yordam ko'rsatishimiz uchun bog'lanish "
-                "raqamingizni qoldiring."
-            )
-        elif action_strategy.get("upsell_type") == "CONTRACT_AUDIT":
-            response_text += (
-                "Keltirilgan holat bo'yicha hujjat va shartnomalarni to'liq huquqiy auditdan "
-                "o'tkazishni tavsiya qilaman. Hujjatlaringizni ko'rib chiqishimiz uchun yuborishingiz mumkin."
-            )
+        It does not pretend to answer: it names the relevant article (if any), asks for
+        the details a lawyer would ask for, and offers the right consultation.
+        """
+        opener = random.choice(_TEMPLATE_OPENERS)
+        # "O'zbekiston Respublikasi Fuqarolik Kodeksining 354-moddasiga muvofiq"
+        # → "Fuqarolik Kodeksining 354-moddasiga"
+        article = re.sub(r"\s+(?:muvofiq|ko'ra)$", "", humanize_reply(citation)) if citation else ""
+        body = (
+            f"{opener} Bu masala bo'yicha {article} qarash kerak bo'ladi. "
+            if article
+            else f"{opener} "
+        )
+        body += random.choice(_TEMPLATE_DETAIL_QUESTIONS)
+
+        if wants_office:
+            offer = "Xohlasangiz, ofisda uchrashib, hujjatlaringizni birga ko'rib chiqamiz."
+        elif action_strategy.get("upsell_type") in ("COURT_REPRESENTATION", "CONTRACT_AUDIT"):
+            offer = "Vaziyat jiddiyroq ko'rinadi, telefon orqali gaplashib olsak yaxshi bo'lardi."
         else:
-            response_text += (
-                "Agar sizga qo'shimcha tushuntirish yoki konsultatsiya kerak bo'lsa, "
-                "savolingizni batafsil yozib qoldirishingiz mumkin."
-            )
-        return response_text
+            offer = "Kerak bo'lsa, telefon orqali ham batafsil gaplashib olishimiz mumkin."
+        return f"{body}\n\n{offer}"
 
     async def _finish_inquiry(
         self,

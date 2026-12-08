@@ -32,6 +32,14 @@ class MandatorySubscriptionMiddleware(BaseMiddleware):
         if getattr(event, "business_connection_id", None) or data.get("is_business"):
             return await handler(event, data)
 
+        # 2a. Group mode (F17): never post subscription prompts into a group. Group answers need a phone
+        # verified in the private chat, where this check runs.
+        chat_type = getattr(getattr(event, "chat", None), "type", None) if isinstance(event, Message) else None
+        if chat_type in ("group", "supergroup"):
+            return await handler(event, data)
+        if isinstance(event, CallbackQuery) and (event.data or "").startswith("grp:"):
+            return await handler(event, data)
+
         # 3. Allow check_mandatory_sub callback to proceed directly to its handler
         if isinstance(event, CallbackQuery) and event.data == "check_mandatory_sub":
             return await handler(event, data)
