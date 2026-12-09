@@ -13,6 +13,7 @@ from aiogram.types import (
 )
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.bot import menu_sections
 from app.bot.handlers.public.services import handle_services_menu
 from app.bot.keyboards.keyboards import language_selection_kb, main_menu_kb
 from app.bot.menu_sections import is_command_open_to_clients, is_visible
@@ -169,14 +170,25 @@ async def setup_bot_commands(bot: Bot) -> None:
     except Exception as e:  # noqa: BLE001
         logger.warning("Could not set group commands: %s", e)
 
-    lawyer_commands = [
-        BotCommand(command=c, description=d) for c, d in LAWYER_COMMANDS + BOT_COMMANDS["uz"]
-    ]
-    for chat_id in await _lawyer_chat_ids():
-        try:
-            await bot.set_my_commands(lawyer_commands, scope=BotCommandScopeChat(chat_id=chat_id))
-        except Exception as e:  # noqa: BLE001
-            logger.warning("Could not set lawyer commands for %s: %s", chat_id, e)
+    for chat_id in _staff_chat_ids():
+        await set_member_commands(bot, chat_id, is_staff=True)
+
+
+def staff_commands() -> list[BotCommand]:
+    """Command menu of lawyers and admins: their tools plus every client command."""
+    return [BotCommand(command=c, description=d) for c, d in LAWYER_COMMANDS + BOT_COMMANDS["uz"]]
+
+
+async def set_member_commands(bot: Bot, chat_id: int, *, is_staff: bool) -> None:
+    """Give a person the staff command menu, or drop their own menu so the client default applies."""
+    scope = BotCommandScopeChat(chat_id=chat_id)
+    try:
+        if is_staff:
+            await bot.set_my_commands(staff_commands(), scope=scope)
+        else:
+            await bot.delete_my_commands(scope=scope)
+    except Exception as e:  # noqa: BLE001
+        logger.warning("Could not update command menu for %s: %s", chat_id, e)
 
 
 async def _refresh_menu_snapshot() -> None:
@@ -191,17 +203,9 @@ async def _refresh_menu_snapshot() -> None:
         logger.warning("Could not load bot menu switches for command menu: %s", e)
 
 
-async def _lawyer_chat_ids() -> list[int]:
-    """The .env lawyer plus everyone marked as lawyer in the CRM."""
-    ids: set[int] = set()
+def _staff_chat_ids() -> list[int]:
+    """Private chats of lawyers and admins (from the snapshot), plus the .env lawyer."""
+    ids = {i for i in menu_sections.team_member_ids() if i > 0}
     if settings.LAWYER_TELEGRAM_ID:
         ids.add(int(settings.LAWYER_TELEGRAM_ID))
-    try:
-        from app.db.session import AsyncSessionLocal
-        from app.services.access_service import AccessService
-
-        async with AsyncSessionLocal() as session:
-            ids.update(await AccessService.get_active_lawyer_ids(session))
-    except Exception as e:  # noqa: BLE001
-        logger.warning("Could not load CRM lawyers for command menu: %s", e)
     return sorted(ids)

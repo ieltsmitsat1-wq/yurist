@@ -1,5 +1,6 @@
 """System Settings, Access Control, and Bot Configuration endpoints."""
 
+import logging
 from typing import Any
 
 from dotenv import set_key
@@ -15,6 +16,7 @@ from app.services.bot_menu_service import BotMenuService
 from app.services.inquiry_debouncer import inquiry_debouncer
 
 router = APIRouter(prefix="/settings", tags=["settings"])
+logger = logging.getLogger(__name__)
 
 ENV_FILE = ".env"
 
@@ -122,6 +124,22 @@ class SystemAccessUpdate(BaseModel):
     payment_topic_id: int | None = None
 
 
+async def _apply_role_change(telegram_id: int) -> None:
+    from app.bot.bot_instance import bot
+    from app.bot.role_sync import apply_role_change
+
+    try:
+        await apply_role_change(bot, telegram_id)
+    except Exception:
+        logger.exception("Could not apply role change in bot for %s", telegram_id)
+
+
+def _schedule_role_sync(background_tasks: BackgroundTasks, *telegram_ids: int | None) -> None:
+    """After the response, make role changes of these Telegram users take effect in the bot."""
+    for telegram_id in {t for t in telegram_ids if t is not None and t > 0}:
+        background_tasks.add_task(_apply_role_change, telegram_id)
+
+
 @router.get("/access", response_model=list[SystemAccessResponse])
 async def get_system_access_list(
     role: str | None = Query(default=None, description="Filter by role: lawyer, group, admin"),
@@ -134,9 +152,11 @@ async def get_system_access_list(
 @router.post("/access", response_model=SystemAccessResponse, status_code=status.HTTP_201_CREATED)
 async def create_system_access(
     payload: SystemAccessCreate,
+    background_tasks: BackgroundTasks,
     session: AsyncSession = Depends(get_db_session),  # noqa: B008
 ) -> Any:
     """Create a new authorized lawyer, group, or admin."""
+    _schedule_role_sync(background_tasks, payload.telegram_id)
     try:
         return await AccessService.create(
             session=session,
@@ -166,9 +186,12 @@ async def create_system_access(
 async def update_system_access(
     access_id: int,
     payload: SystemAccessUpdate,
+    background_tasks: BackgroundTasks,
     session: AsyncSession = Depends(get_db_session),  # noqa: B008
 ) -> Any:
     """Update an existing system access entry."""
+    existing = await AccessService.get_by_id(session, access_id)
+    _schedule_role_sync(background_tasks, existing.telegram_id if existing else None, payload.telegram_id)
     try:
         updated = await AccessService.update(
             session=session,
@@ -226,6 +249,7 @@ class TelegramRoleUpdate(BaseModel):
 async def set_telegram_role(
     telegram_id: int,
     payload: TelegramRoleUpdate,
+    background_tasks: BackgroundTasks,
     session: AsyncSession = Depends(get_db_session),  # noqa: B008
 ) -> dict[str, Any]:
     """Assign or remove a team role for a Telegram user (used from the inbox)."""
@@ -236,6 +260,7 @@ async def set_telegram_role(
         access = await AccessService.set_telegram_role(session, telegram_id, role, payload.name.strip())
     except ValueError as val_err:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(val_err))
+    _schedule_role_sync(background_tasks, telegram_id)
     return {"telegram_id": telegram_id, "role": access.role if access else None}
 
 
@@ -302,9 +327,12 @@ async def update_bot_menu_sections(
 @router.delete("/access/{access_id}")
 async def delete_system_access(
     access_id: int,
+    background_tasks: BackgroundTasks,
     session: AsyncSession = Depends(get_db_session),  # noqa: B008
 ) -> dict[str, bool]:
     """Delete a system access entry."""
+    existing = await AccessService.get_by_id(session, access_id)
+    _schedule_role_sync(background_tasks, existing.telegram_id if existing else None)
     success = await AccessService.delete(session, access_id)
     if not success:
         raise HTTPException(

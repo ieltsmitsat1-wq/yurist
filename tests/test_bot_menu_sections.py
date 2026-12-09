@@ -18,11 +18,15 @@ from app.core.config import settings
 from app.db.base import Base
 from app.db.models.bot_menu import BotMenuSection
 from app.db.models.system_access import SystemAccess
+from app.db.models.user import User
 from app.services.bot_menu_service import BotMenuService
 
 engine = create_async_engine("sqlite+aiosqlite:///:memory:", echo=False)
 SessionLocal = async_sessionmaker(bind=engine, class_=AsyncSession, expire_on_commit=False)
-TABLES = [Base.metadata.tables[BotMenuSection.__tablename__], Base.metadata.tables[SystemAccess.__tablename__]]
+TABLES = [
+    Base.metadata.tables[name]
+    for name in (BotMenuSection.__tablename__, SystemAccess.__tablename__, User.__tablename__)
+]
 
 
 @pytest.fixture(autouse=True)
@@ -137,6 +141,37 @@ async def test_gate_blocks_clients_from_closed_sections(session: AsyncSession) -
 
     handler, _ = await _run_gate(_message("Ishdan bo'shatishdi, nima qilay?"), {"session": session})
     handler.assert_awaited_once()
+
+
+async def test_role_change_takes_effect_in_bot_at_once(session: AsyncSession) -> None:
+    """Inbox role change: snapshot, personal command menu and keyboard are updated right away."""
+    from app.bot.role_sync import apply_role_change
+    from app.services.access_service import AccessService
+
+    await BotMenuService.refresh_snapshot(session)  # the bot loaded its snapshot before the change
+    await AccessService.set_telegram_role(session, 900, "admin", "Ali")
+    assert menu_sections.is_team_member(900) is False  # stale until the sync runs
+
+    bot = AsyncMock()
+    with patch("app.db.session.AsyncSessionLocal", SessionLocal):
+        await apply_role_change(bot, 900)
+
+    assert menu_sections.is_team_member(900) is True
+    bot.set_my_commands.assert_awaited_once()
+    assert any(c.command == "sozlash" for c in bot.set_my_commands.await_args.args[0])
+    text = bot.send_message.await_args.args[1]
+    keyboard = bot.send_message.await_args.kwargs["reply_markup"]
+    assert "Admin" in text
+    assert sum(len(row) for row in keyboard.keyboard) == len(menu_sections.SECTIONS)
+
+    await AccessService.set_telegram_role(session, 900, None, "")
+    bot = AsyncMock()
+    with patch("app.db.session.AsyncSessionLocal", SessionLocal):
+        await apply_role_change(bot, 900)
+    assert menu_sections.is_team_member(900) is False
+    bot.delete_my_commands.assert_awaited_once()
+    keyboard = bot.send_message.await_args.kwargs["reply_markup"]
+    assert sum(len(row) for row in keyboard.keyboard) == 7
 
 
 async def test_gate_lets_team_members_in(session: AsyncSession) -> None:

@@ -45,6 +45,16 @@ app.dependency_overrides[get_db_session] = override_get_db
 
 
 @pytest.fixture(autouse=True)
+def no_bot_role_sync(monkeypatch):
+    """Role changes schedule a bot-side refresh (Telegram calls); keep it out of API tests."""
+    from unittest.mock import AsyncMock
+
+    mock = AsyncMock()
+    monkeypatch.setattr("app.api.v1.settings._apply_role_change", mock)
+    return mock
+
+
+@pytest.fixture(autouse=True)
 async def setup_test_db():
     async with test_engine.begin() as conn:
         tables = [
@@ -531,3 +541,13 @@ async def test_bot_menu_sections_endpoints():
             assert res.status_code == 400
     assert republish.await_count == 1
     menu_sections.apply_snapshot({}, set())
+
+@pytest.mark.asyncio
+async def test_telegram_role_change_is_pushed_to_bot(no_bot_role_sync):
+    """Setting a role from the inbox schedules the bot-side refresh for that person."""
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        res = await client.put("/api/v1/settings/telegram-roles/4242", json={"role": "lawyer", "name": "Ali"})
+        assert res.status_code == 200
+        assert res.json() == {"telegram_id": 4242, "role": "lawyer"}
+    no_bot_role_sync.assert_awaited_once_with(4242)

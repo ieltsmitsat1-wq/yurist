@@ -206,8 +206,11 @@ class UserService:
             user.is_subscribed = True
             user.free_questions_left = 999999
             logger.info("Promoted user %d (TG %d) to lawyer with unlimited questions", user.id, user.telegram_id)
-        elif user.lead_status == "lawyer":
-            user.lead_status = "verified_lead" if user.phone_number else "new"
+        elif user.lead_status == "lawyer" or user.free_questions_left >= 999999:
+            # The CRM status may have been edited while the person was a lawyer, so the
+            # unlimited balance is the reliable sign of lawyer perks still to take back.
+            if user.lead_status == "lawyer":
+                user.lead_status = "verified_lead" if user.phone_number else "new"
             user.is_subscribed = False
             if user.free_questions_left >= 999999:
                 user.free_questions_left = settings.FREE_QUESTIONS_LIMIT

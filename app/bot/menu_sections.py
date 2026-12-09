@@ -85,6 +85,11 @@ def snapshot_is_stale() -> bool:
     return _loaded_at == 0.0 or time.monotonic() - _loaded_at > SNAPSHOT_TTL_SECONDS
 
 
+def team_member_ids() -> frozenset[int]:
+    """Telegram IDs of active lawyers and admins (per the last snapshot)."""
+    return _team_ids
+
+
 def is_team_member(telegram_id: int) -> bool:
     """True for active lawyers and admins (per the last snapshot)."""
     return telegram_id in _team_ids

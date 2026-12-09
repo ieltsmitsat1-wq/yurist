@@ -363,6 +363,26 @@ async def test_telegram_role_assignment(monkeypatch: pytest.MonkeyPatch) -> None
 
 
 @pytest.mark.asyncio
+async def test_lawyer_perks_removed_even_if_crm_status_was_edited(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Inbox profile saves can overwrite lead_status while someone is a lawyer; removal must still demote."""
+    from app.services.access_service import AccessService
+
+    monkeypatch.setattr(settings, "LAWYER_TELEGRAM_ID", None)
+    async with TestingSessionLocal() as session:
+        user, _ = await UserService.get_or_create_user(session=session, telegram_id=777003, full_name="Aziz")
+        await AccessService.set_telegram_role(session, 777003, "lawyer", "Aziz")
+        user.lead_status = "verified_lead"  # e.g. «Holati» changed in the inbox
+        await session.commit()
+
+        await AccessService.set_telegram_role(session, 777003, None, "")
+        await session.refresh(user)
+        assert UserService.is_lawyer(user) is False
+        assert user.is_subscribed is False
+        assert user.free_questions_left == settings.FREE_QUESTIONS_LIMIT
+        assert user.lead_status == "verified_lead"
+
+
+@pytest.mark.asyncio
 async def test_telegram_role_removal_keeps_instagram_role() -> None:
     """Removing the Telegram role of a row that also has an Instagram ID keeps the Instagram side."""
     from app.services.access_service import AccessService
