@@ -144,6 +144,7 @@ async def init_database() -> None:
 
         # Seed system access (lawyers, groups, admins) if empty
         await AccessService.seed_default_access(session)
+        await AccessService.ensure_env_staff_rows(session)
 
         # Synchronize lawyer permissions for all registered active lawyers
         active_lawyer_ids = await AccessService.get_active_lawyer_ids(session)

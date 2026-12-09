@@ -18,9 +18,30 @@ TEAM_ROLES = ("lawyer", "admin")
 class AccessService:
     """Manages role-based access for multiple lawyers, notification groups, and admin users."""
 
+    @staticmethod
+    def env_admin_ids() -> set[int]:
+        """Admin Telegram IDs from ADMIN_TELEGRAM_IDS."""
+        return {
+            int(item.strip())
+            for item in (settings.ADMIN_TELEGRAM_IDS or "").split(",")
+            if item.strip().lstrip("-").isdigit()
+        }
+
+    @classmethod
+    async def _ids_without_row(cls, session: AsyncSession, ids: set[int]) -> set[int]:
+        """The env-configured IDs that have no system_access row.
+
+        A row (any role, active or not) is the admin's explicit decision for that person,
+        so the .env fallback only applies to people nobody has set a role for.
+        """
+        if not ids:
+            return set()
+        res = await session.execute(select(SystemAccess.telegram_id).where(SystemAccess.telegram_id.in_(ids)))
+        return ids - set(res.scalars().all())
+
     @classmethod
     async def get_active_lawyer_ids(cls, session: AsyncSession) -> set[int]:
-        """Return all active lawyer Telegram IDs, including configured fallback."""
+        """Return all active lawyer Telegram IDs, plus the .env lawyer when no row overrides it."""
         stmt = select(SystemAccess.telegram_id).where(
             SystemAccess.role == "lawyer",
             SystemAccess.is_active.is_(True),
@@ -29,13 +50,13 @@ class AccessService:
         lawyer_ids = {tg_id for tg_id in res.scalars().all() if tg_id is not None}
 
         if settings.LAWYER_TELEGRAM_ID:
-            lawyer_ids.add(settings.LAWYER_TELEGRAM_ID)
+            lawyer_ids |= await cls._ids_without_row(session, {int(settings.LAWYER_TELEGRAM_ID)})
 
         return lawyer_ids
 
     @classmethod
     async def get_active_admin_ids(cls, session: AsyncSession) -> set[int]:
-        """Return all active admin Telegram IDs, including configured fallback."""
+        """Return all active admin Telegram IDs, plus .env admins that no row overrides."""
         stmt = select(SystemAccess.telegram_id).where(
             SystemAccess.role == "admin",
             SystemAccess.is_active.is_(True),
@@ -43,12 +64,7 @@ class AccessService:
         res = await session.execute(stmt)
         admin_ids = {tg_id for tg_id in res.scalars().all() if tg_id is not None}
 
-        if settings.ADMIN_TELEGRAM_IDS:
-            for item in settings.ADMIN_TELEGRAM_IDS.split(","):
-                clean = item.strip()
-                if clean.lstrip("-").isdigit():
-                    admin_ids.add(int(clean))
-
+        admin_ids |= await cls._ids_without_row(session, cls.env_admin_ids())
         return admin_ids
 
     @classmethod
@@ -191,11 +207,21 @@ class AccessService:
         if access is not None and access.role == "group":
             raise ValueError("Bu Telegram ID bildirishnoma guruhi sifatida ro'yxatda turibdi")
 
+        env_staff = {int(settings.LAWYER_TELEGRAM_ID or 0)} | cls.env_admin_ids()
         result: SystemAccess | None = None
         if role is None:
             if access is not None and access.instagram_id:
                 # The same row also holds an Instagram role: detach only the Telegram side
                 access.telegram_id = None
+                access = None
+                await session.flush()  # free the telegram_id before a new row may take it
+            if telegram_id in env_staff:
+                # Without a row the .env fallback would make them staff again: keep an inactive one
+                if access is None:
+                    session.add(SystemAccess(telegram_id=telegram_id, role="lawyer", name=name or "Telegram",
+                                             is_active=False, description="Mijoz (.env rolidan chiqarilgan)"))
+                else:
+                    access.is_active = False
             elif access is not None:
                 await session.delete(access)
         elif access is None:
@@ -209,7 +235,7 @@ class AccessService:
             result = access
         await session.commit()
 
-        # Keep the User row's lawyer perks in step with the role (env-configured lawyers stay lawyers)
+        # Keep the User row's lawyer perks in step with the role
         from app.services.user_service import UserService
 
         await UserService.sync_lawyer_status(
@@ -338,6 +364,23 @@ class AccessService:
 
         logger.info("Deleted system access record: ID=%d", access_id)
         return True
+
+    @classmethod
+    async def ensure_env_staff_rows(cls, session: AsyncSession) -> None:
+        """Give .env lawyers/admins a row when they have none, so the admin panel shows their role.
+
+        Existing rows are left alone: they hold the admin's later decision for that person.
+        """
+        wanted: dict[int, str] = {admin_id: "admin" for admin_id in cls.env_admin_ids() if admin_id > 0}
+        if settings.LAWYER_TELEGRAM_ID:
+            wanted[int(settings.LAWYER_TELEGRAM_ID)] = "lawyer"
+        missing = await cls._ids_without_row(session, set(wanted))
+        for telegram_id in missing:
+            session.add(SystemAccess(telegram_id=telegram_id, role=wanted[telegram_id],
+                                     name=".env", description=".env dan olingan", is_active=True))
+        if missing:
+            await session.commit()
+            logger.info("Added system access rows for %d .env staff IDs", len(missing))
 
     @classmethod
     async def seed_default_access(cls, session: AsyncSession) -> None:

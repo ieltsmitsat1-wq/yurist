@@ -159,11 +159,9 @@ class UserService:
         free_q = getattr(user, "free_questions_left", 0)
         has_infinite = isinstance(free_q, int) and free_q >= 999999
         is_sub = getattr(user, "is_subscribed", False) is True
-        return bool(
-            user.lead_status == "lawyer"
-            or (is_sub and has_infinite)
-            or (settings.LAWYER_TELEGRAM_ID and user.telegram_id == settings.LAWYER_TELEGRAM_ID)
-        )
+        # The .env lawyer is not special-cased here: AccessService decides (a role set in the
+        # admin panel overrides .env) and get_or_create_user syncs lead_status on every update.
+        return bool(user.lead_status == "lawyer" or (is_sub and has_infinite))
 
     @classmethod
     async def has_questions_available(

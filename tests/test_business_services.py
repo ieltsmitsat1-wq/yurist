@@ -383,6 +383,44 @@ async def test_lawyer_perks_removed_even_if_crm_status_was_edited(monkeypatch: p
 
 
 @pytest.mark.asyncio
+async def test_inbox_role_overrides_env_lawyer(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The .env lawyer can be made admin or client from the inbox; .env only fills in missing rows."""
+    from app.services.access_service import AccessService
+
+    monkeypatch.setattr(settings, "LAWYER_TELEGRAM_ID", 777010)
+    monkeypatch.setattr(settings, "ADMIN_TELEGRAM_IDS", "777011")
+    async with TestingSessionLocal() as session:
+        user, _ = await UserService.get_or_create_user(session=session, telegram_id=777010, full_name="Ega")
+        assert await AccessService.is_lawyer(session, 777010) is True  # no row: .env applies
+        assert UserService.is_lawyer(user) is True
+
+        await AccessService.set_telegram_role(session, 777010, "admin", "")
+        assert await AccessService.is_lawyer(session, 777010) is False
+        assert 777010 in await AccessService.get_active_admin_ids(session)
+        await session.refresh(user)
+        assert UserService.is_lawyer(user) is False
+
+        assert await AccessService.set_telegram_role(session, 777010, None, "") is None
+        assert await AccessService.is_lawyer(session, 777010) is False
+        assert 777010 not in await AccessService.get_active_admin_ids(session)
+        user, _ = await UserService.get_or_create_user(session=session, telegram_id=777010)
+        assert UserService.is_lawyer(user) is False  # not re-promoted on the next update
+
+        await AccessService.set_telegram_role(session, 777010, "lawyer", "")
+        assert await AccessService.is_lawyer(session, 777010) is True
+
+        # .env admin made a client
+        await AccessService.set_telegram_role(session, 777011, None, "")
+        assert 777011 not in await AccessService.get_active_admin_ids(session)
+
+        # Startup fills in rows only for .env staff that have none
+        monkeypatch.setattr(settings, "ADMIN_TELEGRAM_IDS", "777011,777012")
+        await AccessService.ensure_env_staff_rows(session)
+        assert (await AccessService.get_by_telegram_id(session, 777011)).is_active is False  # type: ignore[union-attr]
+        assert (await AccessService.get_by_telegram_id(session, 777012)).role == "admin"  # type: ignore[union-attr]
+
+
+@pytest.mark.asyncio
 async def test_telegram_role_removal_keeps_instagram_role() -> None:
     """Removing the Telegram role of a row that also has an Instagram ID keeps the Instagram side."""
     from app.services.access_service import AccessService
