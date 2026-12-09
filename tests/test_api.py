@@ -11,6 +11,7 @@ from app.api.main import app
 from app.db.base import Base
 from app.db.models.appointment import Appointment
 from app.db.models.attachment import Attachment
+from app.db.models.bot_menu import BotMenuSection
 from app.db.models.chat_message import ChatMessage
 from app.db.models.inquiry import Inquiry
 from app.db.models.mandatory_channel import MandatoryChannel
@@ -58,6 +59,7 @@ async def setup_test_db():
             SystemAccess.__table__,
             OrgSettings.__table__,
             MandatoryChannel.__table__,
+            BotMenuSection.__table__,
         ]
         await conn.run_sync(Base.metadata.create_all, tables=tables)
     yield
@@ -499,3 +501,33 @@ async def test_org_settings_endpoints():
         assert res_recheck.status_code == 200
         assert res_recheck.json()["card_number"] == "8600 5555 4444 3333"
 
+
+
+@pytest.mark.asyncio
+async def test_bot_menu_sections_endpoints():
+    """Admins list and switch bot menu sections; the client command menu is republished."""
+    from unittest.mock import AsyncMock, patch
+
+    from app.bot import menu_sections
+
+    transport = ASGITransport(app=app)
+    with patch(
+        "app.bot.handlers.public.commands.setup_bot_commands", new_callable=AsyncMock
+    ) as republish:
+        async with AsyncClient(transport=transport, base_url="http://test") as client:
+            res = await client.get("/api/v1/settings/bot-menu")
+            assert res.status_code == 200
+            sections = {s["key"]: s for s in res.json()}
+            assert sections["question"]["enabled"] is True
+            assert sections["fines"]["enabled"] is False
+            assert sections["fines"]["commands"] == ["/jarima"]
+
+            res = await client.put("/api/v1/settings/bot-menu", json={"sections": {"fines": True}})
+            assert res.status_code == 200
+            assert {s["key"]: s["enabled"] for s in res.json()}["fines"] is True
+            assert menu_sections.is_open_to_clients("fines") is True
+
+            res = await client.put("/api/v1/settings/bot-menu", json={"sections": {"bogus": True}})
+            assert res.status_code == 400
+    assert republish.await_count == 1
+    menu_sections.apply_snapshot({}, set())

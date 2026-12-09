@@ -28,6 +28,7 @@ from app.bot.handlers.public.sos import router as sos_router
 from app.bot.handlers.public.start import router as start_router
 from app.bot.middlewares.db_middleware import DbSessionMiddleware
 from app.bot.middlewares.mandatory_sub_middleware import MandatorySubscriptionMiddleware
+from app.bot.middlewares.menu_gate_middleware import MenuGateMiddleware
 from app.bot.middlewares.state_reset_middleware import StateResetMiddleware
 from app.bot.middlewares.throttling_middleware import ThrottlingMiddleware
 from app.bot.middlewares.user_middleware import UserContextMiddleware
@@ -47,6 +48,9 @@ def setup_bot_dispatcher(dp: Dispatcher) -> None:
     dp.update.outer_middleware(DbSessionMiddleware())
     dp.update.outer_middleware(UserContextMiddleware())
     dp.message.outer_middleware(StateResetMiddleware())
+    # After the FSM reset, so a blocked section press still leaves the current multi-step flow
+    dp.message.outer_middleware(MenuGateMiddleware())
+    dp.callback_query.outer_middleware(MenuGateMiddleware())
     dp.message.middleware(ThrottlingMiddleware(rate_limit_seconds=1.5))
     dp.message.middleware(MandatorySubscriptionMiddleware())
     dp.callback_query.middleware(MandatorySubscriptionMiddleware())

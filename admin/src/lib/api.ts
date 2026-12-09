@@ -728,7 +728,24 @@ export const setInstagramRole = (instagramId: string, role: InstagramRole, name 
     { method: "PUT", body: JSON.stringify({ role, name }) }
   );
 
-export const setTelegramRole = (telegramId: number, role: InstagramRole, name = "") =>
+// Bot main-menu sections: switched off = hidden from clients (lawyers/admins still see them)
+export interface BotMenuSection {
+  key: string;
+  title_uz: string;
+  title_ru: string;
+  enabled: boolean;
+  default_enabled: boolean;
+  commands: string[];
+}
+
+export const getBotMenuSections = () => fetchApi<BotMenuSection[]>("/settings/bot-menu");
+export const updateBotMenuSections = (sections: Record<string, boolean>) =>
+  fetchApi<BotMenuSection[]>("/settings/bot-menu", {
+    method: "PUT",
+    body: JSON.stringify({ sections }),
+  });
+
+export const setTelegramRole =(telegramId: number, role: InstagramRole, name = "") =>
   fetchApi<{ telegram_id: number; role: InstagramRole }>(`/settings/telegram-roles/${telegramId}`, {
     method: "PUT",
     body: JSON.stringify({ role, name }),

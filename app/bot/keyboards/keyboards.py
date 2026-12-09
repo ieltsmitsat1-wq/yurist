@@ -11,39 +11,24 @@ from aiogram.types import (
     ReplyKeyboardRemove,
 )
 
+# Button texts live in app.bot.menu_sections; re-exported here for existing imports.
+from app.bot.menu_sections import (  # noqa: F401
+    MENU_COURTS,
+    MENU_DRAFT,
+    MENU_FINES,
+    MENU_LAWYER,
+    MENU_MY_DOCS,
+    MENU_QUIZ,
+    SECTIONS,
+    is_visible,
+)
 from app.db.models.service import Service
-
-MENU_DRAFT = {"uz": "📝 Hujjat tayyorlash", "ru": "📝 Составить документ"}
-MENU_FINES = {"uz": "🚦 Jarimalar", "ru": "🚦 Штрафы"}
-MENU_MY_DOCS = {"uz": "🗂 Mening hujjatlarim", "ru": "🗂 Мои документы"}
-MENU_LAWYER = {"uz": "👤 Huquqshunosga murojaat", "ru": "👤 Обратиться к юристу"}
-MENU_QUIZ = {"uz": "🎓 Huquqiy testlar", "ru": "🎓 Правовые тесты"}
-MENU_COURTS = {"uz": "⚖️ Sudlar", "ru": "⚖️ Суды"}
 
 MAIN_MENU_TEXTS: frozenset[str] = frozenset(
     {
-        "💬 Yuridik savol berish",
-        "💬 Задать правовой вопрос",
-        "📑 Hujjat auditi",
-        "📑 Аудит документа",
-        "💼 Xizmatlar va Narxlar",
-        "💼 Услуги и Цены",
-        "📞 Ishonch telefon raqamlari",
-        "📞 Телефоны доверия",
-        "👥 Taklif qilish (+1 savol)",
-        "👥 Пригласить (+1 вопрос)",
-        "🆘 Favqulodda yordam (SOS)",
-        "🆘 Экстренная помощь (SOS)",
-        "⚙️ Sozlamalar",
-        "⚙️ Настройки",
+        *(text for section in SECTIONS for text in section.buttons.values()),
         "🔙 Asosiy menyuga qaytish",
         "🔙 Главное меню",
-        *MENU_DRAFT.values(),
-        *MENU_FINES.values(),
-        *MENU_MY_DOCS.values(),
-        *MENU_LAWYER.values(),
-        *MENU_QUIZ.values(),
-        *MENU_COURTS.values(),
     }
 )
 
@@ -75,63 +60,10 @@ def phone_request_kb(lang: str = "uz") -> ReplyKeyboardMarkup:
 
 
 def main_menu_kb(lang: str = "uz") -> ReplyKeyboardMarkup:
-    """Main menu keyboard."""
-    if lang == "uz":
-        keyboard = [
-            [
-                KeyboardButton(text="💬 Yuridik savol berish"),
-                KeyboardButton(text="📑 Hujjat auditi"),
-            ],
-            [KeyboardButton(text=MENU_LAWYER["uz"])],
-            [
-                KeyboardButton(text=MENU_DRAFT["uz"]),
-                KeyboardButton(text=MENU_FINES["uz"]),
-            ],
-            [
-                KeyboardButton(text="💼 Xizmatlar va Narxlar"),
-                KeyboardButton(text=MENU_MY_DOCS["uz"]),
-            ],
-            [
-                KeyboardButton(text="📞 Ishonch telefon raqamlari"),
-                KeyboardButton(text="🆘 Favqulodda yordam (SOS)"),
-            ],
-            [
-                KeyboardButton(text=MENU_QUIZ["uz"]),
-                KeyboardButton(text="👥 Taklif qilish (+1 savol)"),
-            ],
-            [
-                KeyboardButton(text=MENU_COURTS["uz"]),
-                KeyboardButton(text="⚙️ Sozlamalar"),
-            ],
-        ]
-    else:
-        keyboard = [
-            [
-                KeyboardButton(text="💬 Задать правовой вопрос"),
-                KeyboardButton(text="📑 Аудит документа"),
-            ],
-            [KeyboardButton(text=MENU_LAWYER["ru"])],
-            [
-                KeyboardButton(text=MENU_DRAFT["ru"]),
-                KeyboardButton(text=MENU_FINES["ru"]),
-            ],
-            [
-                KeyboardButton(text="💼 Услуги и Цены"),
-                KeyboardButton(text=MENU_MY_DOCS["ru"]),
-            ],
-            [
-                KeyboardButton(text="📞 Телефоны доверия"),
-                KeyboardButton(text="🆘 Экстренная помощь (SOS)"),
-            ],
-            [
-                KeyboardButton(text=MENU_QUIZ["ru"]),
-                KeyboardButton(text="👥 Пригласить (+1 вопрос)"),
-            ],
-            [
-                KeyboardButton(text=MENU_COURTS["ru"]),
-                KeyboardButton(text="⚙️ Настройки"),
-            ],
-        ]
+    """Main menu keyboard: the sections visible to the current viewer, two per row."""
+    lang = "ru" if lang == "ru" else "uz"
+    buttons = [KeyboardButton(text=s.buttons[lang]) for s in SECTIONS if is_visible(s.key)]
+    keyboard = [buttons[i : i + 2] for i in range(0, len(buttons), 2)]
     return ReplyKeyboardMarkup(keyboard=keyboard, resize_keyboard=True)
 
 

@@ -15,6 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.bot.handlers.public.services import handle_services_menu
 from app.bot.keyboards.keyboards import language_selection_kb, main_menu_kb
+from app.bot.menu_sections import is_command_open_to_clients, is_visible
 from app.core.config import settings
 from app.db.models.user import User
 
@@ -74,28 +75,41 @@ GROUP_COMMANDS: list[tuple[str, str]] = [
     ("savollar", "AI javoblarni yoqish/o'chirish (adminlar)"),
 ]
 
-HELP_TEXT = {
-    "uz": (
-        "ℹ️ <b>Bot imkoniyatlari</b>\n\n"
-        "💬 <b>Yuridik savol</b> — savolingizni matn yoki ovoz bilan yozing.\n"
-        "📑 <b>Hujjat auditi</b> — shartnomani (PDF/Word) yuboring, xavflarni ko'rsatamiz.\n"
-        "📝 <b>Hujjat tayyorlash</b> — ariza, shikoyat, da'vo loyihasi DOCX shaklida (/hujjat).\n"
-        "🚦 <b>Jarimalar</b> — jarima qarorini tahlil qilish va shikoyat (/jarima).\n"
-        "🗂 <b>Mening hujjatlarim</b> — yuborgan va olgan fayllaringiz (/hujjatlarim).\n"
-        "💼 <b>Xizmatlar</b> — huquqshunos xizmatlari va narxlari (/xizmatlar).\n\n"
-        "Istalgan vaqtda /menu — asosiy menyuga qaytish."
-    ),
-    "ru": (
-        "ℹ️ <b>Возможности бота</b>\n\n"
-        "💬 <b>Правовой вопрос</b> — напишите текстом или голосом.\n"
-        "📑 <b>Аудит документа</b> — отправьте договор (PDF/Word), покажем риски.\n"
-        "📝 <b>Составить документ</b> — заявление, жалоба, иск в формате DOCX (/hujjat).\n"
-        "🚦 <b>Штрафы</b> — анализ постановления и жалоба (/jarima).\n"
-        "🗂 <b>Мои документы</b> — отправленные и полученные файлы (/hujjatlarim).\n"
-        "💼 <b>Услуги</b> — услуги юриста и цены (/xizmatlar).\n\n"
-        "В любой момент /menu — вернуться в главное меню."
-    ),
+# (section key, line) pairs; lines of sections hidden from the viewer are left out.
+HELP_LINES: dict[str, list[tuple[str, str]]] = {
+    "uz": [
+        ("question", "💬 <b>Yuridik savol</b> — savolingizni matn yoki ovoz bilan yozing."),
+        ("audit", "📑 <b>Hujjat auditi</b> — shartnomani (PDF/Word) yuboring, xavflarni ko'rsatamiz."),
+        ("draft", "📝 <b>Hujjat tayyorlash</b> — ariza, shikoyat, da'vo loyihasi DOCX shaklida (/hujjat)."),
+        ("fines", "🚦 <b>Jarimalar</b> — jarima qarorini tahlil qilish va shikoyat (/jarima)."),
+        ("my_docs", "🗂 <b>Mening hujjatlarim</b> — yuborgan va olgan fayllaringiz (/hujjatlarim)."),
+        ("services", "💼 <b>Xizmatlar</b> — huquqshunos xizmatlari va narxlari (/xizmatlar)."),
+    ],
+    "ru": [
+        ("question", "💬 <b>Правовой вопрос</b> — напишите текстом или голосом."),
+        ("audit", "📑 <b>Аудит документа</b> — отправьте договор (PDF/Word), покажем риски."),
+        ("draft", "📝 <b>Составить документ</b> — заявление, жалоба, иск в формате DOCX (/hujjat)."),
+        ("fines", "🚦 <b>Штрафы</b> — анализ постановления и жалоба (/jarima)."),
+        ("my_docs", "🗂 <b>Мои документы</b> — отправленные и полученные файлы (/hujjatlarim)."),
+        ("services", "💼 <b>Услуги</b> — услуги юриста и цены (/xizmatlar)."),
+    ],
 }
+HELP_HEADER = {"uz": "ℹ️ <b>Bot imkoniyatlari</b>", "ru": "ℹ️ <b>Возможности бота</b>"}
+HELP_FOOTER = {
+    "uz": "Istalgan vaqtda /menu — asosiy menyuga qaytish.",
+    "ru": "В любой момент /menu — вернуться в главное меню.",
+}
+
+
+def help_text(lang: str) -> str:
+    """Help message listing only the sections the current viewer can see."""
+    lines = [line for key, line in HELP_LINES[lang] if is_visible(key)]
+    return f"{HELP_HEADER[lang]}\n\n" + "\n".join(lines) + f"\n\n{HELP_FOOTER[lang]}"
+
+
+def client_commands(lang: str) -> list[tuple[str, str]]:
+    """Slash commands for the clients' command menu, without switched-off sections."""
+    return [(c, d) for c, d in BOT_COMMANDS[lang] if is_command_open_to_clients(c)]
 
 
 def _lang(user: User | None) -> str:
@@ -105,7 +119,7 @@ def _lang(user: User | None) -> str:
 @router.message(Command("yordam", "help"))
 async def handle_help(message: Message, user: User | None = None) -> None:
     lang = _lang(user)
-    await message.answer(HELP_TEXT[lang], reply_markup=main_menu_kb(lang))
+    await message.answer(help_text(lang), reply_markup=main_menu_kb(lang))
 
 
 @router.message(Command("menu"))
@@ -130,9 +144,14 @@ async def handle_services_command(
 
 
 async def setup_bot_commands(bot: Bot) -> None:
-    """Publish the slash-command menu for Uzbek (default) and Russian clients."""
-    for lang, commands in BOT_COMMANDS.items():
-        bot_commands = [BotCommand(command=c, description=d) for c, d in commands]
+    """Publish the slash-command menu for Uzbek (default) and Russian clients.
+
+    Client menus leave out sections switched off in the admin panel; lawyers keep every command.
+    Call again after the switches change.
+    """
+    await _refresh_menu_snapshot()
+    for lang in BOT_COMMANDS:
+        bot_commands = [BotCommand(command=c, description=d) for c, d in client_commands(lang)]
         try:
             await bot.set_my_commands(
                 bot_commands,
@@ -158,6 +177,18 @@ async def setup_bot_commands(bot: Bot) -> None:
             await bot.set_my_commands(lawyer_commands, scope=BotCommandScopeChat(chat_id=chat_id))
         except Exception as e:  # noqa: BLE001
             logger.warning("Could not set lawyer commands for %s: %s", chat_id, e)
+
+
+async def _refresh_menu_snapshot() -> None:
+    """Load the admin's section switches before building command menus."""
+    try:
+        from app.db.session import AsyncSessionLocal
+        from app.services.bot_menu_service import BotMenuService
+
+        async with AsyncSessionLocal() as session:
+            await BotMenuService.refresh_snapshot(session)
+    except Exception as e:  # noqa: BLE001
+        logger.warning("Could not load bot menu switches for command menu: %s", e)
 
 
 async def _lawyer_chat_ids() -> list[int]:

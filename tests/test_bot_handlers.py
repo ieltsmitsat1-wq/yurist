@@ -41,13 +41,17 @@ def test_keyboards_structure():
     phone_kb = phone_request_kb("uz")
     assert phone_kb.keyboard[0][0].request_contact is True
 
-    # 3. Main menu keyboard
+    # 3. Main menu keyboard (client view with release defaults; see test_bot_menu_sections.py)
+    from app.bot import menu_sections
+
+    menu_sections.apply_snapshot({}, set())
     menu_uz = main_menu_kb("uz")
-    assert len(menu_uz.keyboard) == 7
-    assert menu_uz.keyboard[0][0].text == "💬 Yuridik savol berish"
-    assert menu_uz.keyboard[1][0].text == "👤 Huquqshunosga murojaat"
-    assert menu_uz.keyboard[2][0].text == "📝 Hujjat tayyorlash"
-    assert [b.text for b in menu_uz.keyboard[6]] == ["⚖️ Sudlar", "⚙️ Sozlamalar"]
+    assert [[b.text for b in row] for row in menu_uz.keyboard] == [
+        ["💬 Yuridik savol berish", "📝 Hujjat tayyorlash"],
+        ["💼 Xizmatlar va Narxlar", "🗂 Mening hujjatlarim"],
+        ["📞 Ishonch telefon raqamlari", "👥 Taklif qilish (+1 savol)"],
+        ["⚖️ Sudlar"],
+    ]
 
     menu_ru = main_menu_kb("ru")
     assert menu_ru.keyboard[0][0].text == "💬 Задать правовой вопрос"

@@ -3,13 +3,15 @@
 from typing import Any
 
 from dotenv import set_key
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, status
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.bot import menu_sections
 from app.core.config import settings
 from app.db.session import get_db_session
 from app.services.access_service import AccessService
+from app.services.bot_menu_service import BotMenuService
 from app.services.inquiry_debouncer import inquiry_debouncer
 
 router = APIRouter(prefix="/settings", tags=["settings"])
@@ -235,6 +237,66 @@ async def set_telegram_role(
     except ValueError as val_err:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(val_err))
     return {"telegram_id": telegram_id, "role": access.role if access else None}
+
+
+# --- Bot main-menu sections (switched off = hidden from clients, lawyers/admins still see them) ---
+
+class BotMenuSectionResponse(BaseModel):
+    key: str
+    title_uz: str
+    title_ru: str
+    enabled: bool
+    default_enabled: bool
+    commands: list[str]
+
+
+class BotMenuUpdate(BaseModel):
+    sections: dict[str, bool]
+
+
+def _menu_sections_response(states: dict[str, bool]) -> list[BotMenuSectionResponse]:
+    return [
+        BotMenuSectionResponse(
+            key=s.key,
+            title_uz=s.buttons["uz"],
+            title_ru=s.buttons["ru"],
+            enabled=states[s.key],
+            default_enabled=s.default_enabled,
+            commands=[f"/{c}" for c in s.commands],
+        )
+        for s in menu_sections.SECTIONS
+    ]
+
+
+async def _republish_bot_commands() -> None:
+    """Refresh the clients' slash-command menu in Telegram after switches change."""
+    from app.bot.bot_instance import bot
+    from app.bot.handlers.public.commands import setup_bot_commands
+
+    await setup_bot_commands(bot)
+
+
+@router.get("/bot-menu", response_model=list[BotMenuSectionResponse])
+async def get_bot_menu_sections(
+    session: AsyncSession = Depends(get_db_session),  # noqa: B008
+) -> list[BotMenuSectionResponse]:
+    """List the bot's main-menu sections and whether each is open to clients."""
+    return _menu_sections_response(await BotMenuService.get_states(session))
+
+
+@router.put("/bot-menu", response_model=list[BotMenuSectionResponse])
+async def update_bot_menu_sections(
+    payload: BotMenuUpdate,
+    background_tasks: BackgroundTasks,
+    session: AsyncSession = Depends(get_db_session),  # noqa: B008
+) -> list[BotMenuSectionResponse]:
+    """Open or close main-menu sections for clients; takes effect in the bot immediately."""
+    try:
+        states = await BotMenuService.set_states(session, payload.sections)
+    except ValueError as val_err:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(val_err))
+    background_tasks.add_task(_republish_bot_commands)
+    return _menu_sections_response(states)
 
 
 @router.delete("/access/{access_id}")

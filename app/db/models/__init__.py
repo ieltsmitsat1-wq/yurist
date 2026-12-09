@@ -4,6 +4,7 @@ from app.db.base import Base
 from app.db.models.answer_guideline import AnswerGuideline
 from app.db.models.appointment import Appointment
 from app.db.models.attachment import Attachment
+from app.db.models.bot_menu import BotMenuSection
 from app.db.models.chat_message import ChatMessage
 from app.db.models.crm import CrmLeadProfile, CrmMatter, CrmNote, CrmTask
 from app.db.models.deadline import LawyerDeadline
@@ -38,6 +39,7 @@ __all__ = [
     "Attachment",
     "Base",
     "BotGroup",
+    "BotMenuSection",
     "ChatMessage",
     "CrmLeadProfile",
     "CrmMatter",
