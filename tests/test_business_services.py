@@ -334,6 +334,52 @@ async def test_instagram_role_assignment():
 
 
 @pytest.mark.asyncio
+async def test_telegram_role_assignment(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Telegram users can be made lawyer/admin from the inbox and turned back into clients."""
+    from app.services.access_service import AccessService
+
+    monkeypatch.setattr(settings, "LAWYER_TELEGRAM_ID", None)
+    async with TestingSessionLocal() as session:
+        user, _ = await UserService.get_or_create_user(session=session, telegram_id=777001, full_name="Jasur")
+
+        access = await AccessService.set_telegram_role(session, 777001, "lawyer", "Jasur")
+        assert access is not None and access.role == "lawyer" and access.instagram_id is None
+        assert await AccessService.is_lawyer(session, 777001) is True
+        await session.refresh(user)
+        assert user.lead_status == "lawyer" and user.free_questions_left >= 999999
+
+        # Lawyer -> admin drops the lawyer perks
+        access = await AccessService.set_telegram_role(session, 777001, "admin", "")
+        assert access is not None and access.role == "admin" and access.name == "Jasur"
+        assert 777001 in await AccessService.get_active_admin_ids(session)
+        await session.refresh(user)
+        assert user.lead_status != "lawyer"
+
+        with pytest.raises(ValueError):
+            await AccessService.set_telegram_role(session, 777001, "group", "")
+
+        assert await AccessService.set_telegram_role(session, 777001, None, "") is None
+        assert await AccessService.get_by_telegram_id(session, 777001) is None
+
+
+@pytest.mark.asyncio
+async def test_telegram_role_removal_keeps_instagram_role() -> None:
+    """Removing the Telegram role of a row that also has an Instagram ID keeps the Instagram side."""
+    from app.services.access_service import AccessService
+
+    async with TestingSessionLocal() as session:
+        await AccessService.create(session, telegram_id=777002, instagram_id="ig-777", name="Ikki", role="admin")
+        assert await AccessService.set_telegram_role(session, 777002, None, "") is None
+        assert await AccessService.get_by_telegram_id(session, 777002) is None
+        assert await AccessService.get_active_instagram_role(session, "ig-777") == "admin"
+
+        # A notification group must not be turned into a person
+        await AccessService.create(session, telegram_id=-100777, name="Guruh", role="group")
+        with pytest.raises(ValueError):
+            await AccessService.set_telegram_role(session, -100777, "lawyer", "")
+
+
+@pytest.mark.asyncio
 async def test_lawyer_table_unlimited_questions_for_existing_user():
     """Test that existing regular users promoted to lawyers in settings table get unlimited messages."""
     from app.services.access_service import AccessService

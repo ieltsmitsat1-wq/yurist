@@ -11,8 +11,8 @@ from app.db.models.system_access import SystemAccess
 
 logger = logging.getLogger(__name__)
 
-# Roles that can be given to an Instagram account ("group" is Telegram-only)
-INSTAGRAM_ROLES = ("lawyer", "admin")
+# Team roles that can be given to a person from the inbox ("group" is for Telegram groups only)
+TEAM_ROLES = ("lawyer", "admin")
 
 
 class AccessService:
@@ -152,8 +152,8 @@ class AccessService:
         name: str,
     ) -> SystemAccess | None:
         """Assign, change or remove (role=None) the team role of an Instagram user."""
-        if role is not None and role not in INSTAGRAM_ROLES:
-            raise ValueError(f"Instagram uchun rol faqat {', '.join(INSTAGRAM_ROLES)} bo'lishi mumkin")
+        if role is not None and role not in TEAM_ROLES:
+            raise ValueError(f"Instagram uchun rol faqat {', '.join(TEAM_ROLES)} bo'lishi mumkin")
 
         access = await cls.get_by_instagram_id(session, instagram_id)
         if role is None:
@@ -174,6 +174,51 @@ class AccessService:
         await session.refresh(access)
         logger.info("Set Instagram role: InstagramID=%s, Role=%s", instagram_id, role)
         return access
+
+    @classmethod
+    async def set_telegram_role(
+        cls,
+        session: AsyncSession,
+        telegram_id: int,
+        role: str | None,
+        name: str,
+    ) -> SystemAccess | None:
+        """Assign, change or remove (role=None) the team role of a Telegram user."""
+        if role is not None and role not in TEAM_ROLES:
+            raise ValueError(f"Rol faqat {', '.join(TEAM_ROLES)} bo'lishi mumkin")
+
+        access = await cls.get_by_telegram_id(session, telegram_id)
+        if access is not None and access.role == "group":
+            raise ValueError("Bu Telegram ID bildirishnoma guruhi sifatida ro'yxatda turibdi")
+
+        result: SystemAccess | None = None
+        if role is None:
+            if access is not None and access.instagram_id:
+                # The same row also holds an Instagram role: detach only the Telegram side
+                access.telegram_id = None
+            elif access is not None:
+                await session.delete(access)
+        elif access is None:
+            result = SystemAccess(telegram_id=telegram_id, role=role, name=name or "Telegram", is_active=True)
+            session.add(result)
+        else:
+            access.role = role
+            access.is_active = True
+            if name:
+                access.name = name
+            result = access
+        await session.commit()
+
+        # Keep the User row's lawyer perks in step with the role (env-configured lawyers stay lawyers)
+        from app.services.user_service import UserService
+
+        await UserService.sync_lawyer_status(
+            session, telegram_id, is_active_lawyer=await cls.is_lawyer(session, telegram_id)
+        )
+        if result is not None:
+            await session.refresh(result)
+        logger.info("Set Telegram role: TelegramID=%s, Role=%s", telegram_id, role)
+        return result
 
     @classmethod
     async def create(

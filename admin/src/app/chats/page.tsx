@@ -11,6 +11,7 @@ import {
   getTransactions,
   sendLawyerMessage,
   setInstagramRole,
+  setTelegramRole,
   updateLeadProfile,
   type Dialog,
   type ChatMessageItem as Message,
@@ -44,6 +45,14 @@ const TEAM_ROLES = [
 
 type RoleValue = (typeof TEAM_ROLES)[number]["value"];
 
+/** Key of a dialog's account in the team-role map, or null when it has no account a role can attach to. */
+function roleKey(dialog: Dialog): string | null {
+  if (dialog.platform === "instagram" || dialog.channel === "instagram" || dialog.instagram_id) {
+    return dialog.instagram_id ? `ig:${dialog.instagram_id}` : null;
+  }
+  return dialog.telegram_id > 0 ? `tg:${dialog.telegram_id}` : null;
+}
+
 const PAYMENT_STATUS_LABELS: Record<string, string> = {
   pending: "Tasdiqlash kutilmoqda",
   completed: "Tasdiqlangan",
@@ -75,7 +84,8 @@ export default function ChatsPage() {
   const [profileStatus, setProfileStatus] = useState("new");
   // null = role not touched; the shown role then comes from the loaded access list
   const [roleDraft, setRoleDraft] = useState<RoleValue | null>(null);
-  const [instagramRoles, setInstagramRoles] = useState<Record<string, "lawyer" | "admin">>({});
+  // Team roles from the access list, keyed by roleKey(): "ig:<instagram id>" or "tg:<telegram id>"
+  const [teamRoles, setTeamRoles] = useState<Record<string, "lawyer" | "admin">>({});
   const [savingProfile, setSavingProfile] = useState(false);
   const [loadingDialogs, setLoadingDialogs] = useState(true);
   const [loadingTransactions, setLoadingTransactions] = useState(true);
@@ -111,18 +121,18 @@ export default function ChatsPage() {
     }
   }
 
-  async function fetchInstagramRoles() {
+  async function fetchTeamRoles() {
     try {
       const items = await getSystemAccessList();
       const map: Record<string, "lawyer" | "admin"> = {};
       for (const item of items || []) {
-        if (item.instagram_id && item.is_active && (item.role === "lawyer" || item.role === "admin")) {
-          map[item.instagram_id] = item.role;
-        }
+        if (!item.is_active || (item.role !== "lawyer" && item.role !== "admin")) continue;
+        if (item.instagram_id) map[`ig:${item.instagram_id}`] = item.role;
+        if (item.telegram_id && item.telegram_id > 0) map[`tg:${item.telegram_id}`] = item.role;
       }
-      setInstagramRoles(map);
+      setTeamRoles(map);
     } catch (error) {
-      console.error("Failed to fetch Instagram roles:", error);
+      console.error("Failed to fetch team roles:", error);
     }
   }
 
@@ -187,18 +197,18 @@ export default function ChatsPage() {
         phone_number: profilePhone.trim(),
         lead_status: profileStatus,
       });
-      const instagramId = dialogs.find((d) => d.user_id === selectedUserId)?.instagram_id;
-      const currentRole = (instagramId && instagramRoles[instagramId]) || "client";
-      if (instagramId && roleDraft !== null && roleDraft !== currentRole) {
-        const result = await setInstagramRole(
-          instagramId,
-          roleDraft === "client" ? null : roleDraft,
-          profileName.trim()
-        );
-        setInstagramRoles((previous) => {
+      const dialog = dialogs.find((d) => d.user_id === selectedUserId);
+      const key = dialog ? roleKey(dialog) : null;
+      const currentRole = (key && teamRoles[key]) || "client";
+      if (dialog && key && roleDraft !== null && roleDraft !== currentRole) {
+        const newRole = roleDraft === "client" ? null : roleDraft;
+        const result = key.startsWith("ig:")
+          ? await setInstagramRole(dialog.instagram_id as string, newRole, profileName.trim())
+          : await setTelegramRole(dialog.telegram_id, newRole, profileName.trim());
+        setTeamRoles((previous) => {
           const next = { ...previous };
-          if (result.role) next[instagramId] = result.role;
-          else delete next[instagramId];
+          if (result.role) next[key] = result.role;
+          else delete next[key];
           return next;
         });
         setRoleDraft(null);
@@ -266,7 +276,7 @@ export default function ChatsPage() {
         void fetchMessages(requestedUserId);
       }
       void fetchTransactions();
-      void fetchInstagramRoles();
+      void fetchTeamRoles();
     }, 0);
     const timer = setInterval(() => {
       fetchDialogsSilently();
@@ -323,9 +333,8 @@ export default function ChatsPage() {
   }, [selectedUserId]);
 
   const selectedDialog = dialogs.find((d) => d.user_id === selectedUserId);
-  const profileRole: RoleValue =
-    roleDraft ??
-    ((selectedDialog?.instagram_id && instagramRoles[selectedDialog.instagram_id]) || "client");
+  const selectedRoleKey = selectedDialog ? roleKey(selectedDialog) : null;
+  const profileRole: RoleValue = roleDraft ?? ((selectedRoleKey && teamRoles[selectedRoleKey]) || "client");
   const selectedTransactions = transactions
     .filter((transaction) => transaction.user_id === selectedUserId)
     .sort(
@@ -688,7 +697,7 @@ export default function ChatsPage() {
                   </select>
                 </div>
                 <LeadAssignee key={selectedDialog.user_id} userId={selectedDialog.user_id} />
-                {selectedPlatformIsInstagram && selectedDialog.instagram_id && (
+                {selectedRoleKey && (
                   <div>
                     <span className="mb-1 block text-slate-400">Rol</span>
                     <select

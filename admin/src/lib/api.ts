@@ -728,6 +728,12 @@ export const setInstagramRole = (instagramId: string, role: InstagramRole, name 
     { method: "PUT", body: JSON.stringify({ role, name }) }
   );
 
+export const setTelegramRole = (telegramId: number, role: InstagramRole, name = "") =>
+  fetchApi<{ telegram_id: number; role: InstagramRole }>(`/settings/telegram-roles/${telegramId}`, {
+    method: "PUT",
+    body: JSON.stringify({ role, name }),
+  });
+
 // Inbox quick-reply templates
 export interface QuickReply {
   id: number;

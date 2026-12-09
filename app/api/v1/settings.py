@@ -215,6 +215,28 @@ async def set_instagram_role(
     return {"instagram_id": instagram_id, "role": access.role if access else None}
 
 
+class TelegramRoleUpdate(BaseModel):
+    role: str | None = None  # "lawyer", "admin" or null to make the account a regular client
+    name: str = ""
+
+
+@router.put("/telegram-roles/{telegram_id}")
+async def set_telegram_role(
+    telegram_id: int,
+    payload: TelegramRoleUpdate,
+    session: AsyncSession = Depends(get_db_session),  # noqa: B008
+) -> dict[str, Any]:
+    """Assign or remove a team role for a Telegram user (used from the inbox)."""
+    if telegram_id <= 0:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Noto'g'ri Telegram ID")
+    role = (payload.role or "").strip() or None
+    try:
+        access = await AccessService.set_telegram_role(session, telegram_id, role, payload.name.strip())
+    except ValueError as val_err:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(val_err))
+    return {"telegram_id": telegram_id, "role": access.role if access else None}
+
+
 @router.delete("/access/{access_id}")
 async def delete_system_access(
     access_id: int,
