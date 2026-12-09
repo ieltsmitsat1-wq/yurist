@@ -1,21 +1,17 @@
-"""Group mode (F17): answers in groups on mention / reply / /savol, and links to HR companies and teacher groups.
+"""Group mode (F17): answers in groups on mention / reply / /savol.
 
 Group answers never use the asker's private chat history (F18.3): a group is a public place.
 """
 
-import html
 import logging
 import re
-from dataclasses import dataclass
 from datetime import UTC, date, datetime
 
-from sqlalchemy import delete, select
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.db.models.group_chat import LINK_HR, LINK_KINDS, LINK_TEACHER, BotGroup, BotGroupLink
-from app.db.models.hr import ROLE_MANAGER, HrCompany, HrEmployee
+from app.db.models.group_chat import BotGroup
 from app.db.models.inquiry import Inquiry
-from app.db.models.teacher import TeacherGroup, TeacherHomework, TeacherProfile
 from app.db.models.user import User
 from app.services.ai.llm_client import LegalAnalysisResult
 from app.services.inquiry_service import InquiryService
@@ -84,13 +80,10 @@ async def mark_left(session: AsyncSession, chat_id: int) -> None:
 
 
 async def migrate_chat(session: AsyncSession, old_chat_id: int, new_chat_id: int) -> None:
-    """A group became a supergroup: keep its record and links under the new id."""
+    """A group became a supergroup: keep its record under the new id."""
     group = await get_group(session, old_chat_id)
     if group is not None and await get_group(session, new_chat_id) is None:
         group.chat_id = new_chat_id
-    res = await session.execute(select(BotGroupLink).where(BotGroupLink.chat_id == old_chat_id))
-    for link in res.scalars().all():
-        link.chat_id = new_chat_id
     await session.commit()
 
 
@@ -145,118 +138,3 @@ async def answer_question(
     )
     await session.commit()
     return analysis
-
-
-# ---------------------------------------------------------------- links
-
-
-@dataclass(frozen=True)
-class LinkTarget:
-    kind: str
-    ref_id: int
-    label: str
-
-
-async def link_targets(session: AsyncSession, user: User) -> list[LinkTarget]:
-    """What this user may link a group to: companies they manage and their own teacher groups."""
-    targets: list[LinkTarget] = []
-    companies = await session.execute(
-        select(HrCompany)
-        .join(HrEmployee, HrEmployee.company_id == HrCompany.id)
-        .where(HrEmployee.user_id == user.id, HrEmployee.role == ROLE_MANAGER, HrEmployee.is_active.is_(True))
-        .order_by(HrCompany.id)
-    )
-    targets += [LinkTarget(LINK_HR, c.id, f"🏢 {c.name}") for c in companies.scalars().all()]
-    groups = await session.execute(
-        select(TeacherGroup)
-        .join(TeacherProfile, TeacherProfile.id == TeacherGroup.teacher_id)
-        .where(TeacherProfile.user_id == user.id, TeacherGroup.is_active.is_(True))
-        .order_by(TeacherGroup.id)
-    )
-    targets += [LinkTarget(LINK_TEACHER, g.id, f"🎓 {g.name}") for g in groups.scalars().all()]
-    return targets
-
-
-async def link_chat(session: AsyncSession, chat_id: int, user: User, kind: str, ref_id: int) -> LinkTarget | None:
-    """Link the chat to a company / teacher group the user controls (replacing a link of the same kind)."""
-    if kind not in LINK_KINDS:
-        return None
-    target = next((t for t in await link_targets(session, user) if t.kind == kind and t.ref_id == ref_id), None)
-    if target is None:
-        return None
-    res = await session.execute(
-        select(BotGroupLink).where(BotGroupLink.chat_id == chat_id, BotGroupLink.kind == kind)
-    )
-    link = res.scalar_one_or_none()
-    if link is None:
-        link = BotGroupLink(chat_id=chat_id, kind=kind, ref_id=ref_id, linked_by_user_id=user.id)
-        session.add(link)
-    else:
-        link.ref_id = ref_id
-        link.linked_by_user_id = user.id
-    await session.commit()
-    return target
-
-
-async def unlink_chat(session: AsyncSession, chat_id: int) -> int:
-    """Remove every link of the chat (group admins only — checked by the handler)."""
-    res = await session.execute(delete(BotGroupLink).where(BotGroupLink.chat_id == chat_id))
-    await session.commit()
-    return int(getattr(res, "rowcount", 0) or 0)
-
-
-async def chat_links(session: AsyncSession, chat_id: int) -> list[BotGroupLink]:
-    res = await session.execute(select(BotGroupLink).where(BotGroupLink.chat_id == chat_id).order_by(BotGroupLink.kind))
-    return list(res.scalars().all())
-
-
-async def linked_chat_ids(session: AsyncSession, kind: str, ref_id: int) -> list[int]:
-    """Active Telegram groups linked to this company / teacher group — for posting reports there."""
-    res = await session.execute(
-        select(BotGroupLink.chat_id)
-        .join(BotGroup, BotGroup.chat_id == BotGroupLink.chat_id)
-        .where(BotGroupLink.kind == kind, BotGroupLink.ref_id == ref_id, BotGroup.is_active.is_(True))
-    )
-    return list(res.scalars().all())
-
-
-async def latest_homework(session: AsyncSession, chat_id: int) -> tuple[TeacherGroup, TeacherHomework | None] | None:
-    """The teacher group linked to this chat and its newest homework (None if the chat has no teacher link)."""
-    res = await session.execute(
-        select(BotGroupLink.ref_id).where(BotGroupLink.chat_id == chat_id, BotGroupLink.kind == LINK_TEACHER)
-    )
-    ref_id = res.scalar_one_or_none()
-    if ref_id is None:
-        return None
-    group = await session.get(TeacherGroup, ref_id)
-    if group is None:
-        return None
-    hw = await session.execute(
-        select(TeacherHomework)
-        .where(TeacherHomework.group_id == group.id)
-        .order_by(TeacherHomework.id.desc())
-        .limit(1)
-    )
-    return group, hw.scalar_one_or_none()
-
-
-def format_homework(group: TeacherGroup, homework: TeacherHomework | None) -> str:
-    title = f"📚 <b>{html.escape(group.name)}</b> · {html.escape(group.schedule)}"
-    if homework is None:
-        return f"{title}\n\nHozircha uy vazifasi berilmagan."
-    when = homework.created_at.strftime("%d.%m.%Y") if homework.created_at else ""
-    return f"{title}\n\n📝 <b>Uy vazifasi</b> {when}\n{html.escape(homework.text)}"
-
-
-async def describe_links(session: AsyncSession, chat_id: int) -> list[str]:
-    lines: list[str] = []
-    for link in await chat_links(session, chat_id):
-        if link.kind == LINK_HR:
-            company = await session.get(HrCompany, link.ref_id)
-            if company is not None:
-                lines.append(f"🏢 {html.escape(company.name)} — kunlik davomat hisoboti shu guruhga ham keladi")
-        elif link.kind == LINK_TEACHER:
-            group = await session.get(TeacherGroup, link.ref_id)
-            if group is not None:
-                lines.append(f"🎓 {html.escape(group.name)} — /vazifa oxirgi uy vazifasini ko'rsatadi")
-    return lines

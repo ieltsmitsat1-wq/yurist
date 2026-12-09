@@ -18,7 +18,7 @@ MENU_FINES = {"uz": "🚦 Jarimalar", "ru": "🚦 Штрафы"}
 MENU_MY_DOCS = {"uz": "🗂 Mening hujjatlarim", "ru": "🗂 Мои документы"}
 MENU_LAWYER = {"uz": "👤 Huquqshunosga murojaat", "ru": "👤 Обратиться к юристу"}
 MENU_QUIZ = {"uz": "🎓 Huquqiy testlar", "ru": "🎓 Правовые тесты"}
-MENU_SECTIONS = {"uz": "🧩 Boshqa bo'limlar", "ru": "🧩 Другие разделы"}
+MENU_COURTS = {"uz": "⚖️ Sudlar", "ru": "⚖️ Суды"}
 
 MAIN_MENU_TEXTS: frozenset[str] = frozenset(
     {
@@ -43,7 +43,7 @@ MAIN_MENU_TEXTS: frozenset[str] = frozenset(
         *MENU_MY_DOCS.values(),
         *MENU_LAWYER.values(),
         *MENU_QUIZ.values(),
-        *MENU_SECTIONS.values(),
+        *MENU_COURTS.values(),
     }
 )
 
@@ -100,7 +100,7 @@ def main_menu_kb(lang: str = "uz") -> ReplyKeyboardMarkup:
                 KeyboardButton(text="👥 Taklif qilish (+1 savol)"),
             ],
             [
-                KeyboardButton(text=MENU_SECTIONS["uz"]),
+                KeyboardButton(text=MENU_COURTS["uz"]),
                 KeyboardButton(text="⚙️ Sozlamalar"),
             ],
         ]
@@ -128,7 +128,7 @@ def main_menu_kb(lang: str = "uz") -> ReplyKeyboardMarkup:
                 KeyboardButton(text="👥 Пригласить (+1 вопрос)"),
             ],
             [
-                KeyboardButton(text=MENU_SECTIONS["ru"]),
+                KeyboardButton(text=MENU_COURTS["ru"]),
                 KeyboardButton(text="⚙️ Настройки"),
             ],
         ]

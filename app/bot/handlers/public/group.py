@@ -2,8 +2,7 @@
 
 - Answers a legal question when mentioned (@bot), when someone replies to its message, or on ``/savol <text>``.
   Everything else in the group is ignored silently.
-- Group admins link the group to their HR company (daily attendance report goes to the group) or to their
-  teacher group (``/vazifa`` shows the latest homework): ``/ulash``, ``/uzish``. ``/savollar`` switches AI answers.
+- Group admins switch AI answers on and off with ``/savollar``.
 - Staff notification groups (ADMIN_GROUP_ID and SystemAccess "group" rows) are left to the other routers.
 """
 
@@ -20,7 +19,6 @@ from aiogram.filters import (
     CommandObject,
 )
 from aiogram.types import (
-    CallbackQuery,
     ChatMemberUpdated,
     InlineKeyboardButton,
     InlineKeyboardMarkup,
@@ -49,7 +47,6 @@ async def outside_staff_groups(event: Message | ChatMemberUpdated, session: Asyn
 
 router.message.filter(F.chat.type.in_(gs.GROUP_CHAT_TYPES), outside_staff_groups)
 router.my_chat_member.filter(F.chat.type.in_(gs.GROUP_CHAT_TYPES), outside_staff_groups)
-router.callback_query.filter(F.data.startswith("grp:"))
 
 TEXTS: dict[str, dict[str, str]] = {
     "welcome": {
@@ -59,8 +56,6 @@ TEXTS: dict[str, dict[str, str]] = {
             "<code>/savol matn</code>.\n"
             "Guruhda umumiy javob beraman; shaxsiy holat uchun botga alohida yozing.\n\n"
             "Guruh adminlari uchun:\n"
-            "/ulash — guruhni korxonangiz yoki ustoz guruhingizga bog'lash\n"
-            "/uzish — bog'lanishni olib tashlash\n"
             "/savollar — AI javoblarni yoqish/o'chirish"
         ),
     },
@@ -176,63 +171,6 @@ async def cmd_question(
     await _answer(message, session, bot, user, (command.args or "").strip(), explicit=True)
 
 
-# ---------------------------------------------------------------- links (group admins)
-
-
-@router.message(Command("ulash"))
-async def cmd_link(message: Message, session: AsyncSession, bot: Bot, user: User | None = None) -> None:
-    if user is None or message.from_user is None:
-        return
-    if not await _is_chat_admin(bot, message.chat.id, message.from_user.id):
-        await message.reply("Guruhni faqat guruh adminlari bog'lay oladi.")
-        return
-    await gs.register_group(session, message.chat.id, message.chat.title)
-    targets = await gs.link_targets(session, user)
-    if not targets:
-        me = await bot.me()
-        await message.reply(
-            "Bog'lash uchun avval botda korxona (/xodimlar) yoki ustoz guruhi (/ustoz) yarating.",
-            reply_markup=_private_kb(me.username),
-        )
-        return
-    rows = [[InlineKeyboardButton(text=x.label, callback_data=f"grp:link:{x.kind}:{x.ref_id}")] for x in targets[:10]]
-    await message.reply(
-        "Guruhni nimaga bog'laymiz?\n\n"
-        "🏢 Korxona — kunlik davomat hisoboti (xodimlar ismi bilan) shu guruhga ham keladi.\n"
-        "🎓 Ustoz guruhi — /vazifa oxirgi uy vazifasini ko'rsatadi.",
-        reply_markup=InlineKeyboardMarkup(inline_keyboard=rows),
-    )
-
-
-@router.callback_query(F.data.startswith("grp:link:"))
-async def cb_link(callback: CallbackQuery, session: AsyncSession, bot: Bot, user: User | None = None) -> None:
-    msg = callback.message
-    parts = (callback.data or "").split(":")
-    if user is None or not isinstance(msg, Message) or len(parts) != 4 or not parts[3].isdigit():
-        await callback.answer()
-        return
-    if not await _is_chat_admin(bot, msg.chat.id, callback.from_user.id):
-        await callback.answer("Faqat guruh adminlari bog'lay oladi.", show_alert=True)
-        return
-    target = await gs.link_chat(session, msg.chat.id, user, parts[2], int(parts[3]))
-    if target is None:
-        await callback.answer("Bu sizning korxonangiz yoki guruhingiz emas.", show_alert=True)
-        return
-    await callback.answer("Bog'landi ✅")
-    lines = await gs.describe_links(session, msg.chat.id)
-    with suppress(TelegramAPIError):
-        await msg.edit_text("✅ Guruh bog'landi:\n" + "\n".join(lines))
-
-
-@router.message(Command("uzish"))
-async def cmd_unlink(message: Message, session: AsyncSession, bot: Bot) -> None:
-    if message.from_user is None or not await _is_chat_admin(bot, message.chat.id, message.from_user.id):
-        await message.reply("Bog'lanishni faqat guruh adminlari olib tashlay oladi.")
-        return
-    removed = await gs.unlink_chat(session, message.chat.id)
-    await message.reply("Bog'lanish olib tashlandi." if removed else "Bu guruh hech narsaga bog'lanmagan.")
-
-
 @router.message(Command("savollar"))
 async def cmd_toggle_answers(message: Message, session: AsyncSession, bot: Bot) -> None:
     if message.from_user is None or not await _is_chat_admin(bot, message.chat.id, message.from_user.id):
@@ -243,15 +181,6 @@ async def cmd_toggle_answers(message: Message, session: AsyncSession, bot: Bot) 
     )
     await gs.set_answers_enabled(session, group, not group.answers_enabled)
     await message.reply("✅ AI javoblar yoqildi." if group.answers_enabled else "🔕 AI javoblar o'chirildi.")
-
-
-@router.message(Command("vazifa"))
-async def cmd_homework(message: Message, session: AsyncSession) -> None:
-    found = await gs.latest_homework(session, message.chat.id)
-    if found is None:
-        await message.reply("Bu guruh ustoz guruhiga bog'lanmagan. Ustoz /ulash orqali bog'lay oladi.")
-        return
-    await message.reply(gs.format_homework(*found))
 
 
 # ---------------------------------------------------------------- everything else

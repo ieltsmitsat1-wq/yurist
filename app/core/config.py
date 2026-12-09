@@ -35,6 +35,10 @@ class Settings(BaseSettings):
     ADMIN_TELEGRAM_IDS: str = Field(default="")  # Comma separated IDs
     ADMIN_API_KEY: str = Field(default="")  # Required in production for /api/v1 admin endpoints
 
+    # "⚖️ Sudlar" section: a Google Sheet shared as "anyone with the link can view"
+    COURTS_SHEET_ID: str = Field(default="")
+    COURTS_SHEET_GID: str = Field(default="0")
+
     # Admin Web Authentication
     ADMIN_USERNAME: str = Field(default="admin")
     ADMIN_PASSWORD: str = Field(default="admin123")

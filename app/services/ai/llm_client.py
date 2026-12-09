@@ -1,6 +1,7 @@
 import asyncio
 import json
 import logging
+import re
 from dataclasses import dataclass
 from typing import Any
 
@@ -30,11 +31,20 @@ class LegalAnalysisResult:
 CONSULTATION_CTA_TYPES = ("phone_consultation", "office_consultation")
 VALID_CTA_TYPES = ("none", "consultation", "audit", "court", "claim", "business", *CONSULTATION_CTA_TYPES)
 
-# Words showing the client wants to come in person (office visit / face-to-face meeting).
-_OFFICE_WISH_MARKERS = (
-    "ofis", "idorangiz", "uchrash", "yuzma-yuz", "yuzma yuz", "qabulingiz",
-    "huzuringiz", "oldingizga", "manzilingiz", "офис", "встрет", "встреч",
-    "к вам прийти", "к вам приехать", "ваш адрес", "office", "in person", "meet you",
+# Phrases showing the client wants to come to THIS lawyer in person. Bare stems such as
+# "ofis" or "встреч" are avoided: "ofisdagi ishimdan bo'shatishdi" or "встречный иск"
+# are about the client's case, not a wish to visit.
+_OFFICE_WISH_RE = re.compile(
+    r"ofisingiz|ofisga\s+(?:kel|bor|kir|o'?t)|ofisda\s+(?:uchrash|ko'?rish|gaplash|qabul|konsult)"
+    r"|ofis\s+(?:qayerda|manzil)|idorangiz|qabulingiz|huzuringiz|oldingizga\s+(?:kel|bor)"
+    r"|manzilingiz|yuzma-?\s?yuz|siz\s+bilan\s+uchrash|uchrashsak|uchrashuvga\s+yozil"
+    r"|shaxsan\s+(?:uchrash|ko'?rish|gaplash|kel|bor)"
+    r"|к\s+вам\s+(?:в\s+офис|прийти|приехать|подъехать|на\s+при[её]м)|ваш(?:ем|)\s+офис"
+    r"|в\s+офис\w*\s+(?:встрет|прийти|приехать|подъехать)|встретиться\s+(?:с\s+вами|лично)"
+    r"|личн\w*\s+(?:встреч|консультац|при[её]м)|ваш\s+адрес|адрес\s+(?:вашего\s+)?офиса"
+    r"|где\s+(?:находится\s+)?(?:ваш\s+)?офис"
+    r"|your\s+office|in\s+person|meet\s+you|come\s+to\s+the\s+office",
+    re.IGNORECASE,
 )
 
 
@@ -44,8 +54,8 @@ def detect_service_cta_from_question(question: str) -> str:
     Sales focus on consultations only: clients who want to come in person get the
     office consultation, everyone else gets the phone consultation.
     """
-    q = question.lower().replace("ʻ", "'").replace("’", "'")
-    if any(k in q for k in _OFFICE_WISH_MARKERS):
+    q = question.lower().replace("ʻ", "'").replace("’", "'").replace("`", "'")
+    if _OFFICE_WISH_RE.search(q):
         return "office_consultation"
     return "phone_consultation"
 
@@ -100,14 +110,17 @@ def _guidelines_rule(guidelines: str | None, language: str) -> str:
         header = (
             "\n\nУКАЗАНИЯ ЮРИСТА (важнее всех правил выше). Юрист проверял ваши ответы и "
             "написал, как нужно отвечать. Применяйте каждое указание ко всем похожим вопросам, "
-            "а не только к тому, где оно было дано. Если указание написано на узбекском, "
-            "всё равно выполняйте его, отвечая на языке клиента:\n"
+            "а не только к тому, где оно было дано. Указания пронумерованы от новых к старым: "
+            "если два указания противоречат друг другу, выполняйте более новое (с меньшим номером). "
+            "Если указание написано на узбекском, всё равно выполняйте его, отвечая на языке клиента:\n"
         )
     else:
         header = (
             "\n\nYURISTNING KO'RSATMALARI (yuqoridagi barcha qoidalardan ustun). Yurist "
             "javoblaringizni tekshirib, qanday javob berish kerakligini yozgan. Har bir "
-            "ko'rsatmani faqat o'sha savolga emas, shunga o'xshash barcha savollarga qo'llang:\n"
+            "ko'rsatmani faqat o'sha savolga emas, shunga o'xshash barcha savollarga qo'llang. "
+            "Ko'rsatmalar yangisidan eskisiga qarab raqamlangan: ikkitasi bir-biriga zid bo'lsa, "
+            "yangisini (raqami kichigini) bajaring:\n"
         )
     return header + guidelines
 
@@ -543,8 +556,9 @@ class LLMService:
             cta_type = "consultation"
 
         # Legal Q&A answers (question given) always offer a consultation: office for
-        # clients who want to come in, phone for everyone else.
-        if is_legal_case and question:
+        # clients who want to come in, phone for everyone else. The LLM's office choice
+        # is kept because it can see an office wish from earlier in the conversation.
+        if is_legal_case and question and cta_type != "office_consultation":
             cta_type = detect_service_cta_from_question(question)
 
         # Always clean any accidental risk lines from the visible text
@@ -571,7 +585,10 @@ class LLMService:
             response_body = normalize_uzbek_text(response_body)
             upsell_offer = normalize_uzbek_text(upsell_offer)
 
-        response_body = humanize_reply(response_body)
+        # Only chat answers are humanized; the express audit (no question) is a structured
+        # report whose numbered points and emphasis must stay.
+        if question:
+            response_body = humanize_reply(response_body)
 
         if question:
             response_body = adjust_greeting(response_body, question=question, language=language)

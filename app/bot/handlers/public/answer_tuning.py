@@ -31,6 +31,8 @@ router = Router(name="answer_tuning_router")
 router.message.filter(F.chat.type == "private")
 
 MAX_INSTRUCTION_CHARS = 2000
+# Telegram caps messages at 4096 chars; leave room for the header, footer and HTML escaping.
+MAX_PREVIEW_CHARS = 3000
 
 CTA_PREVIEW = {
     "phone_consultation": "📞 Telefon orqali konsultatsiya",
@@ -105,9 +107,23 @@ async def _generate(session: AsyncSession, question: str, lang: str) -> tuple[st
     return analysis.response_text, analysis.cta_type
 
 
+def _format_review(answer: str, cta: str) -> str:
+    """Answer preview for the lawyer, kept under Telegram's 4096-char limit."""
+    button = CTA_PREVIEW.get(cta)
+    footer = f"\n\n<i>Javob ostidagi tugma: {button}</i>" if button else ""
+    footer += "\n\n<i>Yoqmasa «✏️ Tuzatish»ni bosing yoki keyingi xabaringizda yozing.</i>"
+    body = answer
+    if len(body) > MAX_PREVIEW_CHARS:
+        body = body[: MAX_PREVIEW_CHARS - 1] + "…"
+    return f"🤖 <b>Mijoz ko'radigan javob:</b>\n\n{html.escape(body)}{footer}"
+
+
 async def _answer_and_show(
     message: Message, state: FSMContext, session: AsyncSession, question: str, lang: str
 ) -> None:
+    # Leave instruction mode before the slow AI call: a message sent meanwhile, or after
+    # a failure, must never be saved as a correction.
+    await state.set_state(AnswerTuningStates.waiting_question)
     waiting = await message.answer("⏳ Javob tayyorlanmoqda...")
     try:
         answer, cta = await _generate(session, question, lang)
@@ -117,13 +133,53 @@ async def _answer_and_show(
         return
 
     await state.set_state(AnswerTuningStates.reviewing)
-    await state.update_data(question=question, answer=answer)
-    button = CTA_PREVIEW.get(cta)
-    footer = f"\n\n<i>Javob ostidagi tugma: {button}</i>" if button else ""
-    footer += "\n\n<i>Yoqmasa «✏️ Tuzatish»ni bosing. Yangi savol yozsangiz, uni sinab ko'raman.</i>"
-    await waiting.edit_text(
-        f"🤖 <b>Mijoz ko'radigan javob:</b>\n\n{html.escape(answer)}{footer}",
-        reply_markup=_review_kb(),
+    await state.update_data(question=question, answer=answer, pending_text=None)
+    text = _format_review(answer, cta)
+    try:
+        await waiting.edit_text(text, reply_markup=_review_kb())
+    except Exception as e:  # noqa: BLE001
+        logger.warning("Could not edit tuning preview, sending a new message: %s", e)
+        await message.answer(text, reply_markup=_review_kb())
+
+
+async def _save_and_regenerate(
+    message: Message,
+    state: FSMContext,
+    session: AsyncSession,
+    instruction: str,
+    author_id: int | None,
+    author_name: str | None,
+    lang: str,
+) -> None:
+    """Store the lawyer's correction, then show the answer produced with it."""
+    data = await state.get_data()
+    question = str(data.get("question", ""))
+    await state.set_state(AnswerTuningStates.waiting_question)
+    await guidelines.add_guideline(
+        session,
+        instruction=instruction[:MAX_INSTRUCTION_CHARS],
+        question=question,
+        bot_answer=str(data.get("answer", "")),
+        telegram_id=author_id,
+        name=author_name,
+    )
+    if not question:
+        await message.answer("✅ Ko'rsatma saqlandi. Test savolini yozing 👇")
+        return
+    await message.answer("✅ Ko'rsatma saqlandi. Endi shu ko'rsatma bilan qayta javob beraman:")
+    await _answer_and_show(message, state, session, question, lang)
+
+
+def _lang(user: User | None) -> str:
+    return "ru" if user and user.language == "ru" else "uz"
+
+
+def _choice_kb() -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(
+        inline_keyboard=[
+            [InlineKeyboardButton(text="✏️ Bu ko'rsatma, saqla", callback_data="sozlash:as_fix")],
+            [InlineKeyboardButton(text="❓ Bu yangi test savoli", callback_data="sozlash:as_question")],
+        ]
     )
 
 
@@ -136,12 +192,17 @@ async def handle_tuning_entry(message: Message, state: FSMContext, session: Asyn
 
 
 @router.message(AnswerTuningStates.waiting_question, F.text)
-@router.message(AnswerTuningStates.reviewing, F.text)
 async def handle_test_question(
     message: Message, state: FSMContext, session: AsyncSession, user: User | None = None
 ) -> None:
-    lang = "ru" if user and user.language == "ru" else "uz"
-    await _answer_and_show(message, state, session, message.text or "", lang)
+    await _answer_and_show(message, state, session, message.text or "", _lang(user))
+
+
+@router.message(AnswerTuningStates.reviewing, F.text)
+async def handle_text_after_answer(message: Message, state: FSMContext) -> None:
+    """After an answer, a typed text may be a correction or a new question: ask which."""
+    await state.update_data(pending_text=message.text or "")
+    await message.answer("Bu xabar nima?", reply_markup=_choice_kb())
 
 
 @router.message(AnswerTuningStates.waiting_instruction, F.text)
@@ -152,24 +213,45 @@ async def handle_instruction(
     if len(instruction) < 3:
         await message.answer("Ko'rsatmani biroz batafsilroq yozing.")
         return
-    instruction = instruction[:MAX_INSTRUCTION_CHARS]
-    data = await state.get_data()
-    question = str(data.get("question", ""))
     sender = message.from_user
-    await guidelines.add_guideline(
+    await _save_and_regenerate(
+        message,
+        state,
         session,
-        instruction=instruction,
-        question=question,
-        bot_answer=str(data.get("answer", "")),
-        telegram_id=sender.id if sender else None,
-        name=sender.full_name if sender else None,
+        instruction,
+        sender.id if sender else None,
+        sender.full_name if sender else None,
+        _lang(user),
     )
-    await message.answer("✅ Ko'rsatma saqlandi. Endi shu ko'rsatma bilan qayta javob beraman:")
-    if question:
-        lang = "ru" if user and user.language == "ru" else "uz"
-        await _answer_and_show(message, state, session, question, lang)
-    else:
-        await state.set_state(AnswerTuningStates.waiting_question)
+
+
+@router.callback_query(F.data.in_({"sozlash:as_fix", "sozlash:as_question"}))
+async def handle_pending_choice(
+    callback: CallbackQuery, state: FSMContext, session: AsyncSession, user: User | None = None
+) -> None:
+    if not await _staff_callback(callback, session) or not isinstance(callback.message, Message):
+        return
+    pending = str((await state.get_data()).get("pending_text") or "").strip()
+    await callback.answer()
+    if not pending or await state.get_state() != AnswerTuningStates.reviewing.state:
+        await callback.message.answer("Xabar topilmadi, qaytadan yozing.")
+        return
+    await state.update_data(pending_text=None)
+    if callback.data == "sozlash:as_question":
+        await _answer_and_show(callback.message, state, session, pending, _lang(user))
+        return
+    if len(pending) < 3:
+        await callback.message.answer("Ko'rsatmani biroz batafsilroq yozing.")
+        return
+    await _save_and_regenerate(
+        callback.message,
+        state,
+        session,
+        pending,
+        callback.from_user.id,
+        callback.from_user.full_name,
+        _lang(user),
+    )
 
 
 @router.message(AnswerTuningStates.waiting_question)

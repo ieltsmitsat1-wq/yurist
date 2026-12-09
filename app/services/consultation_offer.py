@@ -42,7 +42,9 @@ def pick_consultation_service(services: list[Service], cta_type: str) -> Service
 
     generic = [s for s in services if s.service_type == "consultation"]
     if cta_type == "phone_consultation":
-        generic = [s for s in generic if not is_office_service(s)] or generic
+        # Never sell an office visit to someone who asked for a phone call; with no
+        # suitable service the caller falls back to the lawyer's contact card.
+        generic = [s for s in generic if not is_office_service(s)]
     return generic[0] if generic else None
 
 

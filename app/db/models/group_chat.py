@@ -1,16 +1,12 @@
-"""Group mode (F17): Telegram groups the bot was added to, and their links to HR companies / teacher groups."""
+"""Group mode (F17): Telegram groups the bot was added to."""
 
 from datetime import date
 from typing import Any
 
-from sqlalchemy import BigInteger, Boolean, Date, ForeignKey, Integer, String, UniqueConstraint
+from sqlalchemy import BigInteger, Boolean, Date, Integer, String
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import PK_BIGINT, Base, TimestampMixin
-
-LINK_HR = "hr"
-LINK_TEACHER = "teacher"
-LINK_KINDS: tuple[str, ...] = (LINK_HR, LINK_TEACHER)
 
 
 class BotGroup(Base, TimestampMixin):
@@ -34,18 +30,3 @@ class BotGroup(Base, TimestampMixin):
     # Daily cap on AI answers per group (abuse protection, F2.6).
     answered_on: Mapped[date | None] = mapped_column(Date, nullable=True)
     answered_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
-
-
-class BotGroupLink(Base, TimestampMixin):
-    """A Telegram group linked to an HR company or a teacher's group (one link of each kind per chat)."""
-
-    __tablename__ = "grp_links"
-    __table_args__ = (UniqueConstraint("chat_id", "kind", name="uq_grp_link_chat_kind"),)
-
-    id: Mapped[int] = mapped_column(PK_BIGINT, primary_key=True, autoincrement=True)
-    chat_id: Mapped[int] = mapped_column(BigInteger, nullable=False, index=True)
-    kind: Mapped[str] = mapped_column(String(20), nullable=False)
-    ref_id: Mapped[int] = mapped_column(BigInteger, nullable=False, index=True)
-    linked_by_user_id: Mapped[int] = mapped_column(
-        BigInteger, ForeignKey("users.id", ondelete="CASCADE"), nullable=False
-    )

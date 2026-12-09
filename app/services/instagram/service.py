@@ -28,6 +28,7 @@ from app.services.instagram.policy_enforcer import MetaPolicyEnforcerSkill
 from app.services.instagram.triggers import StoryAndAdsTriggerSkill
 from app.services.lead_automation import on_sos
 from app.utils.humanize import humanize_reply
+from app.utils.text import is_russian_text
 
 logger = logging.getLogger(__name__)
 
@@ -400,7 +401,7 @@ class InstagramAutomationService:
         remaining = await self.conversion_skill.get_remaining_free_questions(sender_id, redis_client)
         if remaining <= 0:
             upsell_msg = self.conversion_skill.get_exhausted_limit_message(
-                is_russian=bool(re.search(r"[а-яё]", user_text.lower())),
+                is_russian=is_russian_text(user_text),
                 wants_office=detect_service_cta_from_question(user_text) == "office_consultation",
             )
             chunks = await self._dispatch_response_chunks(sender_id, upsell_msg, last_inbound, redis_client, start_time)

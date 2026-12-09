@@ -103,6 +103,29 @@ def normalize_uzbek_text(text: str) -> str:
     return text
 
 
+_UZ_CYRILLIC_LETTERS_RE: Final[re.Pattern[str]] = re.compile(r"[ўқғҳ]", re.IGNORECASE)
+_RU_ONLY_LETTERS_RE: Final[re.Pattern[str]] = re.compile(r"[ыщ]", re.IGNORECASE)
+_RU_FUNCTION_WORDS_RE: Final[re.Pattern[str]] = re.compile(
+    r"(?<!\w)(?:что|как|мне|меня|это|вам|вас|вы|ты|не|на|и|в|с|по|для|если|можно|"
+    r"сколько|где|когда|почему|нужно|есть|я|мой|моя|муж|жена)(?!\w)",
+    re.IGNORECASE,
+)
+
+
+def is_russian_text(text: str) -> bool:
+    """True for Russian text; Uzbek written in Cyrillic is NOT Russian.
+
+    Uzbek-only letters (ў, қ, ғ, ҳ) mean Uzbek. Otherwise Russian needs Russian-only
+    letters (ы, щ) or Russian function words, which Uzbek Cyrillic does not use
+    (э and ъ are shared: "эди", "маъно").
+    """
+    if not text or not re.search(r"[а-яё]", text, re.IGNORECASE):
+        return False
+    if _UZ_CYRILLIC_LETTERS_RE.search(text):
+        return False
+    return bool(_RU_ONLY_LETTERS_RE.search(text) or _RU_FUNCTION_WORDS_RE.search(text))
+
+
 # Regex to detect user greetings in client inquiries (Latin and Cyrillic)
 _UZ_CLIENT_GREETING_RE: Final[re.Pattern[str]] = re.compile(
     r"(?i)\b(as+al[oa]mu?\s*al[ae]ykum|as+alom|salomal[ae]ykum|salom\s*al[ae]ykum|salom|асс?ал[оа]м?у?\s*ал[ае]йкум|саломал[еа]йкум|салом)\b"

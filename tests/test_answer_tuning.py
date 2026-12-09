@@ -143,6 +143,113 @@ async def test_instruction_is_saved_and_answer_regenerated(
     assert "Telefon orqali konsultatsiya" in shown
 
 
+def _fake_message() -> tuple[object, object]:
+    from unittest.mock import MagicMock
+
+    waiting = MagicMock()
+    waiting.edit_text = AsyncMock()
+    message = MagicMock()
+    message.answer = AsyncMock(return_value=waiting)
+    return message, waiting
+
+
+def _fake_state(data: dict[str, object], current: str | None = None) -> object:
+    from unittest.mock import MagicMock
+
+    state = MagicMock()
+    state.get_data = AsyncMock(return_value=data)
+    state.get_state = AsyncMock(return_value=current)
+    state.set_state = AsyncMock()
+    state.update_data = AsyncMock()
+    return state
+
+
+@pytest.mark.asyncio
+async def test_failed_regeneration_leaves_instruction_mode(
+    session: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from app.bot.handlers.public import answer_tuning
+    from app.bot.states import AnswerTuningStates
+
+    monkeypatch.setattr(answer_tuning, "_generate", AsyncMock(side_effect=RuntimeError("timeout")))
+    message, _ = _fake_message()
+    message.text = "Moddani aytma"  # type: ignore[attr-defined]
+    message.from_user.id = 1  # type: ignore[attr-defined]
+    message.from_user.full_name = "Yurist"  # type: ignore[attr-defined]
+    state = _fake_state({"question": "Qarz", "answer": "X"})
+
+    await answer_tuning.handle_instruction(message, state, session, user=None)  # type: ignore[arg-type]
+
+    # The next message must be treated as a test question, not saved as a correction.
+    state.set_state.assert_awaited_with(AnswerTuningStates.waiting_question)  # type: ignore[attr-defined]
+    assert len(await guidelines.list_active(session)) == 1
+
+
+@pytest.mark.asyncio
+async def test_text_after_answer_asks_whether_it_is_a_correction() -> None:
+    from app.bot.handlers.public import answer_tuning
+
+    message, _ = _fake_message()
+    message.text = "qisqaroq yoz"  # type: ignore[attr-defined]
+    state = _fake_state({})
+
+    await answer_tuning.handle_text_after_answer(message, state)  # type: ignore[arg-type]
+
+    state.update_data.assert_awaited_with(pending_text="qisqaroq yoz")  # type: ignore[attr-defined]
+    kb = message.answer.call_args.kwargs["reply_markup"]  # type: ignore[attr-defined]
+    callbacks = {b.callback_data for row in kb.inline_keyboard for b in row}
+    assert callbacks == {"sozlash:as_fix", "sozlash:as_question"}
+
+
+@pytest.mark.asyncio
+async def test_pending_text_saved_as_correction(session: AsyncSession, monkeypatch: pytest.MonkeyPatch) -> None:
+    from unittest.mock import MagicMock
+
+    from aiogram.types import Message
+
+    from app.bot.handlers.public import answer_tuning
+    from app.bot.states import AnswerTuningStates
+
+    monkeypatch.setattr(answer_tuning, "is_staff", AsyncMock(return_value=True))
+    monkeypatch.setattr(answer_tuning, "_generate", AsyncMock(return_value=("Yangi", "phone_consultation")))
+    bot_message = MagicMock(spec=Message)
+    waiting = MagicMock()
+    waiting.edit_text = AsyncMock()
+    bot_message.answer = AsyncMock(return_value=waiting)
+    callback = MagicMock()
+    callback.data = "sozlash:as_fix"
+    callback.message = bot_message
+    callback.from_user.id = 7
+    callback.from_user.full_name = "Yurist"
+    callback.answer = AsyncMock()
+    state = _fake_state(
+        {"question": "Qarz", "answer": "Eski", "pending_text": "qisqaroq yoz"},
+        current=AnswerTuningStates.reviewing.state,
+    )
+
+    await answer_tuning.handle_pending_choice(callback, state, session, user=None)  # type: ignore[arg-type]
+
+    saved = await guidelines.list_active(session)
+    assert [g.instruction for g in saved] == ["qisqaroq yoz"]
+    assert saved[0].created_by_telegram_id == 7
+
+
+def test_long_answer_preview_fits_telegram_limit() -> None:
+    from app.bot.handlers.public import answer_tuning
+
+    text = answer_tuning._format_review("a" * 10_000, "phone_consultation")
+    assert len(text) < 4096
+
+
+@pytest.mark.asyncio
+async def test_guidelines_prompt_states_newest_wins() -> None:
+    llm = LLMService.__new__(LLMService)
+    llm._generate_text = AsyncMock(return_value=_RAW)  # type: ignore[method-assign]
+
+    await llm.analyze_legal_inquiry("Qarz", language="uz", lawyer_guidelines="1. X\n2. Y")
+    assert "yangisini" in llm._generate_text.call_args.kwargs["system_instruction"]
+
+
 @pytest.mark.asyncio
 async def test_cache_refreshes_after_change(monkeypatch: pytest.MonkeyPatch) -> None:
     calls = {"n": 0}

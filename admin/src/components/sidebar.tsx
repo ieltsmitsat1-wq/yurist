@@ -6,14 +6,12 @@ import { removeToken } from "@/lib/api";
 import ThemeToggle from "./theme-toggle";
 
 const NAV_ITEMS = [
-  { href: "/guide", label: "CRM qo'llanma (vaqtinchalik)", icon: "📖" },
   { href: "/", label: "Dashboard", icon: "📊" },
   { href: "/today", label: "Bugun", icon: "☀️" },
   { href: "/crm", label: "CRM Pipeline", icon: "🗂️" },
   { href: "/tasks", label: "Vazifalar", icon: "✅" },
   { href: "/matters", label: "Ishlar va muddatlar", icon: "⚖️" },
   { href: "/reports", label: "CRM Hisobotlar", icon: "📈" },
-  { href: "/leads", label: "Leadlar (CRM)", icon: "👥" },
   { href: "/lawyer-requests", label: "Huquqshunosga murojaatlar", icon: "👤" },
   { href: "/chats", label: "Xabarlar (Inbox)", icon: "✉️" },
   { href: "/inquiries", label: "Tasdiqlash navbati", icon: "⚖️" },

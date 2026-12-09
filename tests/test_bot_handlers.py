@@ -25,9 +25,9 @@ def test_dispatcher_router_registration():
     setup_bot_dispatcher(dp)
 
     # start, registration, commands, drafting, fines, my_documents, lawyer_request, lawyer_tools, quiz,
-    # quiz_arena, services, referral, sos, helplines, audit, push, deadlines, finance, hr, inquiry, business
-    # + jobs, investor, teacher, university, sections, group, tax, answer_tuning (/sozlash)
-    assert len(dp.sub_routers) == 29
+    # quiz_arena, services, referral, sos, helplines, audit, push, deadlines, courts, group, inquiry, business,
+    # answer_tuning (/sozlash)
+    assert len(dp.sub_routers) == 22
 
 
 def test_keyboards_structure():
@@ -47,7 +47,7 @@ def test_keyboards_structure():
     assert menu_uz.keyboard[0][0].text == "💬 Yuridik savol berish"
     assert menu_uz.keyboard[1][0].text == "👤 Huquqshunosga murojaat"
     assert menu_uz.keyboard[2][0].text == "📝 Hujjat tayyorlash"
-    assert [b.text for b in menu_uz.keyboard[6]] == ["🧩 Boshqa bo'limlar", "⚙️ Sozlamalar"]
+    assert [b.text for b in menu_uz.keyboard[6]] == ["⚖️ Sudlar", "⚙️ Sozlamalar"]
 
     menu_ru = main_menu_kb("ru")
     assert menu_ru.keyboard[0][0].text == "💬 Задать правовой вопрос"

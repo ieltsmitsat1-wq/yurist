@@ -42,3 +42,6 @@ skills-lock.json
 .DS_Store
 Thumbs.db
 
+
+# AdvokatAi courts crawler output
+courts_export/

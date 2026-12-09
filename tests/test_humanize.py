@@ -43,6 +43,16 @@ def test_plain_human_text_is_unchanged() -> None:
     assert humanize_reply(text) == text
 
 
+def test_russian_detection_does_not_catch_uzbek_cyrillic() -> None:
+    from app.utils.text import is_russian_text
+
+    assert is_russian_text("Ассалому алайкум, қарзимни қайтармаяпти") is False
+    assert is_russian_text("Салом, алимент масаласи бор эди") is False
+    assert is_russian_text("Сколько вам лет?") is True
+    assert is_russian_text("Как взыскать долг по расписке?") is True
+    assert is_russian_text("Qarzimni qaytarmayapti") is False
+
+
 def test_instagram_fallback_is_not_robotic() -> None:
     out = InstagramAutomationService._build_template_answer(
         "O'zbekiston Respublikasi Fuqarolik Kodeksining 354-moddasiga muvofiq", {}

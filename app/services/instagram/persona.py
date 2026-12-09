@@ -9,6 +9,7 @@ import logging
 import re
 
 from app.services.ai.personal_inquiry import is_personal_identity_inquiry
+from app.utils.text import is_russian_text
 
 logger = logging.getLogger(__name__)
 
@@ -54,8 +55,8 @@ class UndetectablePersonaSkill:
     @classmethod
     def get_personal_question_response(cls, text: str) -> str:
         """Return standardized polite refusal for personal questions."""
-        # Simple Cyrillic/Russian heuristic
-        if bool(re.search(r"[\u0400-\u04FF]", text)):
+        # Uzbek written in Cyrillic must not get the Russian reply.
+        if is_russian_text(text):
             return cls.PERSONAL_QUESTION_REFUSAL_RU
         return cls.PERSONAL_QUESTION_REFUSAL_UZ
 
