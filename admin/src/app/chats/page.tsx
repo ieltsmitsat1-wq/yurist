@@ -82,6 +82,11 @@ export default function ChatsPage() {
   const [loadingMessages, setLoadingMessages] = useState(false);
   const [sending, setSending] = useState(false);
   const [showMessages, setShowMessages] = useState(false);
+  // Customer info panel: open by default only where it fits beside the chat (xl+).
+  // Safe to read window here: the page renders only after the client-side auth check.
+  const [showInfo, setShowInfo] = useState(
+    () => typeof window !== "undefined" && window.matchMedia("(min-width: 1280px)").matches,
+  );
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   async function fetchDialogs() {
@@ -358,7 +363,7 @@ export default function ChatsPage() {
     Boolean(selectedDialog?.instagram_id);
 
   return (
-    <div className="flex h-[calc(100vh-8.5rem)] min-h-[560px] overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+    <div className="relative flex h-[calc(100vh-8.5rem)] min-h-[560px] overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
       {/* Left pane: inbox menu */}
       <aside className={`shrink-0 border-r border-slate-200 bg-white ${showMessages ? "hidden md:flex md:w-[280px]" : "flex w-full md:w-[280px]"}`}>
         <div className="flex h-full w-full flex-col">
@@ -465,7 +470,10 @@ export default function ChatsPage() {
           <>
             <header className="flex h-[73px] shrink-0 items-center gap-3 border-b border-slate-200 bg-white px-4 md:px-5">
               <button
-                onClick={() => setShowMessages(false)}
+                onClick={() => {
+                  setShowMessages(false);
+                  setShowInfo(false);
+                }}
                 className="-ml-2 rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-700 md:hidden"
                 aria-label="Suhbatlar ro'yxatiga qaytish"
               >
@@ -496,6 +504,23 @@ export default function ChatsPage() {
               {selectedPlatformIsInstagram && selectedDialog?.instagram_id && (
                 <InstagramAiToggle key={selectedDialog.instagram_id} instagramId={selectedDialog.instagram_id} />
               )}
+              <button
+                type="button"
+                onClick={() => setShowInfo((open) => !open)}
+                aria-pressed={showInfo}
+                aria-label={showInfo ? "Mijoz ma’lumotlarini yopish" : "Mijoz ma’lumotlarini ochish"}
+                title={showInfo ? "Ma’lumotlarni yopish" : "Mijoz ma’lumotlari"}
+                className={`shrink-0 rounded-lg p-2 transition-colors ${
+                  showInfo
+                    ? "bg-indigo-50 text-indigo-600"
+                    : "text-slate-500 hover:bg-slate-100 hover:text-slate-700"
+                }`}
+              >
+                <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                  <rect x="3" y="4" width="18" height="16" rx="2" strokeWidth={1.8} />
+                  <path strokeLinecap="round" strokeWidth={1.8} d="M15 4v16" />
+                </svg>
+              </button>
             </header>
 
             <div className="flex-1 overflow-y-auto px-4 py-5 md:px-7">
@@ -581,8 +606,28 @@ export default function ChatsPage() {
         )}
       </section>
 
-      {/* Right pane: customer information */}
-      <aside className="hidden w-[280px] shrink-0 border-l border-slate-200 bg-white xl:block">
+      {/* Right pane: customer information. Toggled from the chat header;
+          beside the chat on xl+, slides over it on smaller screens. */}
+      {showInfo && (
+        <div
+          className="absolute inset-0 z-20 bg-slate-900/30 xl:hidden"
+          onClick={() => setShowInfo(false)}
+          aria-hidden="true"
+        />
+      )}
+      <aside
+        className={`${showInfo ? "block" : "hidden"} absolute inset-y-0 right-0 z-30 w-[300px] max-w-[90%] shrink-0 border-l border-slate-200 bg-white shadow-xl xl:static xl:z-auto xl:w-[280px] xl:max-w-none xl:shadow-none`}
+      >
+        <button
+          type="button"
+          onClick={() => setShowInfo(false)}
+          aria-label="Mijoz ma’lumotlarini yopish"
+          className="absolute right-2 top-2 z-10 rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+        >
+          <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18 18 6M6 6l12 12" />
+          </svg>
+        </button>
         {selectedDialog ? (
           <div className="h-full overflow-y-auto">
             <div className="border-b border-slate-200 px-5 py-5 text-center">
