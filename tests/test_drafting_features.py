@@ -173,7 +173,7 @@ async def test_draft_entry_unverified_user_asks_phone_and_sets_no_state() -> Non
     with (
         patch("app.bot.handlers.public.inquiry.UserService.is_lawyer", return_value=False),
         patch(
-            "app.bot.handlers.public.inquiry.AccessService.is_lawyer",
+            "app.bot.handlers.public.inquiry.AccessService.is_staff",
             AsyncMock(return_value=False),
         ),
         patch("app.bot.handlers.public.inquiry.ChatService.log_message", AsyncMock()),

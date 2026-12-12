@@ -146,7 +146,7 @@ async def _check_preconditions(
     if user:
         if UserService.is_lawyer(user):
             return True
-        if session and await AccessService.is_lawyer(session, user.telegram_id):
+        if session and await AccessService.is_staff(session, user.telegram_id):
             await UserService.sync_lawyer_status(session, user.telegram_id, is_active_lawyer=True)
             return True
 

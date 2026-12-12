@@ -89,6 +89,13 @@ class AccessService:
         return telegram_id in lawyer_ids
 
     @classmethod
+    async def is_staff(cls, session: AsyncSession, telegram_id: int) -> bool:
+        """Lawyer or admin: admins rank above lawyers, so they get every lawyer perk too."""
+        if await cls.is_lawyer(session, telegram_id):
+            return True
+        return telegram_id in await cls.get_active_admin_ids(session)
+
+    @classmethod
     async def get_all(
         cls, session: AsyncSession, role: str | None = None
     ) -> list[SystemAccess]:
@@ -235,11 +242,11 @@ class AccessService:
             result = access
         await session.commit()
 
-        # Keep the User row's lawyer perks in step with the role
+        # Keep the User row's staff perks (unlimited questions) in step with the role
         from app.services.user_service import UserService
 
         await UserService.sync_lawyer_status(
-            session, telegram_id, is_active_lawyer=await cls.is_lawyer(session, telegram_id)
+            session, telegram_id, is_active_lawyer=await cls.is_staff(session, telegram_id)
         )
         if result is not None:
             await session.refresh(result)
@@ -284,8 +291,8 @@ class AccessService:
         await session.commit()
         await session.refresh(access)
 
-        # Synchronize lawyer status for existing user record
-        if role == "lawyer" and is_active and telegram_id is not None:
+        # Give an existing user record the staff perks (lawyer and admin alike)
+        if role in TEAM_ROLES and is_active and telegram_id is not None:
             from app.services.user_service import UserService
 
             await UserService.sync_lawyer_status(session, telegram_id, is_active_lawyer=True)
@@ -327,17 +334,14 @@ class AccessService:
         await session.commit()
         await session.refresh(access)
 
-        # Synchronize lawyer status if lawyer role or status was affected
+        # Re-sync staff perks for everyone a staff role change may have touched
         from app.services.user_service import UserService
 
-        if access.role == "lawyer" and access.telegram_id is not None:
-            await UserService.sync_lawyer_status(
-                session, access.telegram_id, is_active_lawyer=access.is_active
-            )
-        elif old_role == "lawyer" and old_tg_id is not None:
-            still_lawyer = await cls.is_lawyer(session, old_tg_id)
-            if not still_lawyer:
-                await UserService.sync_lawyer_status(session, old_tg_id, is_active_lawyer=False)
+        if old_role in TEAM_ROLES or access.role in TEAM_ROLES:
+            for tg_id in {i for i in (old_tg_id, access.telegram_id) if i is not None}:
+                await UserService.sync_lawyer_status(
+                    session, tg_id, is_active_lawyer=await cls.is_staff(session, tg_id)
+                )
 
         logger.info("Updated system access record: ID=%d", access.id)
         return access
@@ -350,16 +354,15 @@ class AccessService:
             return False
 
         tg_id = access.telegram_id
-        was_lawyer = access.role == "lawyer"
+        was_staff = access.role in TEAM_ROLES
 
         await session.delete(access)
         await session.commit()
 
-        if was_lawyer and tg_id is not None:
+        if was_staff and tg_id is not None:
             from app.services.user_service import UserService
 
-            still_lawyer = await cls.is_lawyer(session, tg_id)
-            if not still_lawyer:
+            if not await cls.is_staff(session, tg_id):
                 await UserService.sync_lawyer_status(session, tg_id, is_active_lawyer=False)
 
         logger.info("Deleted system access record: ID=%d", access_id)

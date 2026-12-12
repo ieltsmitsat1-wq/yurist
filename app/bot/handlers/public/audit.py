@@ -54,7 +54,7 @@ async def handle_document_upload(
     is_lawyer = False
     if UserService.is_lawyer(user):
         is_lawyer = True
-    elif await AccessService.is_lawyer(session, user.telegram_id):
+    elif await AccessService.is_staff(session, user.telegram_id):
         await UserService.sync_lawyer_status(session, user.telegram_id, is_active_lawyer=True)
         is_lawyer = True
 

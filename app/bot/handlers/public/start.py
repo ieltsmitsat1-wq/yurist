@@ -306,7 +306,7 @@ async def handle_settings_menu(
 
     bot_info = await bot.get_me()
     bot_username = bot_info.username or settings.BOT_USERNAME
-    is_lawyer = UserService.is_lawyer(user) or await AccessService.is_lawyer(session, user.telegram_id)
+    is_lawyer = UserService.is_lawyer(user) or await AccessService.is_staff(session, user.telegram_id)
 
     info_text, kb = _format_settings_content(user, bot_username, is_lawyer)
     await message.answer(info_text, reply_markup=kb)

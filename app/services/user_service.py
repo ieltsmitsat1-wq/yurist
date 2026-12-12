@@ -35,7 +35,7 @@ class UserService:
         user = await cls.get_by_telegram_id(session, telegram_id)
         if user:
             # Dynamically synchronize lawyer status if user is added/activated as lawyer
-            is_lawyer_account = await AccessService.is_lawyer(session, telegram_id)
+            is_lawyer_account = await AccessService.is_staff(session, telegram_id)
             if is_lawyer_account and (
                 user.lead_status != "lawyer"
                 or not user.is_subscribed
@@ -74,7 +74,7 @@ class UserService:
             res = await session.execute(stmt)
             referred_by_id = res.scalar_one_or_none()
 
-        is_lawyer_account = await AccessService.is_lawyer(session, telegram_id)
+        is_lawyer_account = await AccessService.is_staff(session, telegram_id)
         referral_code = f"ref_{telegram_id}"
 
         user = User(
@@ -170,7 +170,7 @@ class UserService:
         """Check if user has remaining free inquiries or an active subscription."""
         if cls.is_lawyer(user) or user.is_subscribed:
             return True
-        if session and await AccessService.is_lawyer(session, user.telegram_id):
+        if session and await AccessService.is_staff(session, user.telegram_id):
             await cls.sync_lawyer_status(session, user.telegram_id, is_active_lawyer=True)
             return True
         return user.free_questions_left > 0
@@ -181,7 +181,7 @@ class UserService:
         if (
             cls.is_lawyer(user)
             or user.is_subscribed
-            or await AccessService.is_lawyer(session, user.telegram_id)
+            or await AccessService.is_staff(session, user.telegram_id)
         ):
             return user.free_questions_left
         if user.free_questions_left > 0:

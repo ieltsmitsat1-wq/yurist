@@ -348,12 +348,14 @@ async def test_telegram_role_assignment(monkeypatch: pytest.MonkeyPatch) -> None
         await session.refresh(user)
         assert user.lead_status == "lawyer" and user.free_questions_left >= 999999
 
-        # Lawyer -> admin drops the lawyer perks
+        # Lawyer -> admin keeps the staff perks: admin ranks above lawyer
         access = await AccessService.set_telegram_role(session, 777001, "admin", "")
         assert access is not None and access.role == "admin" and access.name == "Jasur"
         assert 777001 in await AccessService.get_active_admin_ids(session)
+        assert await AccessService.is_lawyer(session, 777001) is False
+        assert await AccessService.is_staff(session, 777001) is True
         await session.refresh(user)
-        assert user.lead_status != "lawyer"
+        assert user.free_questions_left >= 999999 and user.is_subscribed is True
 
         with pytest.raises(ValueError):
             await AccessService.set_telegram_role(session, 777001, "group", "")
@@ -398,7 +400,7 @@ async def test_inbox_role_overrides_env_lawyer(monkeypatch: pytest.MonkeyPatch) 
         assert await AccessService.is_lawyer(session, 777010) is False
         assert 777010 in await AccessService.get_active_admin_ids(session)
         await session.refresh(user)
-        assert UserService.is_lawyer(user) is False
+        assert UserService.is_lawyer(user) is True  # admin keeps the staff perks
 
         assert await AccessService.set_telegram_role(session, 777010, None, "") is None
         assert await AccessService.is_lawyer(session, 777010) is False
@@ -435,6 +437,29 @@ async def test_telegram_role_removal_keeps_instagram_role() -> None:
         await AccessService.create(session, telegram_id=-100777, name="Guruh", role="group")
         with pytest.raises(ValueError):
             await AccessService.set_telegram_role(session, -100777, "lawyer", "")
+
+
+@pytest.mark.asyncio
+async def test_admin_gets_unlimited_questions(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Admins (from the panel or .env) are never cut off by the free question limit."""
+    from app.services.access_service import AccessService
+
+    monkeypatch.setattr(settings, "LAWYER_TELEGRAM_ID", None)
+    monkeypatch.setattr(settings, "ADMIN_TELEGRAM_IDS", "777021")
+    async with TestingSessionLocal() as session:
+        # Panel admin who already used up the free questions
+        user, _ = await UserService.get_or_create_user(session=session, telegram_id=777020, full_name="Admin")
+        user.free_questions_left = 0
+        await session.commit()
+        await AccessService.create(session, telegram_id=777020, role="admin", name="Admin")
+        await session.refresh(user)
+        assert await UserService.has_questions_available(user, session=session) is True
+        assert await UserService.decrement_question(session, user) >= 999999
+
+        # .env admin with no row is unlimited from the first message
+        env_admin, _ = await UserService.get_or_create_user(session=session, telegram_id=777021)
+        assert env_admin.free_questions_left >= 999999
+        assert await UserService.has_questions_available(env_admin, session=session) is True
 
 
 @pytest.mark.asyncio
