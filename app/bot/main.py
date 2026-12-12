@@ -26,6 +26,7 @@ from app.bot.handlers.public.registration import router as registration_router
 from app.bot.handlers.public.services import router as services_router
 from app.bot.handlers.public.sos import router as sos_router
 from app.bot.handlers.public.start import router as start_router
+from app.bot.handlers.public.templates import router as templates_router
 from app.bot.middlewares.db_middleware import DbSessionMiddleware
 from app.bot.middlewares.mandatory_sub_middleware import MandatorySubscriptionMiddleware
 from app.bot.middlewares.menu_gate_middleware import MenuGateMiddleware
@@ -63,6 +64,7 @@ def setup_bot_dispatcher(dp: Dispatcher) -> None:
     dp.include_router(drafting_router)
     dp.include_router(fines_router)
     dp.include_router(my_documents_router)
+    dp.include_router(templates_router)  # «📄 Ariza namunalari»: free DOCX templates
     dp.include_router(lawyer_request_router)
     dp.include_router(lawyer_tools_router)
     dp.include_router(answer_tuning_router)  # /sozlash: lawyers teach the bot

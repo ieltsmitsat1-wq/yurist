@@ -8,6 +8,7 @@ from app.db.models.bot_menu import BotMenuSection
 from app.db.models.chat_message import ChatMessage
 from app.db.models.crm import CrmLeadProfile, CrmMatter, CrmNote, CrmTask
 from app.db.models.deadline import LawyerDeadline
+from app.db.models.doc_template import DocTemplate
 from app.db.models.group_chat import BotGroup
 from app.db.models.helpline import Helpline
 from app.db.models.inquiry import Inquiry
@@ -47,6 +48,7 @@ __all__ = [
     "CrmTask",
     "DailyQuestion",
     "DailyQuizAnswer",
+    "DocTemplate",
     "Helpline",
     "Inquiry",
     "LawyerDeadline",

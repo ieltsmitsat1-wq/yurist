@@ -15,6 +15,7 @@ const NAV_ITEMS = [
   { href: "/referrals", label: "Referral", icon: "🔗" },
   { href: "/daily-questions", label: "Kunlik savollar", icon: "🎯" },
   { href: "/quiz", label: "Huquqiy testlar", icon: "🎓" },
+  { href: "/templates", label: "Ariza namunalari", icon: "📄" },
   { href: "/helplines", label: "Ishonch Telefonlari", icon: "📞" },
   { href: "/channels", label: "Majburiy Obuna", icon: "📢" },
 ];

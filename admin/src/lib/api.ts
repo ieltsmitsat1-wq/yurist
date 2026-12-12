@@ -564,6 +564,31 @@ export const deleteHelpline = async (id: number): Promise<void> => {
   await fetchApi<{ ok: boolean }>(`/helplines/${id}`, { method: "DELETE" });
 };
 
+// Document templates («📄 Ariza namunalari»); blank Russian fields fall back to Uzbek in the bot.
+
+export interface DocTemplate {
+  id: number;
+  category_uz: string;
+  category_ru: string | null;
+  title_uz: string;
+  title_ru: string | null;
+  body_uz: string;
+  body_ru: string | null;
+  order: number;
+  is_active: boolean;
+}
+
+export type DocTemplateInput = Omit<DocTemplate, "id">;
+
+export const getDocTemplates = () => fetchApi<DocTemplate[]>("/doc-templates");
+export const createDocTemplate = (data: DocTemplateInput) =>
+  fetchApi<DocTemplate>("/doc-templates", { method: "POST", body: JSON.stringify(data) });
+export const updateDocTemplate = (id: number, data: DocTemplateInput) =>
+  fetchApi<DocTemplate>(`/doc-templates/${id}`, { method: "PUT", body: JSON.stringify(data) });
+export const deleteDocTemplate = async (id: number): Promise<void> => {
+  await fetchApi<{ ok: boolean }>(`/doc-templates/${id}`, { method: "DELETE" });
+};
+
 // Mandatory Subscription Channels & Groups
 export interface MandatoryChannel {
   id: number;
