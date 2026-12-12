@@ -13,6 +13,7 @@ from contextvars import ContextVar
 from dataclasses import dataclass
 
 MENU_QUESTION = {"uz": "💬 Yuridik savol berish", "ru": "💬 Задать правовой вопрос"}
+MENU_CASE = {"uz": "🧭 Mening ishim", "ru": "🧭 Моё дело"}
 MENU_AUDIT = {"uz": "📑 Hujjat auditi", "ru": "📑 Аудит документа"}
 MENU_LAWYER = {"uz": "👤 Huquqshunosga murojaat", "ru": "👤 Обратиться к юристу"}
 MENU_DRAFT = {"uz": "📝 Hujjat tayyorlash", "ru": "📝 Составить документ"}
@@ -46,6 +47,8 @@ class MenuSection:
 # Menu order. Defaults are the first public release: only these sections are open to clients.
 SECTIONS: tuple[MenuSection, ...] = (
     MenuSection("question", MENU_QUESTION),
+    # Off until the team has tested it
+    MenuSection("case", MENU_CASE, ("ishim",), default_enabled=False),
     MenuSection("audit", MENU_AUDIT, default_enabled=False),
     MenuSection("lawyer", MENU_LAWYER, ("murojaat",), default_enabled=False),
     MenuSection("draft", MENU_DRAFT, ("hujjat",)),

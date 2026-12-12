@@ -8,6 +8,10 @@ class DocumentDraftStates(StatesGroup):
     waiting_answers = State()
 
 
+class CaseRoadmapStates(StatesGroup):
+    waiting_problem = State()
+
+
 class FineStates(StatesGroup):
     waiting_input = State()
 
