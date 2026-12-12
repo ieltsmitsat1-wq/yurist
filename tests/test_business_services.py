@@ -463,6 +463,32 @@ async def test_admin_gets_unlimited_questions(monkeypatch: pytest.MonkeyPatch) -
 
 
 @pytest.mark.asyncio
+async def test_staff_demotion_keeps_paid_subscription(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Removing a staff role must not take away a subscription the person paid for."""
+    from datetime import UTC, datetime, timedelta
+
+    from app.services.access_service import AccessService
+
+    monkeypatch.setattr(settings, "LAWYER_TELEGRAM_ID", None)
+    async with TestingSessionLocal() as session:
+        paid, _ = await UserService.get_or_create_user(session=session, telegram_id=777030)
+        paid.is_subscribed = True
+        paid.subscription_expires_at = datetime.now(UTC) + timedelta(days=30)
+        unpaid, _ = await UserService.get_or_create_user(session=session, telegram_id=777031)
+        await session.commit()
+
+        for tg_id in (777030, 777031):
+            await AccessService.set_telegram_role(session, tg_id, "admin", "")
+            await AccessService.set_telegram_role(session, tg_id, None, "")
+        await session.refresh(paid)
+        await session.refresh(unpaid)
+
+        assert paid.is_subscribed is True
+        assert paid.free_questions_left == settings.FREE_QUESTIONS_LIMIT
+        assert unpaid.is_subscribed is False
+
+
+@pytest.mark.asyncio
 async def test_lawyer_table_unlimited_questions_for_existing_user():
     """Test that existing regular users promoted to lawyers in settings table get unlimited messages."""
     from app.services.access_service import AccessService

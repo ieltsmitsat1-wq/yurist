@@ -1,6 +1,7 @@
 """User management service (Onboarding, Language, Lead Status, Freemium Questions)."""
 
 import logging
+from datetime import UTC, datetime
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -190,6 +191,16 @@ class UserService:
             await session.refresh(user)
         return user.free_questions_left
 
+    @staticmethod
+    def _has_paid_period(user: User) -> bool:
+        """True while a paid subscription period is still running (staff perks are not one)."""
+        expires = user.subscription_expires_at
+        if expires is None:
+            return False
+        if expires.tzinfo is None:  # SQLite hands back naive datetimes
+            expires = expires.replace(tzinfo=UTC)
+        return expires > datetime.now(UTC)
+
     @classmethod
     async def sync_lawyer_status(
         cls, session: AsyncSession, telegram_id: int, is_active_lawyer: bool
@@ -209,7 +220,7 @@ class UserService:
             # unlimited balance is the reliable sign of lawyer perks still to take back.
             if user.lead_status == "lawyer":
                 user.lead_status = "verified_lead" if user.phone_number else "new"
-            user.is_subscribed = False
+            user.is_subscribed = cls._has_paid_period(user)
             if user.free_questions_left >= 999999:
                 user.free_questions_left = settings.FREE_QUESTIONS_LIMIT
             logger.info("Demoted user %d (TG %d) from lawyer status", user.id, user.telegram_id)
