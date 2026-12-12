@@ -7,7 +7,6 @@ import ThemeToggle from "./theme-toggle";
 
 const NAV_ITEMS = [
   { href: "/", label: "Dashboard", icon: "📊" },
-  { href: "/reports", label: "CRM Hisobotlar", icon: "📈" },
   { href: "/lawyer-requests", label: "Huquqshunosga murojaatlar", icon: "👤" },
   { href: "/chats", label: "Xabarlar (Inbox)", icon: "✉️" },
   { href: "/inquiries", label: "Tasdiqlash navbati", icon: "⚖️" },
