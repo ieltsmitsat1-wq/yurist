@@ -38,6 +38,8 @@ class Settings(BaseSettings):
     # "⚖️ Sudlar" section: a Google Sheet shared as "anyone with the link can view"
     COURTS_SHEET_ID: str = Field(default="")
     COURTS_SHEET_GID: str = Field(default="0")
+    COURTS_STAFF_SHEET_ID: str = Field(default="")
+    COURTS_STAFF_SHEET_GID: str = Field(default="0")
 
     # Admin Web Authentication
     ADMIN_USERNAME: str = Field(default="admin")

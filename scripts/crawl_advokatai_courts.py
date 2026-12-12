@@ -164,12 +164,61 @@ class Crawler:
             root = current
             self.save()
 
-    def save(self) -> None:
+    async def open_info(self) -> Message:
+        await self.client.send_message(BOT, SECTION_BUTTON)
+        await asyncio.sleep(3)
+        root = next(m for m in await self.client.get_messages(BOT, limit=5) if not m.out and m.buttons)
+        r, c = next((r, c) for r, c, b in buttons(root) if INFO_BUTTON in b.text)
+        current, _ = await self.click(root, r, c)
+        return current
+
+    async def press(self, msg: Message, label: str) -> tuple[Message, list[Message]] | None:
+        """Press the button ``label``, paging with ➡️ when it is not on the current page."""
+        for _ in range(6):
+            match = next(((r, c) for r, c, b in buttons(msg) if b.text == label), None)
+            if match is not None:
+                return await self.click(msg, *match)
+            nxt = next(((r, c) for r, c, b in buttons(msg) if b.text.strip() == "➡️"), None)
+            if nxt is None:
+                return None
+            msg, _ = await self.click(msg, *nxt)
+        return None
+
+    async def retry(self, paths: list[list[str]]) -> None:
+        """Fetch only the given turi/viloyat/nomi paths, each from a fresh menu, waiting longer."""
+        global WAIT_STEPS
+        WAIT_STEPS = 60
+        for path in paths:
+            for attempt in range(2):
+                current = await self.open_info()
+                newer: list[Message] = []
+                ok = True
+                for label in path:
+                    res = await self.press(current, label)
+                    if res is None:
+                        print(f"! button not found: {label}")
+                        ok = False
+                        break
+                    current, newer = res
+                if not ok:
+                    break
+                card_msg = next((m for m in [current, *newer] if "Manzil" in (m.raw_text or "")), None)
+                if card_msg is not None:
+                    self.record_court(path, card_msg, newer)
+                    break
+                print(f"! no card (attempt {attempt + 1}) for {'/'.join(path)}:\n{current.raw_text[:300]}")
+                for m in newer:
+                    print(f"  newer: {(m.raw_text or '')[:300]}")
+
+    def save(self, name: str = "sudlar.csv") -> None:
         OUT_DIR.mkdir(exist_ok=True)
-        with (OUT_DIR / "sudlar.csv").open("w", newline="", encoding="utf-8-sig") as f:
+        with (OUT_DIR / name).open("w", newline="", encoding="utf-8-sig") as f:
             writer = csv.DictWriter(f, fieldnames=COURT_FIELDS)
             writer.writeheader()
             writer.writerows({k: row.get(k, "") for k in COURT_FIELDS} for row in self.courts)
+        if name != "sudlar.csv":
+            print(f"Saved {len(self.courts)} courts to {OUT_DIR.resolve() / name}")
+            return
         with (OUT_DIR / "xodimlar.csv").open("w", newline="", encoding="utf-8-sig") as f:
             writer = csv.DictWriter(f, fieldnames=["yo'l", "matn"])
             writer.writeheader()
@@ -183,6 +232,13 @@ async def main() -> None:
         sys.exit("Set TG_API_ID and TG_API_HASH first (https://my.telegram.org -> API development tools).")
     async with TelegramClient(SESSION, int(api_id), api_hash) as client:
         crawler = Crawler(client)
+        if len(sys.argv) > 1:  # retry mode: a text file with one "turi/viloyat/nomi" path per line
+            lines = Path(sys.argv[1]).read_text(encoding="utf-8").splitlines()
+            try:
+                await crawler.retry([ln.split("/") for ln in lines if ln.strip()])
+            finally:
+                crawler.save("sudlar_retry.csv")
+            return
         try:
             await crawler.run()
         finally:

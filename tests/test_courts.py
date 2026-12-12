@@ -121,3 +121,67 @@ async def test_callback_edits_and_handles_stale_index(monkeypatch: pytest.Monkey
     callback.data = "crt:r:x:1"
     await h.cb_courts(callback, None)
     assert callback.answer.await_args.kwargs.get("show_alert") is True
+
+
+STAFF_CSV = (
+    "﻿yo'l,matn\n"
+    "Jizzax viloyati / ⚖️ Jinoyat ishlari bo'yicha / Жиззах вилоят суди,\"🏛 Жиззах вилоят суди\n☎️ 55 152 05 70\"\n"
+    "Jizzax viloyati / ⚖️ Jinoyat ishlari bo'yicha / ➡️ / Зарбдор туман суди,Зарбдор <тел>\n"
+    "Jizzax viloyati / ⚖️ Jinoyat ishlari bo'yicha / ➡️ / ➡️ / Зарбдор туман суди,takror — tashlanadi\n"
+    "Navoiy viloyati / x / Навоий шаҳар суди,Навоий\n"
+    "Navoiy viloyati / x / Bo'sh matn,\n"
+)
+
+
+def test_parse_staff_csv_paths_and_columns() -> None:
+    pages = cs.parse_staff_csv(STAFF_CSV)
+    assert [(p.viloyat, p.nomi) for p in pages] == [
+        ("Jizzax viloyati", "Жиззах вилоят суди"),
+        ("Jizzax viloyati", "Зарбдор туман суди"),
+        ("Navoiy viloyati", "Навоий шаҳар суди"),
+    ]
+    assert pages[1].matn == "Зарбдор <тел>"
+    plain = cs.parse_staff_csv("viloyat,nomi,matn\nAndijon viloyati,Andijon shahar sudi,tel 1\n")
+    assert plain == [cs.StaffPage("Andijon viloyati", "Andijon shahar sudi", "tel 1")]
+
+
+@pytest.mark.asyncio
+async def test_load_staff_disabled_without_sheet() -> None:
+    assert await cs.load_staff() == []
+
+
+def test_staff_views_navigation() -> None:
+    courts, pages = cs.parse_csv(CSV), cs.parse_staff_csv(STAFF_CSV)
+    assert "crt:s" not in _data(h.types_view(courts, "uz")[1])
+    assert _data(h.types_view(courts, "uz", has_staff=True)[1])[-1] == "crt:s"
+
+    regions = h.staff_regions_view(pages, "uz")
+    assert regions is not None and _data(regions[1]) == ["crt:sr:0", "crt:sr:1", "crt:home"]
+    assert h.staff_regions_view([], "uz") is None
+
+    region = h.staff_region_view(pages, 0, "uz")
+    assert region is not None and _data(region[1]) == ["crt:sp:0", "crt:sp:1", "crt:s"]
+    assert h.staff_region_view(pages, 5, "uz") is None
+
+    page = h.staff_page_view(pages, 1, "uz")
+    assert page is not None and page[0] == "Зарбдор &lt;тел&gt;" and _data(page[1]) == ["crt:sr:0"]
+    assert h.staff_page_view(pages, 9, "uz") is None
+
+
+@pytest.mark.asyncio
+async def test_callback_staff_pages(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(cs, "load_courts", AsyncMock(return_value=cs.parse_csv(CSV)))
+    monkeypatch.setattr(cs, "load_staff", AsyncMock(return_value=cs.parse_staff_csv(STAFF_CSV)))
+    message = MagicMock(spec=Message)
+    message.edit_text = AsyncMock()
+    callback = MagicMock()
+    callback.message = message
+    callback.answer = AsyncMock()
+
+    callback.data = "crt:sp:2"
+    await h.cb_courts(callback, None)
+    assert message.edit_text.await_args.args[0] == "Навоий"
+
+    callback.data = "crt:home"
+    await h.cb_courts(callback, None)
+    assert "crt:s" in _data(message.edit_text.await_args.kwargs["reply_markup"])

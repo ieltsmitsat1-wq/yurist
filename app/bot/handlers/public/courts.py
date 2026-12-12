@@ -1,7 +1,8 @@
 """«⚖️ Sudlar» section: court type → region → court card, data from the courts Google Sheet.
 
 Callback data uses list indexes to stay under Telegram's 64-byte limit:
-``crt:home``, ``crt:t:<type>``, ``crt:r:<type>:<region>``, ``crt:c:<court>``.
+``crt:home``, ``crt:t:<type>``, ``crt:r:<type>:<region>``, ``crt:c:<court>``;
+staff phones (separate sheet): ``crt:s``, ``crt:sr:<region>``, ``crt:sp:<page>``.
 """
 
 import html
@@ -32,6 +33,7 @@ TEXTS: dict[str, dict[str, str]] = {
     "phone": {"uz": "Tel.", "ru": "Тел."},
     "schedule": {"uz": "📅 Sud majlislari jadvali", "ru": "📅 График заседаний"},
     "map": {"uz": "📍 Xaritada ko'rish", "ru": "📍 На карте"},
+    "staff": {"uz": "👥 Sud xodimlari telefonlari", "ru": "👥 Телефоны сотрудников судов"},
 }
 
 
@@ -47,9 +49,39 @@ def _btn(text: str, data: str) -> InlineKeyboardButton:
     return InlineKeyboardButton(text=text, callback_data=data)
 
 
-def types_view(courts: list[cs.Court], lang: str) -> tuple[str, InlineKeyboardMarkup]:
+def types_view(courts: list[cs.Court], lang: str, has_staff: bool = False) -> tuple[str, InlineKeyboardMarkup]:
     rows = [[_btn(turi, f"crt:t:{i}")] for i, turi in enumerate(cs.court_types(courts))]
+    if has_staff:
+        rows.append([_btn(TEXTS["staff"][lang], "crt:s")])
     return TEXTS["types"][lang], _kb(rows)
+
+
+def staff_regions_view(pages: list[cs.StaffPage], lang: str) -> tuple[str, InlineKeyboardMarkup] | None:
+    regions = cs.staff_regions(pages)
+    if not regions:
+        return None
+    buttons = [_btn(r, f"crt:sr:{ri}") for ri, r in enumerate(regions)]
+    rows = [buttons[i : i + 2] for i in range(0, len(buttons), 2)]
+    title = f"<b>{TEXTS['staff'][lang]}</b>\n\n{TEXTS['regions'][lang]}"
+    return title, _kb([*rows, [_btn(TEXTS["back"][lang], "crt:home")]])
+
+
+def staff_region_view(pages: list[cs.StaffPage], ri: int, lang: str) -> tuple[str, InlineKeyboardMarkup] | None:
+    regions = cs.staff_regions(pages)
+    if not 0 <= ri < len(regions):
+        return None
+    rows = [[_btn(p.nomi, f"crt:sp:{i}")] for i, p in cs.staff_in(pages, regions[ri])]
+    title = f"👥 <b>{html.escape(regions[ri])}</b>\n\n{TEXTS['courts'][lang]}"
+    return title, _kb([*rows, [_btn(TEXTS["back"][lang], "crt:s")]])
+
+
+def staff_page_view(pages: list[cs.StaffPage], index: int, lang: str) -> tuple[str, InlineKeyboardMarkup] | None:
+    if not 0 <= index < len(pages):
+        return None
+    page = pages[index]
+    ri = cs.staff_regions(pages).index(page.viloyat)
+    text = html.escape(page.matn[:3800])  # Telegram's message limit is 4096 after escaping
+    return text, _kb([[_btn(TEXTS["back"][lang], f"crt:sr:{ri}")]])
 
 
 def type_view(courts: list[cs.Court], ti: int, lang: str) -> tuple[str, InlineKeyboardMarkup] | None:
@@ -113,7 +145,7 @@ async def handle_courts_menu(message: Message, user: User | None = None) -> None
     if not courts:
         await message.answer(TEXTS["empty"][lang])
         return
-    text, kb = types_view(courts, lang)
+    text, kb = types_view(courts, lang, has_staff=bool(await cs.load_staff()))
     await message.answer(text, reply_markup=kb)
 
 
@@ -125,12 +157,19 @@ async def cb_courts(callback: CallbackQuery, user: User | None = None) -> None:
         await callback.answer()
         return
     courts = await cs.load_courts()
+    staff = await cs.load_staff()
     parts = (callback.data or "").split(":")
     view: tuple[str, InlineKeyboardMarkup] | None = None
     if courts and all(p.isdigit() for p in parts[2:]):
         nums = [int(p) for p in parts[2:]]
         if parts[1] == "home":
-            view = types_view(courts, lang)
+            view = types_view(courts, lang, has_staff=bool(staff))
+        elif parts[1] == "s" and not nums:
+            view = staff_regions_view(staff, lang)
+        elif parts[1] == "sr" and len(nums) == 1:
+            view = staff_region_view(staff, nums[0], lang)
+        elif parts[1] == "sp" and len(nums) == 1:
+            view = staff_page_view(staff, nums[0], lang)
         elif parts[1] == "t" and len(nums) == 1:
             view = type_view(courts, nums[0], lang)
         elif parts[1] == "r" and len(nums) == 2:
@@ -140,7 +179,7 @@ async def cb_courts(callback: CallbackQuery, user: User | None = None) -> None:
     if view is None:
         await callback.answer(TEXTS["stale"][lang] if courts else TEXTS["empty"][lang], show_alert=True)
         if courts:
-            text, kb = types_view(courts, lang)
+            text, kb = types_view(courts, lang, has_staff=bool(staff))
             with suppress(TelegramBadRequest):
                 await message.edit_text(text, reply_markup=kb)
         return

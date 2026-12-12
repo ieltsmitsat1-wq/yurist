@@ -34,7 +34,17 @@ class Court:
     lon: float | None = None
 
 
+@dataclass(frozen=True)
+class StaffPage:
+    """Staff phone list of one court, shown as-is."""
+
+    viloyat: str
+    nomi: str
+    matn: str
+
+
 _cache: tuple[float, list[Court]] | None = None
+_staff_cache: tuple[float, list[StaffPage]] | None = None
 
 
 def _to_float(value: str) -> float | None:
@@ -67,12 +77,61 @@ def parse_csv(text: str) -> list[Court]:
     return courts
 
 
-async def _fetch() -> list[Court]:
-    url = EXPORT_URL.format(sheet_id=settings.COURTS_SHEET_ID, gid=settings.COURTS_SHEET_GID)
+def parse_staff_csv(text: str) -> list[StaffPage]:
+    """Columns ``viloyat, nomi, matn``, or ``yo'l, matn`` where yo'l is "Viloyat / ... / Sud nomi".
+
+    Rows without a region, court name or text are skipped; repeated (viloyat, nomi) pairs keep the first row.
+    """
+    pages: dict[tuple[str, str], StaffPage] = {}
+    for row in csv.DictReader(io.StringIO(text.lstrip("﻿"))):
+        clean = {(k or "").strip().lower(): (v or "").strip() for k, v in row.items()}
+        viloyat, nomi = clean.get("viloyat", ""), clean.get("nomi", "")
+        if not nomi and clean.get("yo'l"):
+            parts = [p.strip() for p in clean["yo'l"].split("/") if p.strip() and p.strip() != "➡️"]
+            if len(parts) >= 2:
+                viloyat, nomi = parts[0], parts[-1]
+        matn = clean.get("matn", "")
+        if viloyat and nomi and matn:
+            pages.setdefault((viloyat, nomi), StaffPage(viloyat=viloyat, nomi=nomi, matn=matn))
+    return list(pages.values())
+
+
+async def _download(sheet_id: str, gid: str) -> str:
+    url = EXPORT_URL.format(sheet_id=sheet_id, gid=gid)
     async with httpx.AsyncClient(timeout=FETCH_TIMEOUT_SECONDS, follow_redirects=True) as client:
         response = await client.get(url)
         response.raise_for_status()
-    return parse_csv(response.text)
+    return response.text
+
+
+async def _fetch() -> list[Court]:
+    return parse_csv(await _download(settings.COURTS_SHEET_ID, settings.COURTS_SHEET_GID))
+
+
+async def load_staff() -> list[StaffPage]:
+    """Cached staff pages; same caching and error rules as :func:`load_courts`."""
+    global _staff_cache
+    if not settings.COURTS_STAFF_SHEET_ID:
+        return []
+    now = time.monotonic()
+    if _staff_cache is not None and now - _staff_cache[0] < CACHE_TTL_SECONDS:
+        return _staff_cache[1]
+    try:
+        text = await _download(settings.COURTS_STAFF_SHEET_ID, settings.COURTS_STAFF_SHEET_GID)
+        pages = parse_staff_csv(text)
+    except Exception as e:  # noqa: BLE001
+        logger.warning("Could not load court staff sheet: %s", e)
+        return _staff_cache[1] if _staff_cache is not None else []
+    _staff_cache = (now, pages)
+    return pages
+
+
+def staff_regions(pages: list[StaffPage]) -> list[str]:
+    return unique([p.viloyat for p in pages])
+
+
+def staff_in(pages: list[StaffPage], viloyat: str) -> list[tuple[int, StaffPage]]:
+    return [(i, p) for i, p in enumerate(pages) if p.viloyat == viloyat]
 
 
 async def load_courts() -> list[Court]:
@@ -93,8 +152,9 @@ async def load_courts() -> list[Court]:
 
 
 def invalidate_cache() -> None:
-    global _cache
+    global _cache, _staff_cache
     _cache = None
+    _staff_cache = None
 
 
 def unique(values: list[str]) -> list[str]:
