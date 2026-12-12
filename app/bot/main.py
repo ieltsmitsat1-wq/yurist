@@ -7,6 +7,7 @@ from aiogram import Dispatcher
 from app.bot.handlers.business.messages import router as business_router
 from app.bot.handlers.public.answer_tuning import router as answer_tuning_router
 from app.bot.handlers.public.audit import router as audit_router
+from app.bot.handlers.public.calculators import router as calculators_router
 from app.bot.handlers.public.case_roadmap import router as case_roadmap_router
 from app.bot.handlers.public.commands import router as commands_router
 from app.bot.handlers.public.courts import router as courts_router
@@ -64,6 +65,7 @@ def setup_bot_dispatcher(dp: Dispatcher) -> None:
     dp.include_router(commands_router)
     dp.include_router(drafting_router)
     dp.include_router(case_roadmap_router)  # «🧭 Mening ishim»: problem -> roadmap
+    dp.include_router(calculators_router)  # «🧮 Kalkulyatorlar»: aliment (Oila kodeksi 99-modda)
     dp.include_router(fines_router)
     dp.include_router(my_documents_router)
     dp.include_router(templates_router)  # «📄 Ariza namunalari»: free DOCX templates

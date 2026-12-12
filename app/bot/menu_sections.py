@@ -18,6 +18,7 @@ MENU_AUDIT = {"uz": "📑 Hujjat auditi", "ru": "📑 Аудит докумен�
 MENU_LAWYER = {"uz": "👤 Huquqshunosga murojaat", "ru": "👤 Обратиться к юристу"}
 MENU_DRAFT = {"uz": "📝 Hujjat tayyorlash", "ru": "📝 Составить документ"}
 MENU_PRE_COURT = {"uz": "✉️ Talabnoma (suddan oldin)", "ru": "✉️ Претензия (до суда)"}
+MENU_CALC = {"uz": "🧮 Kalkulyatorlar", "ru": "🧮 Калькуляторы"}
 MENU_FINES = {"uz": "🚦 Jarimalar", "ru": "🚦 Штрафы"}
 MENU_SERVICES = {"uz": "💼 Xizmatlar va Narxlar", "ru": "💼 Услуги и Цены"}
 MENU_MY_DOCS = {"uz": "🗂 Mening hujjatlarim", "ru": "🗂 Мои документы"}
@@ -57,6 +58,7 @@ SECTIONS: tuple[MenuSection, ...] = (
     # Off until the admin panel has templates in it
     MenuSection("templates", MENU_TEMPLATES, ("namunalar",), default_enabled=False),
     MenuSection("fines", MENU_FINES, ("jarima",), default_enabled=False),
+    MenuSection("calc", MENU_CALC, ("kalkulyator",), default_enabled=False),
     MenuSection("services", MENU_SERVICES, ("xizmatlar",)),
     MenuSection("my_docs", MENU_MY_DOCS, ("hujjatlarim",)),
     MenuSection("helplines", MENU_HELPLINES),

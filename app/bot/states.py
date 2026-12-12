@@ -8,6 +8,10 @@ class DocumentDraftStates(StatesGroup):
     waiting_answers = State()
 
 
+class CalculatorStates(StatesGroup):
+    waiting_aliment_income = State()
+
+
 class CaseRoadmapStates(StatesGroup):
     waiting_problem = State()
 
