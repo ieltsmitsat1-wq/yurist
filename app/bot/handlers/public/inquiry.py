@@ -12,6 +12,7 @@ from aiogram.types import Message
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.bot.handlers.public.answer_review import with_review_button
 from app.bot.i18n import t
 from app.bot.keyboards.keyboards import MAIN_MENU_TEXTS, cta_keyboard, phone_request_kb
 from app.core.config import settings
@@ -457,6 +458,8 @@ async def process_aggregated_inquiry(
                 if analysis.is_legal_case and analysis.cta_type != "none"
                 else None
             )
+            if analysis.is_legal_case:
+                reply_kb = with_review_button(reply_kb, _inquiry.id, lang)
             await _send_safe_response(last_message, analysis.response_text, reply_kb)
             await ChatService.log_message(
                 session=session,
@@ -582,6 +585,8 @@ async def handle_voice_inquiry(
             if analysis.is_legal_case and analysis.cta_type != "none"
             else None
         )
+        if analysis.is_legal_case:
+            reply_kb = with_review_button(reply_kb, inquiry.id, lang)
         response_text = analysis.response_text
         if inquiry.stt_transcript:
             response_text = f'{t("voice_transcript_prefix", lang, transcript=inquiry.stt_transcript[:100])}\n\n{response_text}'

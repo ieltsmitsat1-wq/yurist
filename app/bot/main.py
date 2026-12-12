@@ -5,6 +5,7 @@ import logging
 from aiogram import Dispatcher
 
 from app.bot.handlers.business.messages import router as business_router
+from app.bot.handlers.public.answer_review import router as answer_review_router
 from app.bot.handlers.public.answer_tuning import router as answer_tuning_router
 from app.bot.handlers.public.audit import router as audit_router
 from app.bot.handlers.public.calculators import router as calculators_router
@@ -70,6 +71,7 @@ def setup_bot_dispatcher(dp: Dispatcher) -> None:
     dp.include_router(my_documents_router)
     dp.include_router(templates_router)  # «📄 Ariza namunalari»: free DOCX templates
     dp.include_router(lawyer_request_router)
+    dp.include_router(answer_review_router)  # «✅ Yurist tekshirsin» under AI answers
     dp.include_router(lawyer_tools_router)
     dp.include_router(answer_tuning_router)  # /sozlash: lawyers teach the bot
     dp.include_router(quiz_router)
