@@ -40,6 +40,9 @@ class Settings(BaseSettings):
     COURTS_SHEET_GID: str = Field(default="0")
     COURTS_STAFF_SHEET_ID: str = Field(default="")
     COURTS_STAFF_SHEET_GID: str = Field(default="0")
+    # Services catalog: when set, the sheet replaces the admin-made catalog (same sharing rule)
+    SERVICES_SHEET_ID: str = Field(default="")
+    SERVICES_SHEET_GID: str = Field(default="0")
 
     # Admin Web Authentication
     ADMIN_USERNAME: str = Field(default="admin")

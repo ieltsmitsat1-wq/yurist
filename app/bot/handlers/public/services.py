@@ -1,6 +1,8 @@
 """Services catalog and payment ledger handlers (Off-limits rule safe)."""
 
+import html
 import logging
+from collections.abc import Sequence
 from typing import Any
 
 from aiogram import Bot, F, Router
@@ -15,7 +17,9 @@ from app.bot.keyboards.keyboards import (
     services_catalog_kb,
 )
 from app.core.config import settings
+from app.db.models.service import Service
 from app.db.models.user import User
+from app.services import services_sheet
 from app.services.consultation_offer import resolve_cta_service
 from app.services.payment_service import PaymentService
 from app.services.referral_service import ReferralService
@@ -25,6 +29,64 @@ logger = logging.getLogger(__name__)
 
 router = Router(name="services_router")
 router.message.filter(F.chat.type == "private")
+
+
+def _contact_row(lang: str) -> list[InlineKeyboardButton]:
+    text = "👤 Huquqshunos bilan to'g'ridan-to'g'ri bog'lanish" if lang == "uz" else "👤 Прямой контакт с юристом"
+    return [InlineKeyboardButton(text=text, callback_data="contact_lawyer")]
+
+
+def sheet_catalog_kb(
+    rows: list[services_sheet.SheetService], services: Sequence[Service], lang: str
+) -> InlineKeyboardMarkup:
+    """One button per service name; names priced per region open a region step (``svc:g:<i>``)."""
+    by_title = {s.title_uz: s for s in services}
+    buttons: list[list[InlineKeyboardButton]] = []
+    for gi, name in enumerate(services_sheet.groups(rows)):
+        items = services_sheet.group_rows(rows, name)
+        service = by_title.get(items[0].title)
+        if len(items) == 1 and service is not None:
+            text = f"{items[0].title} — {PaymentService.format_service_price(service.price)}"
+            buttons.append([InlineKeyboardButton(text=text, callback_data=f"buy_service:{service.id}")])
+        elif len(items) > 1:
+            suffix = "viloyatni tanlang" if lang == "uz" else "выберите регион"
+            buttons.append([InlineKeyboardButton(text=f"{name} — {suffix}", callback_data=f"svc:g:{gi}")])
+    buttons.append(_contact_row(lang))
+    return InlineKeyboardMarkup(inline_keyboard=buttons)
+
+
+def sheet_region_kb(
+    rows: list[services_sheet.SheetService], services: Sequence[Service], gi: int, lang: str
+) -> InlineKeyboardMarkup | None:
+    names = services_sheet.groups(rows)
+    if not 0 <= gi < len(names):
+        return None
+    by_title = {s.title_uz: s for s in services}
+    buttons = [
+        [
+            InlineKeyboardButton(
+                text=f"{r.region or '—'} — {PaymentService.format_service_price(r.price)}",
+                callback_data=f"buy_service:{by_title[r.title].id}",
+            )
+        ]
+        for r in services_sheet.group_rows(rows, names[gi])
+        if r.title in by_title
+    ]
+    back = "🔙 Xizmatlar ro'yxatiga qaytish" if lang == "uz" else "🔙 К списку услуг"
+    buttons.append([InlineKeyboardButton(text=back, callback_data="back_to_services")])
+    return InlineKeyboardMarkup(inline_keyboard=buttons)
+
+
+async def catalog_kb(session: AsyncSession, lang: str) -> InlineKeyboardMarkup:
+    """Catalog from the services sheet when one is set up, otherwise from the admin-made list."""
+    rows = await services_sheet.sync_catalog(session)
+    services = await PaymentService.get_active_services(session)
+    if rows:
+        return sheet_catalog_kb(rows, services, lang)
+    if not services:
+        await PaymentService.seed_default_services(session)
+        services = await PaymentService.get_active_services(session)
+    return services_catalog_kb(services, lang)
 
 
 def format_service_details_text(service_title: str, service_desc: str | None, price_fmt: str, lang: str) -> str:
@@ -72,12 +134,6 @@ async def handle_services_menu(
 ) -> None:
     """Display active legal services catalog."""
     lang = user.language if user else "uz"
-    services = await PaymentService.get_active_services(session)
-
-    if not services:
-        await PaymentService.seed_default_services(session)
-        services = await PaymentService.get_active_services(session)
-
     intro = (
         "💼 <b>Yuridik Xizmatlar va Rasmiy Tariflar</b>\n\n"
         "Malakali huquqshunoslar tomonidan ko'rsatiladigan professional huquqiy xizmatlar bilan tanishing va o'zingizga keraklisini tanlang:\n\n"
@@ -91,7 +147,7 @@ async def handle_services_menu(
         "✅ 100% конфиденциальность и правовая защита\n"
         "✅ Опытные квалифицированные специалисты"
     )
-    await message.answer(intro, reply_markup=services_catalog_kb(services, lang))
+    await message.answer(intro, reply_markup=await catalog_kb(session, lang))
 
 
 @router.callback_query(F.data == "back_to_services")
@@ -103,11 +159,6 @@ async def handle_back_to_services(
         return
 
     lang = user.language if user else "uz"
-    services = await PaymentService.get_active_services(session)
-    if not services:
-        await PaymentService.seed_default_services(session)
-        services = await PaymentService.get_active_services(session)
-
     intro = (
         "💼 <b>Yuridik Xizmatlar va Rasmiy Tariflar</b>\n\n"
         "Kerakli xizmat turini tanlang:"
@@ -115,9 +166,34 @@ async def handle_back_to_services(
         else "💼 <b>Юридические Услуги и Тарифы</b>\n\n"
         "Выберите интересующую вас услугу:"
     )
+    kb = await catalog_kb(session, lang)
     await callback.answer()
     if isinstance(callback.message, Message):
-        await callback.message.edit_text(intro, reply_markup=services_catalog_kb(services, lang))
+        await callback.message.edit_text(intro, reply_markup=kb)
+
+
+@router.callback_query(F.data.startswith("svc:g:"))
+async def handle_service_regions(
+    callback: CallbackQuery, session: AsyncSession, user: User | None = None
+) -> None:
+    """Region step for a sheet service whose price depends on the region."""
+    lang = user.language if user else "uz"
+    raw = (callback.data or "").removeprefix("svc:g:")
+    rows = await services_sheet.sync_catalog(session)
+    services = await PaymentService.get_active_services(session)
+    kb = sheet_region_kb(rows, services, int(raw), lang) if raw.isdigit() and rows else None
+    if kb is None or not isinstance(callback.message, Message):
+        await callback.answer(
+            "Ro'yxat yangilandi, qaytadan tanlang." if lang == "uz" else "Список обновился, выберите заново.",
+            show_alert=True,
+        )
+        return
+    name = services_sheet.groups(rows)[int(raw)]
+    text = f"💼 <b>{html.escape(name)}</b>\n\n" + (
+        "Viloyatingizni tanlang:" if lang == "uz" else "Выберите ваш регион:"
+    )
+    await callback.answer()
+    await callback.message.edit_text(text, reply_markup=kb)
 
 
 @router.callback_query(F.data.startswith("buy_service:"))

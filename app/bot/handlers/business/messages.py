@@ -14,6 +14,7 @@ from app.core.redis import BusinessPauseManager
 from app.db.models.inquiry import Inquiry
 from app.db.models.service import Service
 from app.db.models.transaction import Transaction
+from app.services import services_sheet
 from app.services.ai.llm_client import LLMService
 from app.services.ai.personal_inquiry import is_name_inquiry, is_personal_identity_inquiry
 from app.services.ai.rag import RAGService
@@ -643,7 +644,8 @@ async def handle_business_message(
         except Exception as e:  # noqa: BLE001
             logger.warning("Redis read error in business chat: %s", e)
 
-    # Fetch active services from DB
+    # Fetch active services from DB (refreshed from the services sheet when one is set up)
+    await services_sheet.sync_catalog(session)
     services = await PaymentService.get_active_services(session)
     if not services:
         await PaymentService.seed_default_services(session)

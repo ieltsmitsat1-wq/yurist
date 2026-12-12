@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.db.models.service import Service
 from app.services.org_settings_service import OrgSettingsService
 from app.services.payment_service import PaymentService
+from app.services.services_sheet import sync_catalog
 
 _PHONE_MARKERS = ("telefon", "телефон", "phone", "qo'ng'iroq", "звон")
 
@@ -50,6 +51,7 @@ def pick_consultation_service(services: list[Service], cta_type: str) -> Service
 
 async def resolve_cta_service(session: AsyncSession, cta_type: str) -> Service | None:
     """Return the active service that a CTA button of this type should open."""
+    await sync_catalog(session)  # the services sheet, when set up, decides what is on sale
     if cta_type not in ("phone_consultation", "office_consultation"):
         service = await PaymentService.get_service_by_type(session, cta_type)
         if not service:

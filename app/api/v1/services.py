@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.models.service import Service
 from app.db.session import get_db_session
+from app.services.services_sheet import sync_catalog
 
 router = APIRouter(prefix="/services", tags=["services"])
 
@@ -37,7 +38,8 @@ class ServiceUpdateRequest(BaseModel):
 async def list_services(
     session: Annotated[AsyncSession, Depends(get_db_session)],
 ) -> list[dict[str, Any]]:
-    """List all services in the catalog."""
+    """List all services in the catalog (refreshed from the services sheet when one is set up)."""
+    await sync_catalog(session)
     stmt = select(Service).order_by(Service.id.asc())
     res = await session.execute(stmt)
     services = res.scalars().all()
