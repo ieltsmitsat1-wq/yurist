@@ -117,4 +117,5 @@ async def test_catalog_groups_regions_behind_one_button(session: AsyncSession) -
         f"buy_service:{by_title['Tergovda qatnashish — Namangan']}",
         "back_to_services",
     ]
+    assert [row[0].text for row in regions.inline_keyboard[:2]] == ["📍 Toshkent", "📍 Namangan"]
     assert sheet_region_kb(rows, services, 9, "uz") is None

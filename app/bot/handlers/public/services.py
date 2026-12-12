@@ -65,7 +65,7 @@ def sheet_region_kb(
     buttons = [
         [
             InlineKeyboardButton(
-                text=f"{r.region or '—'} — {PaymentService.format_service_price(r.price)}",
+                text=f"📍 {r.region or '—'}",  # price shows only after the region is picked
                 callback_data=f"buy_service:{by_title[r.title].id}",
             )
         ]
