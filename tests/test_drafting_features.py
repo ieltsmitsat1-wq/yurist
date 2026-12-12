@@ -319,3 +319,59 @@ async def test_my_document_resend_rejects_foreign_id() -> None:
         await my_documents.handle_my_document_resend(callback, AsyncMock(), user=_user())
     assert get_for_user.call_args[0][1:] == (7, 55)
     assert "topilmadi" in callback.message.answer.call_args[0][0]
+
+
+async def test_pre_court_claim_flow_prefixes_request_and_sends_note() -> None:
+    from app.bot.handlers.public import drafting
+
+    service = MagicMock()
+    service.plan_document = AsyncMock(return_value=DocumentPlan(doc_type="talabnoma", title="Talabnoma"))
+    service.draft_document = AsyncMock(return_value=MagicMock(title="Talabnoma", body="Matn"))
+    state = _state()
+    bot = MagicMock()
+    bot.send_chat_action = AsyncMock()
+    user = _user()
+
+    entry_msg = MagicMock()
+    entry_msg.answer = AsyncMock()
+    sent = MagicMock()
+    sent.document.file_id = "F1"
+    request_msg = MagicMock()
+    request_msg.text = "Do'kon pulimni qaytarmayapti"
+    request_msg.voice = None
+    request_msg.chat.id = 10
+    request_msg.answer = AsyncMock()
+    request_msg.answer_document = AsyncMock(return_value=sent)
+
+    with (
+        patch.object(drafting, "_check_preconditions", AsyncMock(return_value=True)),
+        patch.object(drafting, "get_drafting_service", return_value=service),
+        patch.object(drafting, "legal_context", AsyncMock(return_value="")),
+        patch.object(drafting, "_simulate_typing", AsyncMock()),
+        patch.object(drafting.UserDocumentService, "save", AsyncMock()),
+        patch.object(drafting.UserService, "decrement_question", AsyncMock()),
+        patch.object(drafting.ChatService, "log_message", AsyncMock()),
+    ):
+        await drafting.handle_pre_court_entry(entry_msg, state, AsyncMock(), user=user)
+        assert await state.get_state() == DocumentDraftStates.waiting_request.state
+        await drafting.handle_draft_request(request_msg, state, AsyncMock(), bot, user=user)
+
+    request = service.plan_document.call_args[0][0]
+    assert request.startswith(drafting.PRE_COURT_PREFIX["uz"])
+    assert request.endswith("Do'kon pulimni qaytarmayapti")
+    note, kwargs = request_msg.answer.call_args[0][0], request_msg.answer.call_args.kwargs
+    assert "Talabnomani qanday yuborish" in note
+    assert kwargs["reply_markup"].inline_keyboard[0][0].callback_data == "lreq:start"
+    assert await state.get_state() is None
+
+
+async def test_plain_drafting_drops_leftover_pre_court_data() -> None:
+    from app.bot.handlers.public import drafting
+
+    state = _state()
+    await state.set_data({"request_prefix": "x", "after_note": "y"})
+    msg = MagicMock()
+    msg.answer = AsyncMock()
+    with patch.object(drafting, "_check_preconditions", AsyncMock(return_value=True)):
+        await drafting.start_drafting(msg, state, AsyncMock(), _user())
+    assert await state.get_data() == {}

@@ -19,6 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.bot.handlers.public.inquiry import _check_preconditions, _simulate_typing
 from app.bot.keyboards.keyboards import MENU_DRAFT, cta_keyboard
+from app.bot.menu_sections import MENU_PRE_COURT
 from app.bot.states import DocumentDraftStates
 from app.db.models.user import User
 from app.db.models.user_document import DIRECTION_RECEIVED
@@ -79,6 +80,55 @@ TEXTS: dict[str, dict[str, str]] = {
         "uz": "Ovozli xabarni tushunib bo'lmadi. Matn bilan yozing.",
         "ru": "Не удалось распознать голосовое. Напишите текстом.",
     },
+    "pre_court_ask": {
+        "uz": (
+            "✉️ <b>Talabnoma (suddan oldin)</b>\n\n"
+            "Sudga borishdan oldin qarshi tomonga rasmiy talabnoma yuborish ko'pincha nizoni "
+            "tezroq va arzonroq hal qiladi, keyin sudda ham dalil bo'ladi.\n\n"
+            "Kimga, nima uchun va nimani talab qilayotganingizni yozing yoki ovozli xabar yuboring.\n"
+            "Masalan: <i>«Do'kon nosoz muzlatgichni almashtirmayapti, pulimni qaytarishini talab qilaman»</i>"
+        ),
+        "ru": (
+            "✉️ <b>Претензия (до суда)</b>\n\n"
+            "Официальная претензия другой стороне до суда часто решает спор быстрее и дешевле, "
+            "а в суде становится доказательством.\n\n"
+            "Напишите или наговорите: кому, за что и что вы требуете.\n"
+            "Например: <i>«Магазин не меняет неисправный холодильник, требую вернуть деньги»</i>"
+        ),
+    },
+    "pre_court_note": {
+        "uz": (
+            "📮 <b>Talabnomani qanday yuborish kerak</b>\n\n"
+            "• Qarshi tomon olganini isbotlay oladigan usulda yuboring: buyurtma xat bilan yoki "
+            "ikkinchi nusxasiga qabul qilganlik belgisi va sanani qo'ydirib.\n"
+            "• Talabnoma nusxasini va yuborilganlik dalilini saqlang.\n"
+            "• Talabnomada belgilagan muddat ichida javob kelmasa yoki rad etilsa, da'vo arizasi "
+            "bilan sudga murojaat qilishingiz mumkin. Bu bosqichda huquqshunos yordam beradi."
+        ),
+        "ru": (
+            "📮 <b>Как отправить претензию</b>\n\n"
+            "• Отправьте так, чтобы можно было доказать получение: заказным письмом или вручите "
+            "лично с отметкой о принятии и датой на втором экземпляре.\n"
+            "• Сохраните копию претензии и доказательство отправки.\n"
+            "• Если в указанный в претензии срок ответа нет или получен отказ, можно обратиться "
+            "в суд с иском. На этом этапе поможет юрист."
+        ),
+    },
+    "btn_lawyer": {"uz": "👤 Huquqshunosga murojaat", "ru": "👤 Обратиться к юристу"},
+}
+
+# Prepended to the client's text so the planner and drafter make a pre-court claim letter.
+PRE_COURT_PREFIX = {
+    "uz": (
+        "Hujjat turi: talabnoma (pretenziya) — suddan oldin qarshi tomonga yuboriladigan rasmiy xat. "
+        "Unda talabni, javob berish muddatini ([_____] kun) va nizoni murosa yo'li bilan hal qilish "
+        "taklifini, javob bo'lmasa sudga murojaat qilinishini yozing. Mijozning holati: "
+    ),
+    "ru": (
+        "Тип документа: претензия — официальное досудебное письмо другой стороне. Укажите требование, "
+        "срок ответа ([_____] дней), предложение урегулировать спор мирно и что при отсутствии ответа "
+        "будет подан иск в суд. Ситуация клиента: "
+    ),
 }
 
 
@@ -159,6 +209,7 @@ async def start_drafting(
     lang = user.language if user else "uz"
     if not await _check_preconditions(message, user, session=session):
         return
+    await state.set_data({})
     await state.set_state(DocumentDraftStates.waiting_request)
     await message.answer(tr("ask_request", lang))
 
@@ -169,6 +220,20 @@ async def handle_draft_entry(
     message: Message, state: FSMContext, session: AsyncSession, user: User | None = None
 ) -> None:
     await start_drafting(message, state, session, user)
+
+
+@router.message(Command("talabnoma"))
+@router.message(F.text.in_(set(MENU_PRE_COURT.values())))
+async def handle_pre_court_entry(
+    message: Message, state: FSMContext, session: AsyncSession, user: User | None = None
+) -> None:
+    """Pre-court claim letter: the same drafting flow with a fixed document type."""
+    lang = "ru" if user and user.language == "ru" else "uz"
+    if not await _check_preconditions(message, user, session=session):
+        return
+    await state.set_data({"request_prefix": PRE_COURT_PREFIX[lang], "after_note": tr("pre_court_note", lang)})
+    await state.set_state(DocumentDraftStates.waiting_request)
+    await message.answer(tr("pre_court_ask", lang))
 
 
 async def plan_and_ask(
@@ -205,8 +270,9 @@ async def handle_draft_request(
     request = await message_text(message, bot, lang)
     if not request:
         return
+    prefix = str((await state.get_data()).get("request_prefix") or "")
     try:
-        plan = await plan_and_ask(message, state, bot, user, request)
+        plan = await plan_and_ask(message, state, bot, user, prefix + request)
     except Exception as e:  # noqa: BLE001
         logger.error("Document planning failed: %s", e)
         await state.clear()
@@ -289,6 +355,11 @@ async def finish_drafting(
         logger.error("Document drafting failed: %s", e)
         await message.answer(tr("error", lang))
         return
+    if data.get("after_note"):
+        lawyer_kb = InlineKeyboardMarkup(
+            inline_keyboard=[[InlineKeyboardButton(text=tr("btn_lawyer", lang), callback_data="lreq:start")]]
+        )
+        await message.answer(str(data["after_note"]), reply_markup=lawyer_kb)
 
     if sent.document:
         await UserDocumentService.save(

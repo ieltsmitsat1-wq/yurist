@@ -17,6 +17,7 @@ MENU_CASE = {"uz": "🧭 Mening ishim", "ru": "🧭 Моё дело"}
 MENU_AUDIT = {"uz": "📑 Hujjat auditi", "ru": "📑 Аудит документа"}
 MENU_LAWYER = {"uz": "👤 Huquqshunosga murojaat", "ru": "👤 Обратиться к юристу"}
 MENU_DRAFT = {"uz": "📝 Hujjat tayyorlash", "ru": "📝 Составить документ"}
+MENU_PRE_COURT = {"uz": "✉️ Talabnoma (suddan oldin)", "ru": "✉️ Претензия (до суда)"}
 MENU_FINES = {"uz": "🚦 Jarimalar", "ru": "🚦 Штрафы"}
 MENU_SERVICES = {"uz": "💼 Xizmatlar va Narxlar", "ru": "💼 Услуги и Цены"}
 MENU_MY_DOCS = {"uz": "🗂 Mening hujjatlarim", "ru": "🗂 Мои документы"}
@@ -52,6 +53,7 @@ SECTIONS: tuple[MenuSection, ...] = (
     MenuSection("audit", MENU_AUDIT, default_enabled=False),
     MenuSection("lawyer", MENU_LAWYER, ("murojaat",), default_enabled=False),
     MenuSection("draft", MENU_DRAFT, ("hujjat",)),
+    MenuSection("pre_court", MENU_PRE_COURT, ("talabnoma",), default_enabled=False),
     # Off until the admin panel has templates in it
     MenuSection("templates", MENU_TEMPLATES, ("namunalar",), default_enabled=False),
     MenuSection("fines", MENU_FINES, ("jarima",), default_enabled=False),
