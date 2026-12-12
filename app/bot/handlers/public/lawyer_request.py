@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.bot.handlers.public.drafting import transcribe_voice
 from app.bot.i18n import t
-from app.bot.keyboards.keyboards import MENU_LAWYER, phone_request_kb
+from app.bot.keyboards.keyboards import MENU_LAWYER, payment_methods_kb, phone_request_kb
 from app.bot.states import LawyerRequestStates
 from app.db.models.lawyer_request import (
     STATUS_ACCEPTED,
@@ -23,6 +23,7 @@ from app.db.models.lawyer_request import (
 from app.db.models.user import User
 from app.services.access_service import AccessService
 from app.services.chat_service import ChatService
+from app.services.consultation_offer import pick_request_service
 from app.services.lawyer_request_service import (
     Attachment,
     LawyerRequestService,
@@ -30,6 +31,8 @@ from app.services.lawyer_request_service import (
     is_off_hours,
 )
 from app.services.org_settings_service import OrgSettingsService
+from app.services.payment_service import PaymentService
+from app.services.services_sheet import sync_catalog
 
 logger = logging.getLogger(__name__)
 
@@ -87,6 +90,12 @@ TEXTS: dict[str, dict[str, str]] = {
     "sent": {
         "uz": "✅ Murojaatingiz №{id} huquqshunosga yuborildi. Huquqshunos siz bilan bog'lanadi.",
         "ru": "✅ Ваше обращение №{id} отправлено юристу. Юрист свяжется с вами.",
+    },
+    "pay": {
+        "uz": "\n\n💵 Murojaat narxi: <b>{price}</b>. Huquqshunos to'lov tasdiqlangach ish boshlaydi — "
+        "quyidagi tugma orqali to'lang.",
+        "ru": "\n\n💵 Стоимость обращения: <b>{price}</b>. Юрист начнёт работу после подтверждения "
+        "оплаты — оплатите кнопкой ниже.",
     },
     "off_hours": {
         "uz": "\n\n🕘 Hozir ish vaqtidan tashqari ({hours}). Huquqshunos ish vaqti boshlanganda bog'lanadi.",
@@ -159,16 +168,18 @@ def staff_card_kb(request_id: int, status: str) -> InlineKeyboardMarkup | None:
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
-def format_staff_card(request: LawyerRequest, user: User) -> str:
+def format_staff_card(request: LawyerRequest, user: User, price: str | None = None) -> str:
     name = html.escape(user.full_name or "Noma'lum")
     files = len(decode_attachments(request.attachments))
+    price_line = f"<b>Narx:</b> {html.escape(price)} — to'lov kutilmoqda\n" if price else ""
     return (
         f"👤 <b>YANGI MUROJAAT №{request.id}</b>\n\n"
         f"<b>Mijoz:</b> <a href=\"tg://user?id={user.telegram_id}\">{name}</a>\n"
         f"<b>Telefon:</b> {html.escape(user.phone_number or '—')}\n"
         f"<b>Hudud:</b> {html.escape(request.region)}\n"
         f"<b>Aloqa:</b> {html.escape(request.contact_time)}\n"
-        f"<b>Ilovalar:</b> {files} ta\n\n"
+        f"<b>Ilovalar:</b> {files} ta\n"
+        f"{price_line}\n"
         f"<b>Ish mazmuni:</b>\n{html.escape(request.summary)}"
     )
 
@@ -309,26 +320,32 @@ async def handle_contact_time(
 
     summary = "\n\n".join(str(p) for p in data.get("parts") or [])[:MAX_SUMMARY]
     attachments = [(str(k), str(f)) for k, f in data.get("attachments") or []]
+    region = str(data.get("region") or "—")
+    await sync_catalog(session)
+    service = pick_request_service(await PaymentService.get_active_services(session), region)
+    price = PaymentService.format_service_price(service.price) if service else None
     try:
         request = await LawyerRequestService.create(
             session,
             user_id=user.id,
-            region=str(data.get("region") or "—"),
+            region=region,
             summary=summary,
             contact_time=options[int(raw)],
             attachments=attachments,
         )
-        await deliver_to_staff(bot, session, request, user)
+        await deliver_to_staff(bot, session, request, user, price)
     except Exception as e:  # noqa: BLE001
         logger.error("Lawyer request submission failed: %s", e)
         await callback.message.answer(tr("failed", lang))
         return
 
     reply = tr("sent", lang, id=request.id)
+    if service and price:
+        reply += tr("pay", lang, price=html.escape(price))
     org = await OrgSettingsService.get_settings(session)
     if is_off_hours(org.working_hours):
         reply += tr("off_hours", lang, hours=html.escape(org.working_hours))
-    await callback.message.answer(reply)
+    await callback.message.answer(reply, reply_markup=payment_methods_kb(service.id, lang) if service else None)
     await ChatService.log_message(
         session=session,
         user_id=user.id,
@@ -339,10 +356,10 @@ async def handle_contact_time(
 
 
 async def deliver_to_staff(
-    bot: Bot, session: AsyncSession, request: LawyerRequest, user: User
+    bot: Bot, session: AsyncSession, request: LawyerRequest, user: User, price: str | None = None
 ) -> int:
     """Send the request card (and attachments) to staff chats. Returns successful deliveries."""
-    card = format_staff_card(request, user)
+    card = format_staff_card(request, user, price)
     keyboard = staff_card_kb(request.id, request.status)
     delivered = 0
     for chat_id in await staff_chat_ids(session):

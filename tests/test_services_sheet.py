@@ -45,6 +45,20 @@ async def session() -> AsyncIterator[AsyncSession]:
         await conn.run_sync(Base.metadata.drop_all, tables=TABLES)
 
 
+def test_request_service_prefers_murojaat_row_for_region_then_phone() -> None:
+    from app.services.consultation_offer import pick_request_service
+
+    def svc(title: str) -> Service:
+        return Service(title_uz=title, title_ru=title, price="1", service_type="sheet")
+
+    phone = svc("Telefon orqali konsultatsiya")
+    general, buxoro = svc("Huquqshunosga murojaat"), svc("Huquqshunosga murojaat — Buxoro")
+    assert pick_request_service([phone, general, buxoro], "Buxoro") is buxoro
+    assert pick_request_service([phone, buxoro, general], "Toshkent shahri") is general
+    assert pick_request_service([phone, svc("Tergov — Toshkent")], "Toshkent shahri") is phone
+    assert pick_request_service([svc("Tergov")], "Andijon") is None
+
+
 def test_parse_skips_incomplete_rows_and_keeps_first_duplicate() -> None:
     rows = services_sheet.parse_csv(CSV)
     assert [(r.title, r.price) for r in rows] == [

@@ -195,6 +195,42 @@ async def test_request_submit_creates_and_delivers(db: AsyncSession) -> None:
     )
     bot.send_document.assert_awaited_once()
     assert f"№{requests[0].id}" in callback.message.answer.call_args[0][0]
+    assert callback.message.answer.call_args.kwargs["reply_markup"] is None  # no paid service in catalog
+
+
+@pytest.mark.asyncio
+async def test_request_submit_offers_payment_with_sheet_price(db: AsyncSession) -> None:
+    from app.bot.handlers.public import lawyer_request as lr
+    from app.db.models.service import Service
+
+    user = await _db_user(db)
+    paid = Service(title_uz="Telefon orqali konsultatsiya", title_ru="Tel", price="110 000", service_type="sheet")
+    db.add(paid)
+    await db.commit()
+    state = _state()
+    await state.set_state(LawyerRequestStates.waiting_contact_time)
+    await state.update_data(region="Buxoro", parts=["Qarz masalasi"], attachments=[])
+
+    callback = MagicMock()
+    callback.data = "lreq_time:0"
+    callback.answer = AsyncMock()
+    callback.message = MagicMock(spec=Message)
+    callback.message.answer = AsyncMock()
+    callback.message.edit_reply_markup = AsyncMock()
+    bot = MagicMock()
+    bot.send_message = AsyncMock()
+    org = MagicMock(working_hours="kelishuv bo'yicha")
+
+    with (
+        patch.object(lr, "staff_chat_ids", AsyncMock(return_value=[-100500])),
+        patch.object(lr.OrgSettingsService, "get_settings", AsyncMock(return_value=org)),
+    ):
+        await lr.handle_contact_time(callback, state, db, bot, user=user)
+
+    assert "110 000" in bot.send_message.call_args.kwargs["text"]
+    reply = callback.message.answer.call_args
+    assert "110 000" in reply[0][0]
+    assert reply.kwargs["reply_markup"].inline_keyboard[0][0].callback_data == f"pay_p2p:{paid.id}"
 
 
 @pytest.mark.asyncio
