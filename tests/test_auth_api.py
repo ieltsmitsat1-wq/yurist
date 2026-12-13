@@ -9,6 +9,7 @@ from app.api.main import create_app
 from app.core.config import settings
 from app.core.security import create_session_token, verify_session_token
 from app.db.base import Base
+from app.db.models.admin_credential import AdminCredential
 from app.db.models.user import User
 from app.db.session import get_db_session
 
@@ -35,13 +36,48 @@ async def override_get_db():
 auth_test_app.dependency_overrides[get_db_session] = override_get_db
 
 
+TABLES = [User.__table__, AdminCredential.__table__]
+
+
 @pytest.fixture(autouse=True)
 async def setup_test_db():
     async with test_engine.begin() as conn:
-        await conn.run_sync(Base.metadata.create_all, tables=[User.__table__])
+        await conn.run_sync(Base.metadata.create_all, tables=TABLES)
     yield
     async with test_engine.begin() as conn:
-        await conn.run_sync(Base.metadata.drop_all, tables=[User.__table__])
+        await conn.run_sync(Base.metadata.drop_all, tables=TABLES)
+
+
+@pytest.mark.asyncio
+async def test_change_credentials_flow():
+    """Changing login/password needs the current password; afterwards only the new pair logs in."""
+    auth = {"Authorization": f"Bearer {create_session_token(username=settings.ADMIN_USERNAME)}"}
+    new = {"new_username": "boss", "new_password": "NewPass#2026"}
+    transport = ASGITransport(app=auth_test_app)
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        bad = await client.post(
+            "/api/v1/auth/change-credentials", headers=auth, json={**new, "current_password": "nope"}
+        )
+        assert bad.status_code == 400
+
+        ok = await client.post(
+            "/api/v1/auth/change-credentials",
+            headers=auth,
+            json={**new, "current_password": settings.ADMIN_PASSWORD},
+        )
+        assert ok.status_code == 200
+
+        old_login = await client.post(
+            "/api/v1/auth/login",
+            json={"username": settings.ADMIN_USERNAME, "password": settings.ADMIN_PASSWORD},
+        )
+        assert old_login.status_code == 401
+        new_login = await client.post(
+            "/api/v1/auth/login", json={"username": "boss", "password": "NewPass#2026"}
+        )
+        assert new_login.status_code == 200
+        me = await client.get("/api/v1/auth/me", headers=auth)
+        assert me.json()["username"] == "boss"
 
 
 @pytest.mark.asyncio

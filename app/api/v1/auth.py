@@ -1,23 +1,67 @@
 """Authentication endpoints for Web Admin Dashboard."""
 
+import hashlib
 import hmac
 import logging
+import secrets
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
 from app.core.security import create_session_token, verify_admin_access
+from app.db.models.admin_credential import AdminCredential
+from app.db.session import get_db_session
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
+_PBKDF2_ROUNDS = 600_000
+
 
 class LoginRequest(BaseModel):
     username: str
     password: str
+
+
+class ChangeCredentialsRequest(BaseModel):
+    current_password: str
+    new_username: str = Field(min_length=3, max_length=100)
+    new_password: str = Field(min_length=8, max_length=200)
+
+
+def hash_password(password: str) -> str:
+    """Hash a password as 'salt$hex' with PBKDF2-SHA256."""
+    salt = secrets.token_hex(16)
+    digest = hashlib.pbkdf2_hmac("sha256", password.encode(), salt.encode(), _PBKDF2_ROUNDS).hex()
+    return f"{salt}${digest}"
+
+
+def check_password(password: str, stored: str) -> bool:
+    """Compare a password with a stored 'salt$hex' hash in constant time."""
+    salt, _, digest = stored.partition("$")
+    candidate = hashlib.pbkdf2_hmac("sha256", password.encode(), salt.encode(), _PBKDF2_ROUNDS).hex()
+    return hmac.compare_digest(candidate, digest)
+
+
+async def credentials_match(db: AsyncSession, username: str, password: str) -> bool:
+    """Check login against the CRM-set credentials, falling back to .env when none are set."""
+    stored = await db.get(AdminCredential, 1)
+    if stored is None:
+        valid_username = hmac.compare_digest(username, settings.ADMIN_USERNAME)
+        valid_password = hmac.compare_digest(password, settings.ADMIN_PASSWORD)
+        return valid_username and valid_password
+    valid_username = hmac.compare_digest(username, stored.username)
+    return check_password(password, stored.password_hash) and valid_username
+
+
+async def current_username(db: AsyncSession) -> str:
+    """Return the active dashboard login name."""
+    stored = await db.get(AdminCredential, 1)
+    return stored.username if stored else settings.ADMIN_USERNAME
 
 
 class LoginResponse(BaseModel):
@@ -28,15 +72,15 @@ class LoginResponse(BaseModel):
 
 
 @router.post("/login", response_model=LoginResponse)
-async def admin_login(payload: LoginRequest) -> dict[str, Any]:
+async def admin_login(
+    payload: LoginRequest,
+    db: AsyncSession = Depends(get_db_session),  # noqa: B008
+) -> dict[str, Any]:
     """Authenticate administrator with login and password and return session token."""
     username = payload.username.strip()
     password = payload.password.strip()
 
-    valid_username = hmac.compare_digest(username, settings.ADMIN_USERNAME)
-    valid_password = hmac.compare_digest(password, settings.ADMIN_PASSWORD)
-
-    if not valid_username or not valid_password:
+    if not await credentials_match(db, username, password):
         logger.warning("Failed admin login attempt for username: %s", username)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -56,13 +100,46 @@ async def admin_login(payload: LoginRequest) -> dict[str, Any]:
 
 
 @router.get("/me")
-async def get_current_admin_info(_: bool = Depends(verify_admin_access)) -> dict[str, Any]:
+async def get_current_admin_info(
+    _: bool = Depends(verify_admin_access),
+    db: AsyncSession = Depends(get_db_session),  # noqa: B008
+) -> dict[str, Any]:
     """Verify session validity and return current admin identity."""
     return {
         "ok": True,
-        "username": settings.ADMIN_USERNAME,
+        "username": await current_username(db),
         "authenticated": True,
     }
+
+
+@router.post("/change-credentials")
+async def change_credentials(
+    payload: ChangeCredentialsRequest,
+    _: bool = Depends(verify_admin_access),
+    db: AsyncSession = Depends(get_db_session),  # noqa: B008
+) -> dict[str, Any]:
+    """Change the dashboard login and password; the current password is required."""
+    username = await current_username(db)
+    if not await credentials_match(db, username, payload.current_password.strip()):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Joriy parol noto'g'ri")
+
+    new_username = payload.new_username.strip()
+    new_password = payload.new_password.strip()
+    if len(new_username) < 3 or len(new_password) < 8:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Login kamida 3, parol kamida 8 belgidan iborat bo'lsin",
+        )
+
+    stored = await db.get(AdminCredential, 1)
+    if stored is None:
+        db.add(AdminCredential(id=1, username=new_username, password_hash=hash_password(new_password)))
+    else:
+        stored.username = new_username
+        stored.password_hash = hash_password(new_password)
+    await db.commit()
+    logger.info("Admin credentials changed (login: %s)", new_username)
+    return {"ok": True, "username": new_username}
 
 
 @router.post("/logout")

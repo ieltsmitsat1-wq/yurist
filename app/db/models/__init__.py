@@ -1,6 +1,7 @@
 """Database models package."""
 
 from app.db.base import Base
+from app.db.models.admin_credential import AdminCredential
 from app.db.models.answer_guideline import AnswerGuideline
 from app.db.models.appointment import Appointment
 from app.db.models.attachment import Attachment
@@ -35,6 +36,7 @@ from app.db.models.user import User
 from app.db.models.user_document import UserDocument
 
 __all__ = [
+    "AdminCredential",
     "AnswerGuideline",
     "Appointment",
     "Attachment",

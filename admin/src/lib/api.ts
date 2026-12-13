@@ -80,6 +80,12 @@ export const loginAdmin = (username: string, password: string) =>
 export const checkAuth = () =>
   fetchApi<{ ok: boolean; username: string }>("/auth/me");
 
+export const changeCredentials = (data: { current_password: string; new_username: string; new_password: string }) =>
+  fetchApi<{ ok: boolean; username: string }>("/auth/change-credentials", {
+    method: "POST",
+    body: JSON.stringify(data),
+  });
+
 // Dashboard
 export const getDashboardStats = () => fetchApi<DashboardStats>("/dashboard/stats");
 export const getLeadPipeline = () => fetchApi<PipelineItem[]>("/dashboard/pipeline");
