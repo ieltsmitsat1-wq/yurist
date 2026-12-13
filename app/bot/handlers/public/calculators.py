@@ -3,6 +3,11 @@
 Oila kodeksi (lex.uz/docs/-104720):
 - 99-modda: aliment for minor children is 1/4 of income for 1 child, 1/3 for 2, 1/2 for 3+;
   per child not less than 26.5% of the minimum wage.
+- 102-modda: with irregular income, income in kind or no official wage the court may set a
+  fixed monthly sum instead of a share.
+- 140-modda: arrears for a period the payer did not work are counted on the national average wage.
+- 141-modda: the court may release from arrears for illness or another valid reason.
+- 146-modda: the amount may be changed when either party's situation changes.
 - 142-modda, 2-qism: when arrears arose through the payer's fault, a penalty of 0.1% of the
   unpaid sum for each day of delay.
 - 139-modda: arrears are collected for at most the last three years, unless the payer's fault
@@ -48,6 +53,62 @@ TEXTS: dict[str, dict[str, str]] = {
     "btn_penalty": {"uz": "⏰ Aliment qarzi uchun penya", "ru": "⏰ Неустойка за долг по алиментам"},
     "btn_claim": {"uz": "📅 Da'vo muddati (3 yil)", "ru": "📅 Срок исковой давности (3 года)"},
     "children": {"uz": "Nechta bola uchun aliment undiriladi?", "ru": "На сколько детей взыскиваются алименты?"},
+    "employment": {
+        "uz": "Aliment to'lovchi rasman ishlaydimi (doimiy, rasmiy daromadi bormi)?",
+        "ru": "Плательщик официально работает (есть постоянный официальный доход)?",
+    },
+    "btn_works": {"uz": "💼 Ha, rasman ishlaydi", "ru": "💼 Да, официально работает"},
+    "btn_no_work": {
+        "uz": "🚫 Ishlamaydi / daromadi norasmiy",
+        "ru": "🚫 Не работает / доход неофициальный",
+    },
+    "income_informal": {
+        "uz": (
+            "To'lovchining taxminiy oylik daromadini bilsangiz, so'mda yozing, masalan: <code>4000000</code>\n"
+            "Bilmasangiz, pastdagi tugmani bosing."
+        ),
+        "ru": (
+            "Если знаете примерный месячный доход плательщика, укажите его в сумах, например: <code>4000000</code>\n"
+            "Если не знаете, нажмите кнопку ниже."
+        ),
+    },
+    "btn_unknown_income": {"uz": "🤷 Bilmayman", "ru": "🤷 Не знаю"},
+    "result_no_work": {
+        "uz": (
+            "👶 <b>Aliment hisobi — ishlamaydigan yoki rasmiy daromadsiz to'lovchi</b>\n\n"
+            "Bolalar soni: {children}\n"
+            "{estimate}"
+            "Qonuniy minimum: har bir bola uchun {min_per_child}\n"
+            "Oyiga kamida: <b>{min_total}</b>\n\n"
+            "• Rasmiy daromad bo'lmasa, sud alimentni har oyda to'lanadigan <b>qat'iy summada</b> "
+            "belgilashi mumkin; bunda taraflarning moddiy va oilaviy ahvoli hisobga olinadi.\n"
+            "• Har bir bola uchun aliment eng kam ish haqining ({min_wage}) 26,5 foizidan kam bo'lmasligi kerak.\n"
+            "• To'lovchi ishlamagan davr uchun qarz O'zbekistondagi o'rtacha oylik ish haqi bo'yicha hisoblanadi.\n"
+            "• Kasallik yoki boshqa uzrli sabab bo'lsa, sud qarzdan to'la yoki qisman ozod qilishi mumkin.\n"
+            "• To'lovchi ishga kirsa yoki ahvol o'zgarsa, miqdorni sud orqali o'zgartirish mumkin.\n\n"
+            '📖 Asos: <a href="{url}">Oila kodeksi, 99, 102, 140, 141, 146-moddalar</a>\n'
+            "<i>ℹ️ Bu taxminiy hisob, yuridik xulosa emas.</i>"
+        ),
+        "ru": (
+            "👶 <b>Расчёт алиментов — плательщик не работает или нет официального дохода</b>\n\n"
+            "Детей: {children}\n"
+            "{estimate}"
+            "Законный минимум: на каждого ребёнка {min_per_child}\n"
+            "В месяц не меньше: <b>{min_total}</b>\n\n"
+            "• Если официального дохода нет, суд может назначить алименты в <b>твёрдой денежной сумме</b>, "
+            "выплачиваемой ежемесячно, с учётом материального и семейного положения сторон.\n"
+            "• На каждого ребёнка не меньше 26,5% минимального размера оплаты труда ({min_wage}).\n"
+            "• Долг за период, когда плательщик не работал, считается по средней месячной зарплате в Узбекистане.\n"
+            "• При болезни или другой уважительной причине суд может полностью или частично освободить от долга.\n"
+            "• Если плательщик устроится на работу или положение изменится, размер можно изменить через суд.\n\n"
+            '📖 Основание: <a href="{url}">Семейный кодекс, статьи 99, 102, 140, 141, 146</a>\n'
+            "<i>ℹ️ Это ориентировочный расчёт, а не юридическое заключение.</i>"
+        ),
+    },
+    "estimate": {
+        "uz": "Taxminiy daromad: {income}\nUlush bo'yicha mo'ljal ({share}): <b>{total}</b>\n",
+        "ru": "Примерный доход: {income}\nОриентир по доле ({share}): <b>{total}</b>\n",
+    },
     "income": {
         "uz": "To'lovchining oylik ish haqi va boshqa daromadi qancha (so'mda)? Faqat raqam yozing, masalan: <code>6000000</code>",
         "ru": "Каков ежемесячный заработок и иной доход плательщика (в сумах)? Только число, например: <code>6000000</code>",
@@ -69,6 +130,7 @@ TEXTS: dict[str, dict[str, str]] = {
             "yoki ko'paytirishi mumkin.\n"
             "• Har bir bola uchun aliment eng kam ish haqining 26,5 foizidan kam bo'lmasligi kerak: "
             "hozir {min_per_child} (eng kam ish haqi {min_wage}).\n"
+            "• Daromad o'zgaruvchan yoki qisman natura shaklida bo'lsa, sud qat'iy summa belgilashi mumkin.\n"
             "• Ota-ona o'zaro kelishsa, miqdorni kelishuv bilan belgilash mumkin.\n\n"
             '📖 Asos: <a href="{url}">Oila kodeksi, 99-modda</a>\n'
             "<i>ℹ️ Bu taxminiy hisob, yuridik xulosa emas.</i>"
@@ -85,6 +147,7 @@ TEXTS: dict[str, dict[str, str]] = {
             "положения сторон.\n"
             "• На каждого ребёнка не меньше 26,5% минимального размера оплаты труда: "
             "сейчас {min_per_child} (МРОТ {min_wage}).\n"
+            "• Если доход непостоянный или частично в натуральной форме, суд может назначить твёрдую сумму.\n"
             "• Родители могут определить размер по соглашению.\n\n"
             '📖 Основание: <a href="{url}">Семейный кодекс, статья 99</a>\n'
             "<i>ℹ️ Это ориентировочный расчёт, а не юридическое заключение.</i>"
@@ -266,6 +329,29 @@ def aliment_result_text(children: int, income: int, lang: str) -> str:
     )
 
 
+def aliment_no_work_text(children: int, income: int | None, lang: str) -> str:
+    """Payer without official income: the court sets a fixed sum, never below the art. 99 minimum."""
+    share = aliment_share(children)
+    min_per_child = int(MIN_WAGE * ALIMENT_MIN_SHARE)
+    estimate = (
+        tr("estimate", lang).format(
+            income=format_som(income, lang),
+            share=f"{share.numerator}/{share.denominator}",
+            total=format_som(income * share.numerator // share.denominator, lang),
+        )
+        if income
+        else ""
+    )
+    return tr("result_no_work", lang).format(
+        children=children,
+        estimate=estimate,
+        min_per_child=format_som(min_per_child, lang),
+        min_total=format_som(min_per_child * children, lang),
+        min_wage=format_som(MIN_WAGE, lang),
+        url=ALIMENT_LAW_URL,
+    )
+
+
 def penalty_result_text(debt: int, days: int, lang: str) -> str:
     penalty = int(debt * PENALTY_PER_DAY * days)
     return tr("penalty_result", lang).format(
@@ -313,6 +399,19 @@ def children_kb() -> InlineKeyboardMarkup:
     return _kb([buttons])
 
 
+def employment_kb(lang: str) -> InlineKeyboardMarkup:
+    return _kb(
+        [
+            [InlineKeyboardButton(text=tr("btn_works", lang), callback_data="calc:emp:work")],
+            [InlineKeyboardButton(text=tr("btn_no_work", lang), callback_data="calc:emp:none")],
+        ]
+    )
+
+
+def unknown_income_kb(lang: str) -> InlineKeyboardMarkup:
+    return _kb([[InlineKeyboardButton(text=tr("btn_unknown_income", lang), callback_data="calc:al:unknown")]])
+
+
 def result_kb(lang: str, again: str = "calc:aliment") -> InlineKeyboardMarkup:
     return _kb(
         [
@@ -355,9 +454,44 @@ async def handle_aliment_children(callback: CallbackQuery, state: FSMContext, us
     await callback.answer()
     if not isinstance(callback.message, Message):
         return
-    await state.set_state(CalculatorStates.waiting_aliment_income)
+    lang = _lang(user)
+    await state.clear()
     await state.set_data({"children": int((callback.data or "").rsplit(":", 1)[1])})
-    await callback.message.answer(tr("income", _lang(user)))
+    await callback.message.answer(tr("employment", lang), reply_markup=employment_kb(lang))
+
+
+@router.callback_query(F.data.in_({"calc:emp:work", "calc:emp:none"}))
+async def handle_aliment_employment(callback: CallbackQuery, state: FSMContext, user: User | None = None) -> None:
+    await callback.answer()
+    if not isinstance(callback.message, Message):
+        return
+    lang = _lang(user)
+    data = await state.get_data()
+    if "children" not in data:  # stale button after the state was cleared
+        await callback.message.answer(tr("children", lang), reply_markup=children_kb())
+        return
+    employed = callback.data == "calc:emp:work"
+    await state.set_state(CalculatorStates.waiting_aliment_income)
+    await state.update_data(employed=employed)
+    if employed:
+        await callback.message.answer(tr("income", lang))
+    else:
+        await callback.message.answer(tr("income_informal", lang), reply_markup=unknown_income_kb(lang))
+
+
+async def _send_no_work_result(message: Message, state: FSMContext, income: int | None, lang: str) -> None:
+    children = int((await state.get_data()).get("children") or 1)
+    await state.clear()
+    await message.answer(
+        aliment_no_work_text(children, income, lang), reply_markup=result_kb(lang), disable_web_page_preview=True
+    )
+
+
+@router.callback_query(F.data == "calc:al:unknown")
+async def handle_aliment_unknown_income(callback: CallbackQuery, state: FSMContext, user: User | None = None) -> None:
+    await callback.answer()
+    if isinstance(callback.message, Message) and "children" in await state.get_data():
+        await _send_no_work_result(callback.message, state, None, _lang(user))
 
 
 @router.message(CalculatorStates.waiting_aliment_income)
@@ -367,7 +501,11 @@ async def handle_aliment_income(message: Message, state: FSMContext, user: User 
     if income is None:
         await message.answer(tr("bad_income", lang))
         return
-    children = int((await state.get_data()).get("children") or 1)
+    data = await state.get_data()
+    if not data.get("employed", True):
+        await _send_no_work_result(message, state, income, lang)
+        return
+    children = int(data.get("children") or 1)
     await state.clear()
     await message.answer(
         aliment_result_text(children, income, lang), reply_markup=result_kb(lang), disable_web_page_preview=True

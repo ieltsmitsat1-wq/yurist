@@ -50,6 +50,8 @@ async def test_aliment_flow_children_then_income() -> None:
     callback.message = MagicMock(spec=Message)
     callback.message.answer = AsyncMock()
     await calc.handle_aliment_children(callback, state, user=user)
+    callback.data = "calc:emp:work"
+    await calc.handle_aliment_employment(callback, state, user=user)
     assert await state.get_state() == calc.CalculatorStates.waiting_aliment_income.state
 
     bad = MagicMock(text="много")
@@ -62,6 +64,45 @@ async def test_aliment_flow_children_then_income() -> None:
     await calc.handle_aliment_income(good, state, user=user)
     assert "1 000 000 сум" in good.answer.call_args[0][0]
     assert await state.get_state() is None
+
+
+def _callback(data: str) -> MagicMock:
+    callback = MagicMock()
+    callback.data = data
+    callback.answer = AsyncMock()
+    callback.message = MagicMock(spec=Message)
+    callback.message.answer = AsyncMock()
+    return callback
+
+
+async def test_aliment_no_work_flow_with_and_without_income() -> None:
+    state = FSMContext(storage=MemoryStorage(), key=StorageKey(bot_id=1, chat_id=12, user_id=12))
+    await calc.handle_aliment_children(_callback("calc:al:2"), state, user=None)
+    await calc.handle_aliment_employment(_callback("calc:emp:none"), state, user=None)
+    income = MagicMock(text="3000000")
+    income.answer = AsyncMock()
+    await calc.handle_aliment_income(income, state, user=None)
+    text = income.answer.call_args[0][0]
+    assert "1 000 000 so'm" in text  # 1/3 of the stated informal income
+    assert "720 800 so'm" in text  # 2 x 360 400 minimum
+    assert "qat'iy summada" in text
+    assert await state.get_state() is None
+
+    await calc.handle_aliment_children(_callback("calc:al:1"), state, user=None)
+    await calc.handle_aliment_employment(_callback("calc:emp:none"), state, user=None)
+    unknown = _callback("calc:al:unknown")
+    await calc.handle_aliment_unknown_income(unknown, state, user=None)
+    text = unknown.message.answer.call_args[0][0]
+    assert "360 400 so'm" in text
+    assert "Taxminiy daromad" not in text
+
+
+async def test_employment_button_without_children_restarts() -> None:
+    state = FSMContext(storage=MemoryStorage(), key=StorageKey(bot_id=1, chat_id=13, user_id=13))
+    callback = _callback("calc:emp:work")
+    await calc.handle_aliment_employment(callback, state, user=None)
+    assert await state.get_state() is None
+    assert callback.message.answer.call_args[0][0] == calc.tr("children", "uz")
 
 
 def test_aliment_below_minimum_warns() -> None:
