@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import {
   createDocTemplate,
   deleteDocTemplate,
+  extractDocTemplateText,
   getDocTemplates,
   updateDocTemplate,
   type DocTemplate,
@@ -31,6 +32,42 @@ export default function TemplatesPage() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [form, setForm] = useState(EMPTY_FORM);
+  const [uploading, setUploading] = useState<"body_uz" | "body_ru" | null>(null);
+
+  async function handleUpload(field: "body_uz" | "body_ru", e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = ""; // let the same file be picked again
+    if (!file) return;
+    setUploading(field);
+    setError(null);
+    try {
+      const text = await extractDocTemplateText(file);
+      setForm((f) => ({
+        ...f,
+        [field]: text,
+        title_uz: field === "body_uz" && !f.title_uz ? file.name.replace(/\.[^.]+$/, "") : f.title_uz,
+      }));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Faylni o'qib bo'lmadi");
+    } finally {
+      setUploading(null);
+    }
+  }
+
+  function uploadButton(field: "body_uz" | "body_ru") {
+    return (
+      <label className="ml-2 inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-semibold text-blue-600 bg-blue-50 hover:bg-blue-100 rounded-lg cursor-pointer">
+        {uploading === field ? "O'qilmoqda..." : "📎 Fayldan yuklash (.docx, .pdf, .txt)"}
+        <input
+          type="file"
+          accept=".docx,.pdf,.txt"
+          className="sr-only"
+          disabled={uploading !== null}
+          onChange={(e) => handleUpload(field, e)}
+        />
+      </label>
+    );
+  }
 
   function load() {
     getDocTemplates()
@@ -245,25 +282,29 @@ export default function TemplatesPage() {
                 </label>
               </div>
 
-              <label className="block text-xs font-medium text-slate-700">
+              <div className="block text-xs font-medium text-slate-700">
                 Matn (o&apos;zbekcha) * — bo&apos;sh qator yangi xatboshi; to&apos;ldiriladigan joylarni [qavs] ichida yozing
+                {uploadButton("body_uz")}
                 <textarea
+                  aria-label="Matn (o'zbekcha)"
                   required
                   rows={12}
                   value={form.body_uz}
                   onChange={(e) => setForm({ ...form, body_uz: e.target.value })}
                   className={`${INPUT} mt-1 font-mono`}
                 />
-              </label>
-              <label className="block text-xs font-medium text-slate-700">
+              </div>
+              <div className="block text-xs font-medium text-slate-700">
                 Matn (ruscha) — bo&apos;sh qolsa o&apos;zbekchasi yuboriladi
+                {uploadButton("body_ru")}
                 <textarea
+                  aria-label="Matn (ruscha)"
                   rows={6}
                   value={form.body_ru}
                   onChange={(e) => setForm({ ...form, body_ru: e.target.value })}
                   className={`${INPUT} mt-1 font-mono`}
                 />
-              </label>
+              </div>
 
               <div className="flex items-center gap-6">
                 <label className="text-xs font-medium text-slate-700 flex items-center gap-2">

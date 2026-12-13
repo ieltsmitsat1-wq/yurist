@@ -1,14 +1,16 @@
 """Admin CRUD for the free document templates («📄 Ariza namunalari»)."""
 
+import asyncio
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, UploadFile
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.models.doc_template import DocTemplate
 from app.db.session import get_db_session
+from app.services.ai.document import DocumentParser
 
 router = APIRouter(prefix="/doc-templates", tags=["doc-templates"])
 
@@ -42,6 +44,24 @@ def _clean(data: DocTemplateIn) -> dict[str, Any]:
 async def list_templates(db: AsyncSession = Depends(get_db_session)) -> Any:  # noqa: B008
     stmt = select(DocTemplate).order_by(DocTemplate.order.asc(), DocTemplate.id.asc())
     return (await db.execute(stmt)).scalars().all()
+
+
+MAX_UPLOAD_BYTES = 5 * 1024 * 1024
+
+
+@router.post("/extract")
+async def extract_template_text(file: UploadFile) -> dict[str, str]:
+    """Turn an uploaded .docx/.pdf/.txt sample into body text for the template form."""
+    data = await file.read(MAX_UPLOAD_BYTES + 1)
+    if len(data) > MAX_UPLOAD_BYTES:
+        raise HTTPException(status_code=413, detail="Fayl 5 MB dan katta")
+    try:
+        text = await asyncio.to_thread(DocumentParser.extract_text, file.filename or "", data)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e)) from e
+    if not text.strip():
+        raise HTTPException(status_code=400, detail="Fayldan matn topilmadi")
+    return {"text": text.strip()}
 
 
 @router.post("", response_model=DocTemplateOut)

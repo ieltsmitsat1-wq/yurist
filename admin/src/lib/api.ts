@@ -601,6 +601,21 @@ export interface MandatoryChannel {
   title: string;
   chat_id: string;
   url: string;
+// Upload a .docx/.pdf/.txt sample and get its text back for the template body.
+export async function extractDocTemplateText(file: File): Promise<string> {
+  const token = getSavedToken() || ADMIN_KEY;
+  const body = new FormData();
+  body.append("file", file);
+  const res = await fetch(`${API_BASE}/doc-templates/extract`, {
+    method: "POST",
+    headers: token ? { "X-Admin-Key": token, Authorization: `Bearer ${token}` } : {},
+    body,
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.detail || `Yuklash xatosi: ${res.status}`);
+  return data.text as string;
+}
+
   order: number;
   is_active: boolean;
   created_at?: string;

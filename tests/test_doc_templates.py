@@ -1,5 +1,6 @@
 """Free document templates: storage order, bot views and the admin payload cleanup."""
 
+import io
 from collections.abc import AsyncIterator
 
 import pytest
@@ -66,6 +67,31 @@ def test_views_navigate_categories_and_offer_paid_drafting() -> None:
 
     kb = template_kb(templates, templates[2], "uz")
     assert [r[0].callback_data for r in kb.inline_keyboard] == ["order_service:claim", "tpl:c:0"]
+
+
+def test_extract_endpoint_reads_docx_and_rejects_unknown_format() -> None:
+    from docx import Document
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+
+    from app.api.v1.doc_templates import router
+
+    doc = Document()
+    doc.add_paragraph("Ariza")
+    doc.add_paragraph("[F.I.Sh.]")
+    buf = io.BytesIO()
+    doc.save(buf)
+
+    app = FastAPI()
+    app.include_router(router)
+    client = TestClient(app)
+
+    ok = client.post("/doc-templates/extract", files={"file": ("ariza.docx", buf.getvalue())})
+    assert ok.status_code == 200
+    assert ok.json() == {"text": "Ariza\n\n[F.I.Sh.]"}
+
+    bad = client.post("/doc-templates/extract", files={"file": ("rasm.png", b"x")})
+    assert bad.status_code == 400
 
 
 def test_admin_payload_blank_russian_fields_become_null() -> None:
