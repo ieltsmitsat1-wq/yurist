@@ -23,8 +23,10 @@ from app.api.v1.auth import _client_key
 from app.bot.bot_instance import bot
 from app.bot.handlers.public import lawyer_request as lr
 from app.core.config import settings
+from app.db.models.transaction import Transaction
 from app.db.models.user import User
 from app.db.session import get_db_session
+from app.services import lawyer_payment, tolovapi
 from app.services.user_profile import match_region, remember_region
 
 logger = logging.getLogger(__name__)
@@ -52,7 +54,10 @@ _MAX_SUBMITS = 3
 _SUBMIT_WINDOW_SECONDS = 10 * 60
 _MAX_BAD_SIGNATURES = 10
 _BAD_SIGNATURE_WINDOW_SECONDS = 15 * 60
+_MAX_PAYMENT_STARTS = 6
+_PAYMENT_WINDOW_SECONDS = 10 * 60
 _submits: dict[int, deque[float]] = {}
+_payment_starts: dict[int, deque[float]] = {}
 _bad_signatures: dict[str, deque[float]] = {}
 
 _SECURITY_HEADERS = {
@@ -85,6 +90,7 @@ def body_too_large(path: str, content_length: str | None) -> bool:
 def reset_webapp_limiters() -> None:
     """Forget all rate-limit records (used by tests)."""
     _submits.clear()
+    _payment_starts.clear()
     _bad_signatures.clear()
 
 
@@ -229,7 +235,7 @@ async def submit_form(
 
     await remember_region(session, user, lr.REGIONS["uz"][region])
     try:
-        lawyer_request, reply, keyboard = await lr.submit_request(
+        lawyer_request, service, price = await lr.create_request(
             bot,
             session,
             user,
@@ -244,10 +250,64 @@ async def submit_form(
         logger.error("Mini App lawyer request failed: %s", e)
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, "failed") from None
 
-    # The Mini App closes after sending, so the confirmation (and payment buttons) go to the chat
+    payable = False
+    if service is not None:
+        try:
+            payable = await lawyer_payment.open_for_request(session, user, lawyer_request, service.price)
+        except Exception as e:  # noqa: BLE001
+            logger.error("Could not prepare payment for request #%d: %s", lawyer_request.id, e)
+
+    # Payment happens in the Mini App, so the chat gets only a short note that the request arrived
     try:
-        await bot.send_message(user.telegram_id, reply, reply_markup=keyboard)
+        await bot.send_message(user.telegram_id, lr.tr("sent", lang, id=lawyer_request.id))
     except Exception as e:  # noqa: BLE001
         logger.warning("Could not confirm Mini App request #%d in chat: %s", lawyer_request.id, e)
     await lr.log_request(session, user, lawyer_request)
-    return {"id": lawyer_request.id}
+    return {"id": lawyer_request.id, "price": price if service else None, "payable": payable}
+
+
+async def _payment_transaction(
+    session: AsyncSession, request: Request, init_data: str, request_id: int
+) -> Transaction:
+    data = verify_init_data(init_data, request)
+    user = await _client(session, data)
+    tx = await lawyer_payment.find_transaction(session, user, request_id)
+    if tx is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "no_payment")
+    return tx
+
+
+@router.post("/{request_id}/payment")
+async def start_payment(
+    request_id: int,
+    request: Request,
+    session: SessionDep,
+    init_data: Annotated[str, Form(max_length=4096)],
+) -> dict[str, Any]:
+    """Open (or show again) the card payment for the client's own request."""
+    tx = await _payment_transaction(session, request, init_data, request_id)
+    if not tolovapi.is_configured():
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "payment_unavailable")
+    if tx.payment_status != "completed" and lawyer_payment.payment_view(tx)["status"] != "pending":
+        now = time.time()
+        starts = _recent(_payment_starts, tx.user_id, _PAYMENT_WINDOW_SECONDS, now)
+        if len(starts) >= _MAX_PAYMENT_STARTS:
+            raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "too_many_requests")
+        starts.append(now)
+    try:
+        return await lawyer_payment.start_payment(session, tx, request_id)
+    except tolovapi.TolovApiError as e:
+        logger.warning("TolovAPI payment for request #%d failed: %s", request_id, e)
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, "payment_unavailable") from None
+
+
+@router.post("/{request_id}/payment/status")
+async def payment_status(
+    request_id: int,
+    request: Request,
+    session: SessionDep,
+    init_data: Annotated[str, Form(max_length=4096)],
+) -> dict[str, Any]:
+    """Where the payment stands; the server, not the page, asks TolovAPI."""
+    tx = await _payment_transaction(session, request, init_data, request_id)
+    return lawyer_payment.payment_view(tx)

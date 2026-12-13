@@ -119,6 +119,16 @@ class Settings(BaseSettings):
     def claude_enabled(self) -> bool:
         return bool(self.ANTHROPIC_API_KEY.strip())
 
+    # TolovAPI (@AvtoTolovApp): automatic card-payment confirmation for the lawyer request Mini App.
+    # Both values come from the shop in the bot; they are read only here, on the server.
+    TOLOVAPI_SHOP_ID: str = Field(default="")
+    TOLOVAPI_SHOP_KEY: str = Field(default="")
+    TOLOVAPI_BASE_URL: str = "https://tolovapi.uz/api/"
+
+    @property
+    def tolovapi_enabled(self) -> bool:
+        return bool(self.TOLOVAPI_SHOP_ID.strip() and self.TOLOVAPI_SHOP_KEY.strip())
+
     # Business Rules
     FREE_QUESTIONS_LIMIT: int = 3
     BUSINESS_TAKEOVER_PAUSE_SECONDS: int = 1800  # 30 minutes

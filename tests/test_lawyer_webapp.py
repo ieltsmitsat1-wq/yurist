@@ -1,14 +1,18 @@
-"""Tests for the lawyer request Telegram Mini App (form page, signed initData, submission)."""
+"""Tests for the lawyer request Telegram Mini App: form page, signed initData, submission, and
+payment inside the Mini App through TolovAPI (@AvtoTolovApp)."""
 
+import asyncio
 import hashlib
 import hmac
 import json
 import time
 from collections.abc import AsyncIterator, Iterator
 from contextlib import contextmanager
+from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 from urllib.parse import urlencode
 
+import httpx
 import pytest
 import pytest_asyncio
 from aiogram.fsm.context import FSMContext
@@ -28,8 +32,11 @@ from app.core.config import Settings, settings
 from app.db.base import Base
 from app.db.models.chat_message import ChatMessage
 from app.db.models.lawyer_request import LawyerRequest
+from app.db.models.service import Service
+from app.db.models.transaction import Transaction
 from app.db.models.user import User
 from app.db.session import get_db_session
+from app.services import lawyer_payment, tolovapi
 from app.services.lawyer_request_service import decode_attachments
 
 CLIENT_TG_ID = 7001
@@ -405,3 +412,332 @@ def test_webapp_base_url_needs_https(monkeypatch: pytest.MonkeyPatch) -> None:
     assert Settings(WEBAPP_URL="https://a.example/").webapp_base_url == "https://a.example"
     monkeypatch.setenv("RAILWAY_PUBLIC_DOMAIN", "web-production.up.railway.app")
     assert Settings(WEBAPP_URL="").webapp_base_url == "https://web-production.up.railway.app"
+
+
+# --- payment in the Mini App (TolovAPI) ------------------------------------------
+
+SHOP_ID = "77"
+SHOP_KEY = "shop-secret-key-123"
+URL = "/api/v1/webapp/lawyer-request"
+
+
+@contextmanager
+def _shop(configured: bool = True) -> Iterator[None]:
+    with (
+        patch.object(settings, "TOLOVAPI_SHOP_ID", SHOP_ID if configured else ""),
+        patch.object(settings, "TOLOVAPI_SHOP_KEY", SHOP_KEY if configured else ""),
+    ):
+        yield
+
+
+@pytest_asyncio.fixture
+async def priced(db_factory: async_sessionmaker[AsyncSession]) -> AsyncIterator[async_sessionmaker[AsyncSession]]:
+    """A client with a phone, and a phone consultation that costs 110 000 so'm."""
+    await _add_client(db_factory)
+    async with db_factory() as session:
+        session.add(
+            Service(title_uz="Telefon orqali konsultatsiya", title_ru="Tel", price="110 000", service_type="sheet")
+        )
+        await session.commit()
+    lawyer_payment.session_factory = db_factory
+    yield db_factory
+    from app.db.session import AsyncSessionLocal
+
+    lawyer_payment.session_factory = AsyncSessionLocal
+
+
+async def _submit(bot: MagicMock) -> httpx.Response:
+    with _patches(bot):
+        async with _client() as client:
+            return await client.post(URL, data=_form())
+
+
+async def _post(path: str, init_data: str | None = None) -> httpx.Response:
+    async with _client() as client:
+        return await client.post(path, data={"init_data": init_data or make_init_data()})
+
+
+def _payment(amount: int = 110000) -> tolovapi.TolovPayment:
+    return tolovapi.TolovPayment(
+        payment_id="p_abc", amount=amount, card_number="8600123412341234", expires_at=time.time() + 300
+    )
+
+
+# --- bot message -----------------------------------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_bot_only_confirms_receipt_without_price_or_buttons(
+    priced: async_sessionmaker[AsyncSession],
+) -> None:
+    bot = _bot()
+    with _shop():
+        res = await _submit(bot)
+    assert res.status_code == 200, res.text
+    body = res.json()
+    assert body["payable"] is True and body["price"] == "110 000 so'm"
+
+    to_client = [c for c in bot.send_message.await_args_list if c.args and c.args[0] == CLIENT_TG_ID]
+    assert len(to_client) == 1
+    text = to_client[0].args[1]
+    assert f"№{body['id']}" in text and "110 000" not in text
+    assert to_client[0].kwargs.get("reply_markup") is None
+
+    async with priced() as session:
+        tx = (await session.execute(select(Transaction))).scalar_one()
+    assert tx.payment_method == "tolovapi" and tx.payment_status == "pending"
+    assert int(tx.amount) == 110000 and tx.transaction_ref == f"lreq-{body['id']}"
+
+
+@pytest.mark.asyncio
+async def test_without_tolovapi_the_form_shows_only_the_price(
+    priced: async_sessionmaker[AsyncSession],
+) -> None:
+    bot = _bot()
+    with _shop(configured=False):
+        res = await _submit(bot)
+        start = await _post(f"{URL}/{res.json()['id']}/payment")
+    assert res.json()["payable"] is False and res.json()["price"] == "110 000 so'm"
+    assert start.status_code == 404
+    async with priced() as session:
+        assert (await session.execute(select(Transaction))).first() is None
+
+
+# --- payment endpoints -----------------------------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_payment_opens_in_the_mini_app_and_turns_paid(
+    priced: async_sessionmaker[AsyncSession],
+) -> None:
+    bot = _bot()
+    with _shop():
+        request_id = (await _submit(bot)).json()["id"]
+        staff_bot = _bot()
+        with (
+            patch.object(tolovapi, "create_payment", AsyncMock(return_value=_payment(110001))) as create,
+            patch.object(lawyer_payment, "_ensure_watcher", MagicMock()),
+            patch.object(lawyer_payment, "notify_bot", staff_bot),
+            patch(
+                "app.bot.handlers.public.lawyer_request.staff_chat_ids",
+                AsyncMock(return_value=[-100500]),
+            ),
+        ):
+            start = await _post(f"{URL}/{request_id}/payment")
+            again = await _post(f"{URL}/{request_id}/payment")
+            pending = await _post(f"{URL}/{request_id}/payment/status")
+
+            active = next(iter(lawyer_payment._active.values()))
+            paid = tolovapi.TolovStatus(status="paid", amount=110001, order_id=active.order_id, test=False)
+            with patch.object(tolovapi, "payment_status", AsyncMock(return_value=paid)):
+                assert await lawyer_payment.check_once(active) == "paid"
+                await lawyer_payment.check_once(active)  # a second "paid" is not announced twice
+            done = await _post(f"{URL}/{request_id}/payment/status")
+
+    view = start.json()
+    assert start.status_code == 200
+    assert view["status"] == "pending" and view["amount"] == 110001
+    assert view["card_number"] == "8600123412341234" and 280 <= view["expires_in"] <= 300
+    assert again.json()["amount"] == 110001
+    create.assert_awaited_once()  # an open payment is shown again, not opened twice
+    assert create.await_args_list[-1].args[0] == 110000
+    assert create.await_args_list[-1].args[1].startswith(f"lreq-{request_id}-")
+    assert pending.json()["status"] == "pending"
+    assert done.json() == {"status": "paid"}
+
+    async with priced() as session:
+        tx = (await session.execute(select(Transaction))).scalar_one()
+    assert tx.payment_status == "completed" and tx.transaction_ref == f"lreq-{request_id}:p_abc"
+    staff_bot.send_message.assert_awaited_once()
+    assert staff_bot.send_message.await_args_list[-1].args[0] == -100500
+    assert f"№{request_id}" in staff_bot.send_message.await_args_list[-1].args[1]
+    assert "110 001" in staff_bot.send_message.await_args_list[-1].args[1]
+
+
+@pytest.mark.asyncio
+async def test_test_payment_is_marked_as_test(priced: async_sessionmaker[AsyncSession]) -> None:
+    with _shop():
+        request_id = (await _submit(_bot())).json()["id"]
+        staff_bot = _bot()
+        with (
+            patch.object(tolovapi, "create_payment", AsyncMock(return_value=_payment())),
+            patch.object(lawyer_payment, "_ensure_watcher", MagicMock()),
+            patch.object(lawyer_payment, "notify_bot", staff_bot),
+            patch("app.bot.handlers.public.lawyer_request.staff_chat_ids", AsyncMock(return_value=[1])),
+        ):
+            await _post(f"{URL}/{request_id}/payment")
+            active = next(iter(lawyer_payment._active.values()))
+            paid = tolovapi.TolovStatus(status="paid", amount=110000, order_id=active.order_id, test=True)
+            with patch.object(tolovapi, "payment_status", AsyncMock(return_value=paid)):
+                await lawyer_payment.check_once(active)
+    async with priced() as session:
+        tx = (await session.execute(select(Transaction))).scalar_one()
+    assert tx.transaction_ref is not None and tx.transaction_ref.endswith(":test")
+    assert "sinov" in staff_bot.send_message.await_args_list[-1].args[1]
+
+
+@pytest.mark.asyncio
+async def test_paid_status_for_another_order_is_ignored(priced: async_sessionmaker[AsyncSession]) -> None:
+    with _shop():
+        request_id = (await _submit(_bot())).json()["id"]
+        with (
+            patch.object(tolovapi, "create_payment", AsyncMock(return_value=_payment())),
+            patch.object(lawyer_payment, "_ensure_watcher", MagicMock()),
+        ):
+            await _post(f"{URL}/{request_id}/payment")
+            active = next(iter(lawyer_payment._active.values()))
+            wrong = tolovapi.TolovStatus(status="paid", amount=110000, order_id="lreq-999-1", test=False)
+            with patch.object(tolovapi, "payment_status", AsyncMock(return_value=wrong)):
+                assert await lawyer_payment.check_once(active) == "pending"
+    async with priced() as session:
+        assert (await session.execute(select(Transaction))).scalar_one().payment_status == "pending"
+
+
+@pytest.mark.asyncio
+async def test_expired_payment_reports_cancel_and_can_be_reopened(
+    priced: async_sessionmaker[AsyncSession],
+) -> None:
+    with _shop():
+        request_id = (await _submit(_bot())).json()["id"]
+        first = _payment()
+        second = tolovapi.TolovPayment("p_new", 110000, "8600999988887777", time.time() + 300)
+        with (
+            patch.object(tolovapi, "create_payment", AsyncMock(side_effect=[first, second])),
+            patch.object(tolovapi, "cancel_payment", AsyncMock()),
+            patch.object(lawyer_payment, "_ensure_watcher", MagicMock()),
+        ):
+            await _post(f"{URL}/{request_id}/payment")
+            active = next(iter(lawyer_payment._active.values()))
+            cancel = tolovapi.TolovStatus(status="cancel", amount=None, order_id=None, test=False)
+            with patch.object(tolovapi, "payment_status", AsyncMock(return_value=cancel)):
+                await lawyer_payment.check_once(active)
+            status = await _post(f"{URL}/{request_id}/payment/status")
+            reopened = await _post(f"{URL}/{request_id}/payment")
+    assert status.json()["status"] == "cancel"
+    assert reopened.json()["status"] == "pending" and reopened.json()["card_number"] == "8600999988887777"
+    async with priced() as session:
+        tx = (await session.execute(select(Transaction))).scalar_one()
+    assert tx.transaction_ref == f"lreq-{request_id}:p_new"
+
+
+@pytest.mark.asyncio
+async def test_someone_else_cannot_see_or_open_the_payment(
+    priced: async_sessionmaker[AsyncSession],
+) -> None:
+    async with priced() as session:
+        session.add(User(telegram_id=8001, full_name="Boshqa", phone_number="+998900000000"))
+        await session.commit()
+    with _shop():
+        request_id = (await _submit(_bot())).json()["id"]
+        with patch.object(tolovapi, "create_payment", AsyncMock(return_value=_payment())) as create:
+            other = await _post(f"{URL}/{request_id}/payment", make_init_data(user_id=8001))
+            other_status = await _post(f"{URL}/{request_id}/payment/status", make_init_data(user_id=8001))
+            forged = await _post(f"{URL}/{request_id}/payment", make_init_data(token="9:other"))
+    assert other.status_code == 404 and other_status.status_code == 404
+    assert forged.status_code == 401
+    create.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_tolovapi_failure_is_reported_to_the_page(priced: async_sessionmaker[AsyncSession]) -> None:
+    with _shop():
+        request_id = (await _submit(_bot())).json()["id"]
+        with patch.object(tolovapi, "create_payment", AsyncMock(side_effect=tolovapi.TolovApiError("down"))):
+            res = await _post(f"{URL}/{request_id}/payment")
+    assert res.status_code == 502 and res.json()["detail"] == "payment_unavailable"
+
+
+@pytest.mark.asyncio
+async def test_page_never_carries_the_shop_key(priced: async_sessionmaker[AsyncSession]) -> None:
+    with _shop():
+        async with _client() as client:
+            page = await client.get("/webapp/lawyer-request")
+            script = await client.get("/webapp/lawyer-request.js")
+            session_res = await client.post(f"{URL}/session", data={"init_data": make_init_data()})
+    for text in (page.text, script.text, session_res.text):
+        assert SHOP_KEY not in text and "tolovapi.uz" not in text
+
+
+@pytest.mark.asyncio
+async def test_watcher_records_payment_after_the_page_is_closed(
+    priced: async_sessionmaker[AsyncSession],
+) -> None:
+    with _shop():
+        request_id = (await _submit(_bot())).json()["id"]
+        statuses = iter(["pending", "paid"])
+
+        async def fake_status(payment_id: str) -> tolovapi.TolovStatus:
+            active = next(iter(lawyer_payment._active.values()))
+            return tolovapi.TolovStatus(next(statuses), 110000, active.order_id, False)
+
+        with (
+            patch.object(tolovapi, "create_payment", AsyncMock(return_value=_payment())),
+            patch.object(tolovapi, "payment_status", fake_status),
+            patch.object(lawyer_payment, "POLL_SECONDS", 0.01),
+            patch.object(lawyer_payment, "notify_bot", _bot()),
+            patch("app.bot.handlers.public.lawyer_request.staff_chat_ids", AsyncMock(return_value=[])),
+        ):
+            await _post(f"{URL}/{request_id}/payment")
+            active = next(iter(lawyer_payment._active.values()))
+            assert active.task is not None
+            await asyncio.wait_for(active.task, timeout=2)
+    assert active.status == "paid"
+    async with priced() as session:
+        assert (await session.execute(select(Transaction))).scalar_one().payment_status == "completed"
+
+
+# --- TolovAPI client ----------------------------------------------------------------
+
+
+def _mock_client(handler: Any) -> httpx.AsyncClient:
+    return httpx.AsyncClient(transport=httpx.MockTransport(handler))
+
+
+@pytest.mark.asyncio
+async def test_client_sends_shop_key_header_and_takes_suggested_amount() -> None:
+    calls: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(request)
+        body = json.loads(request.content)
+        if body["amount"] == 110000:
+            return httpx.Response(409, json={"error_code": "amount_busy", "suggested_amount": 110001})
+        return httpx.Response(
+            200,
+            json={"payment_id": "p_1", "amount": 110001, "card_number": "8600 1234", "expires_at": "bad"},
+        )
+
+    with _shop():
+        async with _mock_client(handler) as http:
+            payment = await tolovapi.create_payment(110000, "lreq-5-1", client=http)
+    assert payment.amount == 110001 and payment.payment_id == "p_1"
+    assert len(calls) == 2
+    assert calls[0].url.path == "/api/payment/create"
+    assert calls[0].headers["X-Shop-Key"] == SHOP_KEY
+    assert json.loads(calls[0].content) == {"shop_id": 77, "amount": 110000, "order_id": "lreq-5-1"}
+    assert 290 < payment.expires_at - time.time() <= 300  # unreadable expiry: TolovAPI's 5 minutes
+
+
+@pytest.mark.asyncio
+async def test_client_reads_status_and_refuses_errors() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.params.get("payment_id") == "p_ok":
+            assert request.url.params.get("shop_id") == SHOP_ID
+            return httpx.Response(200, json={"status": "paid", "amount": 5000, "order_id": "o1", "test": True})
+        return httpx.Response(401, json={"error_code": "bad_key"})
+
+    with _shop():
+        async with _mock_client(handler) as http:
+            status = await tolovapi.payment_status("p_ok", client=http)
+            with pytest.raises(tolovapi.TolovApiError):
+                await tolovapi.payment_status("p_bad", client=http)
+    assert status == tolovapi.TolovStatus("paid", 5000, "o1", True)
+
+
+def test_expiry_formats() -> None:
+    now = 1_800_000_000.0
+    assert tolovapi._parse_expiry(now + 240, now) == now + 240
+    assert tolovapi._parse_expiry((now + 240) * 1000, now) == now + 240
+    assert tolovapi._parse_expiry(str(int(now + 120)), now) == now + 120
+    assert tolovapi._parse_expiry(now + 86400, now) == now + 300  # implausible: fall back
+    assert tolovapi._parse_expiry(None, now) == now + 300

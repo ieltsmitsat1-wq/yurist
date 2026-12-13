@@ -2,94 +2,268 @@
 <html lang="uz">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <title>Huquqshunosga murojaat</title>
 <style>
   :root {
-    --bg: var(--tg-theme-bg-color, #ffffff);
-    --text: var(--tg-theme-text-color, #1f2328);
-    --hint: var(--tg-theme-hint-color, #6b7280);
-    --accent: var(--tg-theme-button-color, #2481cc);
+    --page: var(--tg-theme-secondary-bg-color, #f1f2f6);
+    --card: var(--tg-theme-section-bg-color, var(--tg-theme-bg-color, #ffffff));
+    --field: var(--tg-theme-secondary-bg-color, #f1f2f6);
+    --text: var(--tg-theme-text-color, #1c1d21);
+    --hint: var(--tg-theme-hint-color, #8a8f98);
+    --accent: var(--tg-theme-button-color, #2f80ed);
     --accent-text: var(--tg-theme-button-text-color, #ffffff);
-    --card: var(--tg-theme-secondary-bg-color, #f2f3f5);
-    --danger: var(--tg-theme-destructive-text-color, #d93025);
+    --link: var(--tg-theme-accent-text-color, var(--tg-theme-link-color, #2f80ed));
+    --danger: var(--tg-theme-destructive-text-color, #e5484d);
+    --ok: #2fb36b;
+    --line: color-mix(in srgb, var(--hint) 22%, transparent);
+    --soft: color-mix(in srgb, var(--accent) 12%, transparent);
+    --radius: 16px;
   }
-  * { box-sizing: border-box; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: var(--page); color: var(--text); }
   body {
-    margin: 0; padding: 16px 16px 32px; background: var(--bg); color: var(--text);
-    font: 15px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    font: 15px/1.45 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+    padding: 12px 12px calc(28px + env(safe-area-inset-bottom));
   }
-  h1 { font-size: 19px; margin: 0 0 4px; }
-  .lead { color: var(--hint); margin: 0 0 16px; }
-  .field { background: var(--card); border-radius: 12px; padding: 12px; margin-bottom: 12px; }
-  .field > label, .field > .label { display: block; font-weight: 600; margin-bottom: 8px; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  [hidden] { display: none !important; }
+
+  .hero { display: flex; gap: 12px; align-items: center; padding: 6px 4px 14px; }
+  .hero-icon {
+    flex: none; width: 48px; height: 48px; border-radius: 14px; display: grid; place-items: center;
+    background: linear-gradient(135deg, var(--accent), color-mix(in srgb, var(--accent) 60%, #7b5cff));
+    color: var(--accent-text); font-size: 24px;
+  }
+  .hero h1 { font-size: 19px; line-height: 1.25; margin: 0; }
+  .hero p { margin: 2px 0 0; color: var(--hint); font-size: 14px; }
+
+  .steps { display: flex; gap: 6px; margin: 0 4px 14px; }
+  .steps span { flex: 1; height: 4px; border-radius: 4px; background: var(--line); transition: background .3s; }
+  .steps span.on { background: var(--accent); }
+
+  .card { background: var(--card); border-radius: var(--radius); padding: 14px; margin-bottom: 10px; }
+  .card-title { display: flex; align-items: center; gap: 8px; font-weight: 600; margin-bottom: 10px; }
+  .num {
+    flex: none; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center;
+    background: var(--soft); color: var(--link); font-size: 12px; font-weight: 700;
+  }
+  .optional { color: var(--hint); font-weight: 400; font-size: 13px; }
+  .hint { color: var(--hint); font-size: 13px; margin-top: 8px; }
+
   select, textarea {
-    width: 100%; font: inherit; color: var(--text); background: var(--bg);
-    border: 1px solid transparent; border-radius: 8px; padding: 10px;
+    width: 100%; font: inherit; color: var(--text); background: var(--field);
+    border: 1.5px solid transparent; border-radius: 12px; padding: 12px; outline: none;
+    transition: border-color .15s;
   }
-  textarea { min-height: 130px; resize: vertical; }
-  select:focus, textarea:focus { outline: 2px solid var(--accent); }
-  .choice { display: flex; gap: 10px; align-items: center; padding: 8px 0; }
-  .choice input { width: 18px; height: 18px; accent-color: var(--accent); }
-  .hint { color: var(--hint); font-size: 13px; margin-top: 6px; }
-  .files { list-style: none; padding: 0; margin: 8px 0 0; font-size: 14px; }
-  .files li { display: flex; justify-content: space-between; gap: 8px; padding: 4px 0; }
-  .files button { background: none; border: 0; color: var(--danger); font: inherit; }
-  .file-btn {
-    display: inline-block; padding: 8px 12px; border-radius: 8px; border: 1px dashed var(--accent);
-    color: var(--accent); cursor: pointer;
+  select {
+    appearance: none; -webkit-appearance: none; padding-right: 40px;
+    background-image: linear-gradient(45deg, transparent 50%, var(--hint) 50%),
+      linear-gradient(135deg, var(--hint) 50%, transparent 50%);
+    background-position: calc(100% - 20px) 50%, calc(100% - 15px) 50%;
+    background-size: 5px 5px; background-repeat: no-repeat;
   }
-  .file-btn input { display: none; }
-  .submit {
-    width: 100%; padding: 14px; border: 0; border-radius: 12px; font: inherit; font-weight: 600;
+  textarea { min-height: 128px; resize: vertical; }
+  select:focus, textarea:focus { border-color: var(--accent); }
+  .counter { text-align: right; color: var(--hint); font-size: 12px; margin-top: 6px; }
+
+  .segmented { display: flex; background: var(--field); border-radius: 12px; padding: 3px; gap: 3px; margin-top: 8px; }
+  .segmented button {
+    flex: 1; border: 0; background: none; border-radius: 10px; padding: 10px 6px; font-size: 14px;
+    color: var(--hint); transition: background .15s, color .15s;
+  }
+  .segmented button[aria-pressed="true"] {
+    background: var(--card); color: var(--text); font-weight: 600; box-shadow: 0 1px 4px rgba(0,0,0,.12);
+  }
+
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip {
+    border: 1.5px solid var(--line); background: none; border-radius: 999px; padding: 8px 14px;
+    font-size: 14px; text-align: left; transition: border-color .15s, background .15s;
+  }
+  .chip[aria-pressed="true"] { border-color: var(--accent); background: var(--soft); color: var(--link); font-weight: 600; }
+
+  .drop {
+    display: flex; align-items: center; justify-content: center; gap: 8px; padding: 14px;
+    border: 1.5px dashed color-mix(in srgb, var(--accent) 55%, transparent); border-radius: 12px;
+    color: var(--link); font-weight: 600; cursor: pointer;
+  }
+  .drop input { display: none; }
+  .files { list-style: none; padding: 0; margin: 10px 0 0; display: grid; gap: 6px; }
+  .files:empty { display: none; }
+  .files li {
+    display: flex; align-items: center; gap: 10px; background: var(--field); border-radius: 10px;
+    padding: 8px 8px 8px 10px; font-size: 14px;
+  }
+  .files .fname { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .files .fsize { color: var(--hint); font-size: 12px; }
+  .files button {
+    border: 0; background: none; color: var(--hint); width: 28px; height: 28px; border-radius: 8px; font-size: 18px;
+  }
+
+  .error {
+    background: color-mix(in srgb, var(--danger) 12%, transparent); color: var(--danger);
+    border-radius: 12px; padding: 10px 12px; margin: 0 0 10px; font-size: 14px;
+  }
+  .btn {
+    width: 100%; padding: 14px; border: 0; border-radius: 14px; font-weight: 600;
     background: var(--accent); color: var(--accent-text);
   }
-  .submit:disabled { opacity: .6; }
-  .error { color: var(--danger); margin: 0 0 12px; }
-  .notice { text-align: center; padding: 40px 8px; }
-  [hidden] { display: none !important; }
+  .btn:disabled { opacity: .55; }
+  .btn.ghost { background: var(--soft); color: var(--link); }
+  .btn + .btn { margin-top: 8px; }
+
+  .center { text-align: center; }
+  .badge {
+    display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 999px;
+    background: color-mix(in srgb, var(--ok) 15%, transparent); color: var(--ok); font-size: 13px; font-weight: 600;
+  }
+  .label { color: var(--hint); font-size: 13px; }
+  .amount { font-size: 32px; font-weight: 700; letter-spacing: -.5px; margin: 12px 0 2px; }
+  .amount small { font-size: 17px; font-weight: 600; color: var(--hint); }
+  .exact { color: var(--hint); font-size: 13px; }
+  .copy-row {
+    display: flex; align-items: center; gap: 10px; background: var(--field); border-radius: 12px;
+    padding: 12px; margin-top: 8px; text-align: left;
+  }
+  .copy-row .value { flex: 1; font-size: 19px; font-weight: 600; letter-spacing: 1px; font-variant-numeric: tabular-nums; }
+  .copy-btn {
+    border: 0; background: var(--soft); color: var(--link); border-radius: 10px; padding: 8px 12px;
+    font-size: 14px; font-weight: 600; white-space: nowrap;
+  }
+  .timer { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
+  .bar { flex: 1; height: 6px; border-radius: 6px; background: var(--line); overflow: hidden; }
+  .bar span { display: block; height: 100%; width: 100%; background: var(--accent); transition: width 1s linear; }
+  .time { font-variant-numeric: tabular-nums; font-weight: 600; min-width: 44px; text-align: right; }
+  .waiting { display: flex; align-items: center; gap: 10px; color: var(--hint); font-size: 14px; }
+  .spinner {
+    flex: none; width: 18px; height: 18px; border-radius: 50%;
+    border: 2.5px solid var(--line); border-top-color: var(--accent); animation: spin .9s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .howto { margin: 0; padding: 0; list-style: none; display: grid; gap: 10px; counter-reset: s; }
+  .howto li { display: flex; gap: 10px; font-size: 14px; }
+  .howto li::before {
+    counter-increment: s; content: counter(s); flex: none; width: 22px; height: 22px; border-radius: 50%;
+    display: grid; place-items: center; background: var(--soft); color: var(--link); font-size: 12px; font-weight: 700;
+  }
+
+  .result { text-align: center; padding: 28px 12px 16px; }
+  .result-icon {
+    width: 72px; height: 72px; margin: 0 auto 14px; border-radius: 50%; display: grid; place-items: center;
+    font-size: 34px; font-weight: 700; background: color-mix(in srgb, var(--ok) 15%, transparent); color: var(--ok);
+    animation: pop .35s ease-out;
+  }
+  .result-icon.warn { background: color-mix(in srgb, var(--danger) 13%, transparent); color: var(--danger); }
+  .result h2 { font-size: 20px; margin: 0 0 6px; }
+  .result p { color: var(--hint); margin: 0 0 6px; }
+  .result .price { color: var(--text); font-weight: 600; }
+  @keyframes pop { from { transform: scale(.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+
+  .toast {
+    position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom)); transform: translateX(-50%);
+    background: rgba(30,30,30,.88); color: #fff; padding: 9px 16px; border-radius: 999px; font-size: 14px;
+    pointer-events: none; transition: opacity .2s; opacity: 0;
+  }
+  .toast.show { opacity: 1; }
+  .loading { display: grid; place-items: center; min-height: 60vh; }
 </style>
 </head>
 <body>
 <script id="form-options" type="application/json">__FORM_OPTIONS__</script>
 
-<div id="notice" class="notice" hidden></div>
+<div id="loading" class="loading"><div class="spinner"></div></div>
+
+<header class="hero" id="hero" hidden>
+  <div class="hero-icon">⚖️</div>
+  <div>
+    <h1 id="hero-title"></h1>
+    <p id="hero-lead"></p>
+  </div>
+</header>
+<div class="steps" id="steps" hidden><span></span><span></span><span></span></div>
 
 <form id="form" novalidate hidden>
-  <h1 data-t="title"></h1>
-  <p class="lead" data-t="lead"></p>
-
-  <div class="field">
-    <label for="region" data-t="region"></label>
+  <section class="card">
+    <div class="card-title"><span class="num">1</span><label for="region" data-t="region"></label></div>
     <select id="region" name="region" required></select>
-  </div>
+    <div id="visit-field" hidden>
+      <div class="hint" data-t="visit"></div>
+      <div class="segmented" id="visit-options" role="group"></div>
+    </div>
+  </section>
 
-  <div class="field" id="visit-field" hidden>
-    <div class="label" data-t="visit"></div>
-    <div id="visit-options"></div>
-  </div>
-
-  <div class="field">
-    <label for="summary" data-t="summary"></label>
+  <section class="card">
+    <div class="card-title"><span class="num">2</span><label for="summary" data-t="summary"></label></div>
     <textarea id="summary" name="summary" required></textarea>
-    <div class="hint" id="summary-count"></div>
-  </div>
+    <div class="counter" id="summary-count"></div>
+  </section>
 
-  <div class="field">
-    <div class="label" data-t="files"></div>
-    <label class="file-btn"><span data-t="add_files"></span><input id="files" type="file" multiple></label>
+  <section class="card">
+    <div class="card-title"><span class="num">3</span><span data-t="files"></span>
+      <span class="optional" data-t="optional"></span></div>
+    <label class="drop"><span>📎</span><span data-t="add_files"></span><input id="files" type="file" multiple></label>
     <ul class="files" id="file-list"></ul>
     <div class="hint" id="files-hint"></div>
-  </div>
+  </section>
 
-  <div class="field">
-    <div class="label" data-t="contact"></div>
-    <div id="contact-options"></div>
-  </div>
+  <section class="card">
+    <div class="card-title"><span class="num">4</span><span data-t="contact"></span></div>
+    <div class="chips" id="contact-options" role="group"></div>
+  </section>
 
   <p class="error" id="error" hidden></p>
-  <button type="submit" class="submit" id="submit" data-t="send"></button>
+  <button type="submit" class="btn" id="submit" data-t="send"></button>
 </form>
+
+<div id="pay" hidden>
+  <section class="card center">
+    <span class="badge" id="pay-badge"></span>
+    <div class="amount" id="pay-amount"></div>
+    <div class="exact" data-t="exact"></div>
+    <div class="copy-row">
+      <div class="value" id="pay-sum-plain"></div>
+      <button type="button" class="copy-btn" id="copy-amount" data-t="copy"></button>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="label" data-t="card"></div>
+    <div class="copy-row">
+      <div class="value" id="pay-card"></div>
+      <button type="button" class="copy-btn" id="copy-card" data-t="copy"></button>
+    </div>
+    <div class="timer">
+      <div class="bar"><span id="pay-bar"></span></div>
+      <div class="time" id="pay-time"></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <ol class="howto">
+      <li data-t="how1"></li>
+      <li data-t="how2"></li>
+      <li data-t="how3"></li>
+    </ol>
+  </section>
+
+  <section class="card">
+    <div class="waiting"><div class="spinner"></div><span data-t="waiting"></span></div>
+  </section>
+</div>
+
+<div id="done" class="result" hidden>
+  <div class="result-icon" id="done-icon">✓</div>
+  <h2 id="done-title"></h2>
+  <p id="done-text"></p>
+  <p id="done-extra" class="price"></p>
+  <div style="margin-top:22px">
+    <button type="button" class="btn" id="done-retry" hidden></button>
+    <button type="button" class="btn ghost" id="done-close" data-t="close"></button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
 
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <script src="/webapp/lawyer-request.js"></script>

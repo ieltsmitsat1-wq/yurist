@@ -29,6 +29,7 @@ from app.db.models.lawyer_request import (
     STATUS_REJECTED,
     LawyerRequest,
 )
+from app.db.models.service import Service
 from app.db.models.user import User
 from app.services.access_service import AccessService
 from app.services.chat_service import ChatService
@@ -482,7 +483,7 @@ async def handle_contact_time(
     await log_request(session, user, request)
 
 
-async def submit_request(
+async def create_request(
     bot: Bot,
     session: AsyncSession,
     user: User,
@@ -494,11 +495,11 @@ async def submit_request(
     summary: str,
     attachments: Sequence[Attachment] = (),
     uploads: Sequence[Upload] = (),
-) -> tuple[LawyerRequest, str, InlineKeyboardMarkup | None]:
-    """Save the request, send it to the lawyers and build the client's confirmation.
+) -> tuple[LawyerRequest, Service | None, str | None]:
+    """Save the request and send its card to the lawyers.
 
     Shared by the chat flow and the Mini App form, so both make the same record and card.
-    Returns the request, the confirmation text and its payment buttons (if the service is paid).
+    Returns the request, the paid service it falls under (if any) and that service's price text.
     """
     visit = "office" if visit == "office" else "phone"
     await sync_catalog(session)
@@ -515,7 +516,33 @@ async def submit_request(
         attachments=attachments,
     )
     await deliver_to_staff(bot, session, request, user, price, uploads=uploads)
+    return request, service, price
 
+
+async def submit_request(
+    bot: Bot,
+    session: AsyncSession,
+    user: User,
+    *,
+    lang: str,
+    region: str,
+    visit: str,
+    contact_choice: str,
+    summary: str,
+    attachments: Sequence[Attachment] = (),
+) -> tuple[LawyerRequest, str, InlineKeyboardMarkup | None]:
+    """The chat flow: save and deliver the request, then build the reply with payment buttons."""
+    request, service, price = await create_request(
+        bot,
+        session,
+        user,
+        lang=lang,
+        region=region,
+        visit=visit,
+        contact_choice=contact_choice,
+        summary=summary,
+        attachments=attachments,
+    )
     reply = tr("sent", lang, id=request.id)
     if service and price:
         reply += tr("pay", lang, price=html.escape(price))
