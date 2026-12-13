@@ -1,5 +1,6 @@
 """Start, language selection, and user settings handlers."""
 
+import html
 import logging
 from typing import Any
 
@@ -92,11 +93,11 @@ async def handle_start(message: Message, session: AsyncSession, user: User | Non
             )
 
         welcome = (
-            f"Assalomu alaykum, <b>{current_user.full_name or 'hurmatli mijoz'}</b>!\n"
+            f"Assalomu alaykum, <b>{html.escape(current_user.full_name or 'hurmatli mijoz', quote=False)}</b>!\n"
             f"{balance_line}"
             "Savolingizni yozing yoki menyudan kerakli bo'limni tanlang:"
             if lang == "uz"
-            else f"Здравствуйте, <b>{current_user.full_name or 'уважаемый клиент'}</b>!\n"
+            else f"Здравствуйте, <b>{html.escape(current_user.full_name or 'уважаемый клиент', quote=False)}</b>!\n"
             f"{balance_line}"
             "Напишите вопрос или выберите нужный раздел:"
         )
@@ -199,11 +200,11 @@ async def handle_check_mandatory_sub(
                 )
             )
             welcome = (
-                f"Assalomu alaykum, <b>{user.full_name or 'hurmatli mijoz'}</b>!\n"
+                f"Assalomu alaykum, <b>{html.escape(user.full_name or 'hurmatli mijoz', quote=False)}</b>!\n"
                 f"{balance_line}"
                 "Savolingizni yozing yoki menyudan kerakli bo'limni tanlang:"
                 if lang == "uz"
-                else f"Здравствуйте, <b>{user.full_name or 'уважаемый клиент'}</b>!\n"
+                else f"Здравствуйте, <b>{html.escape(user.full_name or 'уважаемый клиент', quote=False)}</b>!\n"
                 f"{balance_line}"
                 "Напишите вопрос или выберите нужный раздел:"
             )
@@ -274,8 +275,8 @@ def _format_settings_content(
     if lang == "uz":
         info_text = (
             "⚙️ <b>Foydalanuvchi Sozlamalari va Profil</b>\n\n"
-            f"👤 <b>Ism:</b> {user.full_name or 'Kiritilmagan'}\n"
-            f"📱 <b>Telefon:</b> {user.phone_number or 'Tasdiqlanmagan'}\n"
+            f"👤 <b>Ism:</b> {html.escape(user.full_name or 'Kiritilmagan', quote=False)}\n"
+            f"📱 <b>Telefon:</b> {html.escape(user.phone_number or 'Tasdiqlanmagan', quote=False)}\n"
             f"🌐 <b>Muloqot tili:</b> O'zbekcha 🇺🇿\n"
             f"🎁 <b>Bepul savollar balansi:</b> {balance_val}\n"
             f"🔗 <b>Taklif havolangiz:</b> <code>{ref_link}</code>\n\n"
@@ -284,8 +285,8 @@ def _format_settings_content(
     else:
         info_text = (
             "⚙️ <b>Настройки профиля</b>\n\n"
-            f"👤 <b>Имя:</b> {user.full_name or 'Не указано'}\n"
-            f"📱 <b>Телефон:</b> {user.phone_number or 'Не подтвержден'}\n"
+            f"👤 <b>Имя:</b> {html.escape(user.full_name or 'Не указано', quote=False)}\n"
+            f"📱 <b>Телефон:</b> {html.escape(user.phone_number or 'Не подтвержден', quote=False)}\n"
             f"🌐 <b>Язык интерфейса:</b> Русский 🇷🇺\n"
             f"🎁 <b>Баланс консультаций:</b> {balance_val}\n"
             f"🔗 <b>Ваша реферальная ссылка:</b> <code>{ref_link}</code>\n\n"

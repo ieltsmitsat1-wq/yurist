@@ -71,8 +71,11 @@ async def handle_instagram_webhook_events(
                 detail="Invalid Meta X-Hub-Signature-256 signature",
             )
         _instagram_service.record_webhook_signature(True)
-    elif settings.ENVIRONMENT.lower() == "production":
-        logger.error("Rejecting Instagram webhook: INSTAGRAM_APP_SECRET is not configured in production")
+    elif settings.is_production:
+        logger.error(
+            "Rejecting Instagram webhook: INSTAGRAM_APP_SECRET is not configured. "
+            "Set it in Railway Variables (Meta app > Settings > Basic > App secret)."
+        )
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Instagram App Secret is not configured",

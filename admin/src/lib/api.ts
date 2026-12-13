@@ -2,8 +2,6 @@ const API_BASE =
   process.env.NEXT_PUBLIC_API_URL ||
   (typeof window !== "undefined" ? "/api/v1" : "http://localhost:8000/api/v1");
 
-const ADMIN_KEY = process.env.NEXT_PUBLIC_ADMIN_API_KEY || "";
-
 export function getSavedToken(): string {
   if (typeof window !== "undefined") {
     return localStorage.getItem("yurist_admin_token") || "";
@@ -14,7 +12,8 @@ export function getSavedToken(): string {
 export function saveToken(token: string): void {
   if (typeof window !== "undefined") {
     localStorage.setItem("yurist_admin_token", token);
-    document.cookie = `yurist_admin_token=${token}; path=/; max-age=604800; SameSite=Lax`;
+    // Nothing reads a cookie copy of the token; clear any left by older versions.
+    document.cookie = "yurist_admin_token=; path=/; max-age=0; SameSite=Lax";
   }
 }
 
@@ -29,7 +28,9 @@ export async function fetchApi<T>(
   endpoint: string,
   options?: RequestInit
 ): Promise<T> {
-  const token = getSavedToken() || ADMIN_KEY;
+  // Only the token from the login page is sent: a NEXT_PUBLIC_ value would be built into the
+  // public JavaScript and give anyone who opens the page full API access.
+  const token = getSavedToken();
   const authHeaders: Record<string, string> = token
     ? {
         "X-Admin-Key": token,
@@ -398,7 +399,7 @@ export const deleteCrmTask = (id: number) =>
 export const getCrmAnalytics = (days = 30) => fetchApi<CrmAnalytics>(`/crm/analytics?days=${days}`);
 
 export async function downloadLeadsCsv(f: CrmBoardFilters = {}): Promise<void> {
-  const token = getSavedToken() || ADMIN_KEY;
+  const token = getSavedToken();
   const res = await fetch(`${API_BASE}/crm/export.csv${toQuery({ ...f })}`, {
     headers: token ? { "X-Admin-Key": token, Authorization: `Bearer ${token}` } : {},
   });
@@ -610,7 +611,7 @@ export async function extractDocTemplateText(file: File): Promise<string> {
 }
 
 async function postForm<T>(endpoint: string, body: FormData): Promise<T> {
-  const token = getSavedToken() || ADMIN_KEY;
+  const token = getSavedToken();
   const res = await fetch(`${API_BASE}${endpoint}`, {
     method: "POST",
     headers: token ? { "X-Admin-Key": token, Authorization: `Bearer ${token}` } : {},
@@ -708,7 +709,7 @@ export const getDialogs = (leadStatus = "") =>
   fetchApi<Dialog[]>(leadStatus ? `/chats?lead_status=${encodeURIComponent(leadStatus)}` : "/chats");
 export const getMessages = (userId: number) => fetchApi<ChatMessageItem[]>(`/chats/${userId}`);
 export const getReceiptImageBlob = async (userId: number, messageId: number): Promise<Blob> => {
-  const token = getSavedToken() || ADMIN_KEY;
+  const token = getSavedToken();
   const authHeaders: Record<string, string> = token
     ? {
         "X-Admin-Key": token,

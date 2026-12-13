@@ -623,6 +623,11 @@ async def test_dynamic_cta_and_service_fulfillment():
         working_hours="09:00 - 18:00",
     )
 
+    # The presser is staff (the permission check itself is covered in test_payment_button_auth.py)
+    staff_patch = patch(
+        "app.services.access_service.AccessService.is_staff", new_callable=AsyncMock, return_value=True
+    )
+    staff_patch.start()
     try:
         with patch("app.services.org_settings_service.OrgSettingsService.get_settings", new_callable=AsyncMock, return_value=settings_mock):
             await handle_payment_approval(approval_cb, session, bot)
@@ -632,7 +637,8 @@ async def test_dynamic_cta_and_service_fulfillment():
         markup_updated = approval_cb.message.edit_caption.call_args[1]["reply_markup"]
         assert "pay_done:tx_77" in markup_updated.inline_keyboard[0][0].callback_data
 
-        # 5. Test pay_done marks fulfilled and notifies user
+        # 5. Test pay_done marks fulfilled and notifies user (after the payment was confirmed)
+        tx.payment_status = "completed"
         done_cb = MagicMock()
         done_cb.data = "pay_done:tx_77"
         done_cb.from_user.full_name = "Lawyer Jasur"
@@ -663,6 +669,7 @@ async def test_dynamic_cta_and_service_fulfillment():
         edit_text = rate_cb.message.edit_text.call_args[0][0]
         assert "Katta rahmat" in edit_text
     finally:
+        staff_patch.stop()
         PaymentService.confirm_payment = orig_confirm
 
 

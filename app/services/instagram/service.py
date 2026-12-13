@@ -1,5 +1,6 @@
 """Central facade orchestrating all 9 Instagram DM Automation skills."""
 
+import hmac
 import logging
 import random
 import re
@@ -9,7 +10,7 @@ from typing import Any
 import httpx
 
 from app.bot.bot_instance import bot
-from app.core.config import settings
+from app.core.config import DEFAULT_INSTAGRAM_VERIFY_TOKEN, settings
 from app.services.access_service import AccessService
 from app.services.ai.complexity_router import ComplexityRouter
 from app.services.ai.llm_client import LLMService, detect_service_cta_from_question
@@ -31,6 +32,10 @@ from app.utils.humanize import humanize_reply
 from app.utils.text import is_russian_text
 
 logger = logging.getLogger(__name__)
+
+# Instagram voice notes are served from Meta's CDN; nothing else is downloaded.
+_META_MEDIA_HOST_ROOTS = ("fbcdn.net", "fbsbx.com", "cdninstagram.com")
+_MAX_AUDIO_BYTES = 10 * 1024 * 1024
 
 # Fallback (no-LLM) phrasing is varied so repeat clients don't see the same text.
 _TEMPLATE_OPENERS = (
@@ -194,7 +199,14 @@ class InstagramAutomationService:
 
     def verify_webhook(self, mode: str | None, token: str | None, challenge: str | None) -> str | None:
         """Verify Meta Webhook subscription token and return challenge string if valid."""
-        if mode == "subscribe" and token == settings.INSTAGRAM_VERIFY_TOKEN:
+        expected = settings.INSTAGRAM_VERIFY_TOKEN
+        if settings.is_production and expected == DEFAULT_INSTAGRAM_VERIFY_TOKEN:
+            logger.error(
+                "Meta webhook verification refused: INSTAGRAM_VERIFY_TOKEN is the public default. "
+                "Set your own value in Railway Variables."
+            )
+            return None
+        if mode == "subscribe" and token and expected and hmac.compare_digest(token, expected):
             logger.info("Meta webhook verified successfully")
             return challenge
         logger.warning("Meta webhook verification failed: mode=%s, token mismatch", mode)
@@ -756,15 +768,41 @@ class InstagramAutomationService:
             logger.error("Instagram account resolution failed: %s", exc)
         return None
 
-    async def _download_and_transcribe_audio(self, audio_url: str) -> str:
-        """Download audio file from Meta CDN and transcribe."""
+    @staticmethod
+    def is_meta_media_url(url: str) -> bool:
+        """Only https links on Meta's own media hosts are fetched (no internal addresses)."""
         try:
-            async with httpx.AsyncClient(timeout=15.0) as client:
-                resp = await client.get(audio_url)
-                if resp.status_code == 200:
-                    return await self.voice_skill.transcribe_audio_bytes(resp.content)
+            parsed = httpx.URL(url)
+        except Exception:  # noqa: BLE001
+            return False
+        host = (parsed.host or "").lower().rstrip(".")
+        if parsed.scheme != "https" or not host:
+            return False
+        return any(host == root or host.endswith("." + root) for root in _META_MEDIA_HOST_ROOTS)
+
+    async def _download_and_transcribe_audio(self, audio_url: str) -> str:
+        """Download audio file from Meta CDN (size-capped) and transcribe."""
+        if not self.is_meta_media_url(audio_url):
+            logger.warning("Skipped Instagram audio from a non-Meta host: %s", audio_url[:200])
+            return ""
+        try:
+            async with (
+                httpx.AsyncClient(timeout=15.0, follow_redirects=True, max_redirects=3) as client,
+                client.stream("GET", audio_url) as resp,
+            ):
+                if resp.status_code != 200 or not self.is_meta_media_url(str(resp.url)):
+                    return ""
+                chunks: list[bytes] = []
+                size = 0
+                async for chunk in resp.aiter_bytes():
+                    size += len(chunk)
+                    if size > _MAX_AUDIO_BYTES:
+                        logger.warning("Instagram audio larger than %d bytes skipped", _MAX_AUDIO_BYTES)
+                        return ""
+                    chunks.append(chunk)
+            return await self.voice_skill.transcribe_audio_bytes(b"".join(chunks))
         except Exception as e:  # noqa: BLE001
-            logger.error("Failed downloading audio from %s: %s", audio_url, e)
+            logger.error("Failed downloading audio from %s: %s", audio_url[:200], e)
         return ""
 
     async def send_manual_lawyer_reply(

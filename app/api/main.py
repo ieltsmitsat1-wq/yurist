@@ -119,6 +119,9 @@ async def run_deadline_reminders_job() -> None:
 async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     """Application lifespan managing startup and shutdown tasks."""
     logger.info("Starting up Yurist LegalTech AI Platform...")
+    if settings.is_production:
+        for problem in settings.production_config_problems():
+            logger.error("Security setting needed: %s", problem)
 
     # 1. Setup bot dispatcher with all routers
     setup_bot_dispatcher(dp)
@@ -156,16 +159,22 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
 
 def create_app() -> FastAPI:
     """Create and configure FastAPI application."""
+    # The interactive API docs list every endpoint, so a deployed server hides them.
+    hide_docs = settings.is_production
     app = FastAPI(
         title=settings.PROJECT_NAME,
         version="1.0.0",
         lifespan=lifespan,
+        docs_url=None if hide_docs else "/docs",
+        redoc_url=None if hide_docs else "/redoc",
+        openapi_url=None if hide_docs else "/openapi.json",
     )
 
-    # CORS for admin dashboard (Next.js dev server)
+    # CORS for admin dashboard (CORS_ALLOW_ORIGINS, comma separated; "*" allows any origin)
+    cors_origins = [o.strip() for o in settings.CORS_ALLOW_ORIGINS.split(",") if o.strip()] or ["*"]
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=["*"],
+        allow_origins=cors_origins,
         allow_credentials=False,
         allow_methods=["*"],
         allow_headers=["*"],

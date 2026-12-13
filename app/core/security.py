@@ -5,18 +5,43 @@ import hashlib
 import hmac
 import json
 import logging
+import secrets
 import time
 from typing import Annotated
 
 from fastapi import HTTPException, Security, status
 from fastapi.security import APIKeyHeader, HTTPAuthorizationCredentials, HTTPBearer
 
-from app.core.config import settings
+from app.core.config import DEFAULT_ADMIN_SESSION_SECRET, settings
 
 logger = logging.getLogger(__name__)
 
 api_key_header = APIKeyHeader(name="X-Admin-Key", auto_error=False)
 bearer_security = HTTPBearer(auto_error=False)
+
+
+_ephemeral_session_secret = secrets.token_urlsafe(48)
+_warned_ephemeral_secret = False
+
+
+def session_secret() -> bytes:
+    """Key that signs CRM session tokens.
+
+    ADMIN_SESSION_SECRET when it is set to a private value. Otherwise a random key made when
+    the process starts: nobody can forge a token from public values (the old default, or the
+    bot token, which has been in the repository), at the cost of logging everyone out on restart.
+    """
+    global _warned_ephemeral_secret
+    configured = settings.ADMIN_SESSION_SECRET.strip()
+    if configured and configured != DEFAULT_ADMIN_SESSION_SECRET:
+        return configured.encode("utf-8")
+    if not _warned_ephemeral_secret:
+        _warned_ephemeral_secret = True
+        logger.error(
+            "ADMIN_SESSION_SECRET is not set (or is the public default). Using a temporary key, "
+            "so CRM logins end at every restart. Set ADMIN_SESSION_SECRET in Railway Variables."
+        )
+    return _ephemeral_session_secret.encode("utf-8")
 
 
 def create_session_token(username: str, expires_in_seconds: int = 7 * 86400) -> str:
@@ -32,7 +57,7 @@ def create_session_token(username: str, expires_in_seconds: int = 7 * 86400) -> 
         .rstrip("=")
     )
 
-    secret = (settings.ADMIN_SESSION_SECRET or settings.BOT_TOKEN).encode("utf-8")
+    secret = session_secret()
     signature = hmac.new(secret, encoded_payload.encode("utf-8"), hashlib.sha256).hexdigest()
 
     return f"{encoded_payload}.{signature}"
@@ -45,7 +70,7 @@ def verify_session_token(token: str) -> str | None:
         if len(parts) != 2:
             return None
         encoded_payload, signature = parts
-        secret = (settings.ADMIN_SESSION_SECRET or settings.BOT_TOKEN).encode("utf-8")
+        secret = session_secret()
         expected_sig = hmac.new(secret, encoded_payload.encode("utf-8"), hashlib.sha256).hexdigest()
 
         if not hmac.compare_digest(signature, expected_sig):
@@ -96,8 +121,9 @@ async def verify_admin_access(
     if token and verify_session_token(token):
         return True
 
-    # In production, require either valid session token or valid API key
-    if settings.ENVIRONMENT.lower() == "production":
+    # A deployed server (ENVIRONMENT=production or running on Railway) always requires
+    # a valid session token or API key.
+    if settings.is_production:
         logger.warning("Unauthorized admin access attempt in production.")
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -113,4 +139,5 @@ async def verify_admin_access(
             headers={"WWW-Authenticate": "Bearer"},
         )
 
+    # Local development only: no credentials configured, so the API stays open on this machine.
     return True

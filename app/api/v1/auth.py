@@ -4,13 +4,15 @@ import hashlib
 import hmac
 import logging
 import secrets
+import time
+from collections import deque
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.config import settings
+from app.core.config import DEFAULT_ADMIN_PASSWORD, settings
 from app.core.security import create_session_token, verify_admin_access
 from app.db.models.admin_credential import AdminCredential
 from app.db.session import get_db_session
@@ -20,6 +22,40 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/auth", tags=["auth"])
 
 _PBKDF2_ROUNDS = 600_000
+
+# Failed-login limit: at most _MAX_FAILURES wrong attempts per client address within the window.
+_MAX_FAILURES = 5
+_FAILURE_WINDOW_SECONDS = 15 * 60
+_failed_logins: dict[str, deque[float]] = {}
+
+
+def _client_key(request: Request) -> str:
+    """Client address: the last X-Forwarded-For hop, which the hosting proxy appends itself.
+
+    Earlier hops come from the client and could be changed on every try to dodge the limit.
+    """
+    forwarded = request.headers.get("x-forwarded-for", "")
+    hops = [hop.strip() for hop in forwarded.split(",") if hop.strip()]
+    if hops:
+        return hops[-1]
+    return request.client.host if request.client else "unknown"
+
+
+def _recent_failures(key: str, now: float) -> deque[float]:
+    attempts = _failed_logins.setdefault(key, deque())
+    while attempts and now - attempts[0] > _FAILURE_WINDOW_SECONDS:
+        attempts.popleft()
+    return attempts
+
+
+def reset_login_limiter() -> None:
+    """Forget all failed attempts (used by tests)."""
+    _failed_logins.clear()
+
+
+def _mask_login(username: str) -> str:
+    """Log only a hint of a failed login name, in case a password was typed into it."""
+    return f"{username[:2]}***" if username else "(empty)"
 
 
 class LoginRequest(BaseModel):
@@ -51,6 +87,15 @@ async def credentials_match(db: AsyncSession, username: str, password: str) -> b
     """Check login against the CRM-set credentials, falling back to .env when none are set."""
     stored = await db.get(AdminCredential, 1)
     if stored is None:
+        if settings.is_production and settings.ADMIN_PASSWORD.strip() in ("", DEFAULT_ADMIN_PASSWORD):
+            logger.error(
+                "CRM login refused: ADMIN_PASSWORD is empty or the public default. "
+                "Set a strong ADMIN_PASSWORD in Railway Variables."
+            )
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="Admin paroli sozlanmagan: Railway Variables'da ADMIN_PASSWORD qiymatini o'rnating",
+            )
         valid_username = hmac.compare_digest(username, settings.ADMIN_USERNAME)
         valid_password = hmac.compare_digest(password, settings.ADMIN_PASSWORD)
         return valid_username and valid_password
@@ -74,18 +119,33 @@ class LoginResponse(BaseModel):
 @router.post("/login", response_model=LoginResponse)
 async def admin_login(
     payload: LoginRequest,
+    request: Request,
     db: AsyncSession = Depends(get_db_session),  # noqa: B008
 ) -> dict[str, Any]:
     """Authenticate administrator with login and password and return session token."""
     username = payload.username.strip()
     password = payload.password.strip()
 
+    client = _client_key(request)
+    now = time.monotonic()
+    failures = _recent_failures(client, now)
+    if len(failures) >= _MAX_FAILURES:
+        retry_after = int(_FAILURE_WINDOW_SECONDS - (now - failures[0])) + 1
+        logger.warning("Admin login blocked for %s after %d failed attempts", client, len(failures))
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Juda ko'p noto'g'ri urinish. Birozdan keyin qayta urinib ko'ring.",
+            headers={"Retry-After": str(retry_after)},
+        )
+
     if not await credentials_match(db, username, password):
-        logger.warning("Failed admin login attempt for username: %s", username)
+        failures.append(now)
+        logger.warning("Failed admin login attempt for username: %s", _mask_login(username))
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Noto'g'ri login yoki parol kiritildi",
         )
+    failures.clear()
 
     expires_in = settings.ADMIN_TOKEN_EXPIRE_DAYS * 86400
     token = create_session_token(username=username, expires_in_seconds=expires_in)

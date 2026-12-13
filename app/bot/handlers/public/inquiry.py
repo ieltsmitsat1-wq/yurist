@@ -1,6 +1,7 @@
 """Legal inquiry handlers for text and voice messages."""
 
 import asyncio
+import html
 import logging
 import re
 from pathlib import Path
@@ -109,8 +110,8 @@ async def _notify_admin_high_risk(
 
     alert_text = (
         "🚨 <b>DIQQAT: YUQORI XAVFLI YANGI LID (HIGH RISK)!</b>\n\n"
-        f"👤 <b>Mijoz:</b> {user.full_name or 'Noma\'lum'}\n"
-        f"📱 <b>Telefon:</b> {user.phone_number or 'Ko\'rsatilmagan'}\n"
+        f"👤 <b>Mijoz:</b> {html.escape(user.full_name or 'Noma\'lum', quote=False)}\n"
+        f"📱 <b>Telefon:</b> {html.escape(user.phone_number or 'Ko\'rsatilmagan', quote=False)}\n"
         f"🔴 <b>Xavf bali:</b> {risk_score}/100\n"
         f"💬 <b>Savol:</b> {question[:300]}...\n\n"
         "👉 Huquqshunos aralashuvi va zudlik bilan qo'ng'iroq qilish tavsiya etiladi."

@@ -32,6 +32,31 @@ router = Router(name="services_router")
 router.message.filter(F.chat.type == "private")
 
 
+async def can_manage_payments(session: AsyncSession, callback: CallbackQuery) -> bool:
+    """Only staff, or a press inside a staff notification group, may confirm/cancel/close payments.
+
+    Callback data can be sent by any Telegram client for a message it can see, so the
+    button's own text is no proof of who pressed it.
+    """
+    from app.services.access_service import AccessService
+
+    if callback.from_user and await AccessService.is_staff(session, callback.from_user.id):
+        return True
+    chat = callback.message.chat if callback.message else None
+    if chat is not None and chat.type in ("group", "supergroup"):
+        return chat.id in await AccessService.get_active_group_ids(session)
+    return False
+
+
+async def _deny_payment_action(callback: CallbackQuery) -> None:
+    logger.warning(
+        "Rejected payment button %r from non-staff user %s",
+        callback.data,
+        callback.from_user.id if callback.from_user else None,
+    )
+    await callback.answer("Ruxsat yo'q: faqat huquqshunos uchun.", show_alert=True)
+
+
 def _contact_row(lang: str) -> list[InlineKeyboardButton]:
     text = "👤 Huquqshunos bilan to'g'ridan-to'g'ri bog'lanish" if lang == "uz" else "👤 Прямой контакт с юристом"
     return [InlineKeyboardButton(text=text, callback_data="contact_lawyer")]
@@ -355,8 +380,8 @@ async def handle_p2p_payment(
     if notify_chat:
         alert = (
             "💼 <b>YANGI XIZMAT BUYURTMASI (P2P Karta)</b>\n\n"
-            f"👤 <b>Mijoz:</b> {user.full_name or 'Noma\'lum'}\n"
-            f"📱 <b>Telefon:</b> {user.phone_number or 'Kiritilmagan'}\n"
+            f"👤 <b>Mijoz:</b> {html.escape(user.full_name or 'Noma\'lum', quote=False)}\n"
+            f"📱 <b>Telefon:</b> {html.escape(user.phone_number or 'Kiritilmagan', quote=False)}\n"
             f"💼 <b>Xizmat:</b> {service.title_uz}\n"
             f"💵 <b>Summa:</b> {price_fmt}\n"
             f"🔢 <b>Tranzaksiya:</b> #{tx.id}\n\n"
@@ -426,8 +451,8 @@ async def handle_stars_payment(
     if notify_chat:
         alert = (
             "⭐ <b>YANGI BUYURTMA (Telegram Stars)</b>\n\n"
-            f"👤 <b>Mijoz:</b> {user.full_name or 'Noma\'lum'}\n"
-            f"📱 <b>Telefon:</b> {user.phone_number or 'Kiritilmagan'}\n"
+            f"👤 <b>Mijoz:</b> {html.escape(user.full_name or 'Noma\'lum', quote=False)}\n"
+            f"📱 <b>Telefon:</b> {html.escape(user.phone_number or 'Kiritilmagan', quote=False)}\n"
             f"💼 <b>Xizmat:</b> {service.title_uz}\n"
             f"💵 <b>Summa:</b> {price_fmt}\n"
             f"🔢 <b>Tranzaksiya:</b> #{tx.id}"
@@ -502,6 +527,9 @@ async def handle_payment_approval(
     """Handle lawyer/admin approving payment from the payment topic."""
     if not callback.data:
         return
+    if not await can_manage_payments(session, callback):
+        await _deny_payment_action(callback)
+        return
 
     admin_name = callback.from_user.full_name if callback.from_user else "Admin"
     raw_payload = callback.data.split("pay_ok:")[1]  # tx_123 or u_456
@@ -575,7 +603,7 @@ async def handle_payment_approval(
     await callback.answer("To'lov tasdiqlandi! Mijozga xabar yetkazildi.", show_alert=True)
     if isinstance(callback.message, Message):
         status_note = (
-            f"\n\n✅ <b>TO'LOV TASDIQLANDI</b> (Mas'ul: {admin_name})\n"
+            f"\n\n✅ <b>TO'LOV TASDIQLANDI</b> (Mas'ul: {html.escape(admin_name, quote=False)})\n"
             "<i>Mijozga tasdiqnoma yetkazildi. Xizmat ko'rsatib bo'lingach, quyidagi «Ish bajarildi» tugmasini bosing:</i>"
         )
         done_payload = (
@@ -614,6 +642,9 @@ async def handle_service_completed(
     """Handle lawyer/admin marking service as completed from the payment topic."""
     if not callback.data:
         return
+    if not await can_manage_payments(session, callback):
+        await _deny_payment_action(callback)
+        return
 
     admin_name = callback.from_user.full_name if callback.from_user else "Huquqshunos"
     raw_payload = callback.data.split("pay_done:")[1]  # tx_123 or u_456
@@ -631,6 +662,9 @@ async def handle_service_completed(
             stmt = select(Transaction).where(Transaction.id == tx_id)
             res = await session.execute(stmt)
             target_tx = res.scalar_one_or_none()
+            if target_tx and target_tx.payment_status not in ("completed", "fulfilled"):
+                await callback.answer("Avval to'lovni tasdiqlang.", show_alert=True)
+                return
             if target_tx:
                 target_tx.payment_status = "fulfilled"
                 await session.commit()
@@ -690,7 +724,7 @@ async def handle_service_completed(
     await callback.answer("Xizmat bajarildi deb belgilandi! Mijozga baholash yuborildi.", show_alert=True)
     if isinstance(callback.message, Message):
         done_badge = (
-            f"\n\n🏁 <b>XIZMAT TO'LIQ BAJARILDI</b> (Mas'ul: {admin_name})\n"
+            f"\n\n🏁 <b>XIZMAT TO'LIQ BAJARILDI</b> (Mas'ul: {html.escape(admin_name, quote=False)})\n"
             "<i>Mijozga xizmat yakunlangani, sifatni baholash va ulashish taklifi yetkazildi.</i>"
         )
         if callback.message.caption:
@@ -763,6 +797,9 @@ async def handle_payment_rejection(
     """Handle lawyer/admin rejecting payment from the payment topic."""
     if not callback.data:
         return
+    if not await can_manage_payments(session, callback):
+        await _deny_payment_action(callback)
+        return
 
     admin_name = callback.from_user.full_name if callback.from_user else "Admin"
     raw_payload = callback.data.split("pay_cancel:")[1]  # tx_123 or u_456
@@ -778,6 +815,9 @@ async def handle_payment_rejection(
             stmt = select(Transaction).where(Transaction.id == tx_id)
             res = await session.execute(stmt)
             target_tx = res.scalar_one_or_none()
+            if target_tx and target_tx.payment_status in ("completed", "fulfilled"):
+                await callback.answer("Bu to'lov allaqachon tasdiqlangan.", show_alert=True)
+                return
             if target_tx:
                 target_tx.payment_status = "failed"
                 await session.commit()
@@ -823,7 +863,7 @@ async def handle_payment_rejection(
     # 2. Update message in group topic (remove buttons and show rejected badge)
     await callback.answer("To'lov bekor qilindi. Mijozga xabar yetkazildi.", show_alert=True)
     if isinstance(callback.message, Message):
-        status_note = f"\n\n❌ <b>TO'LOV BEKOR QILINDI</b> (Mas'ul: {admin_name})\n<i>Mijozga qayta urinish bo'yicha xabar yuborildi.</i>"
+        status_note = f"\n\n❌ <b>TO'LOV BEKOR QILINDI</b> (Mas'ul: {html.escape(admin_name, quote=False)})\n<i>Mijozga qayta urinish bo'yicha xabar yuborildi.</i>"
         if callback.message.caption:
             await callback.message.edit_caption(
                 caption=callback.message.caption + status_note,
