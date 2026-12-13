@@ -17,6 +17,38 @@ def safe_filename(title: str, ext: str = "docx") -> str:
     return f"{base}.{ext}"
 
 
+def docx_paragraphs(data: bytes) -> list[str]:
+    """Body paragraph texts of a .docx, in order (indexes match ``fill_docx``)."""
+    return [p.text for p in Document(io.BytesIO(data)).paragraphs]
+
+
+def fill_docx(data: bytes, edits: dict[int, str]) -> bytes:
+    """Replace the text of the given paragraphs, keeping each paragraph's layout; "" removes it.
+
+    shortcut: a changed paragraph takes its first run's font, and tables are not filled
+    (the uploaded samples have none); handle runs and tables if templates start using them.
+    """
+    doc = Document(io.BytesIO(data))
+    paragraphs = doc.paragraphs
+    for index, text in edits.items():
+        if not 0 <= index < len(paragraphs):
+            continue
+        paragraph = paragraphs[index]
+        if not text.strip():
+            paragraph._element.getparent().remove(paragraph._element)
+            continue
+        runs = paragraph.runs
+        if not runs:
+            paragraph.add_run(text)
+            continue
+        runs[0].text = text
+        for run in runs[1:]:
+            run._element.getparent().remove(run._element)
+    buffer = io.BytesIO()
+    doc.save(buffer)
+    return buffer.getvalue()
+
+
 def build_docx(title: str, body: str) -> bytes:
     """Build a DOCX with a centered bold title and one paragraph per body block."""
     doc = Document()

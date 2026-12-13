@@ -4,6 +4,7 @@ import io
 import logging
 from pathlib import Path
 from tempfile import NamedTemporaryFile
+from typing import Any
 
 from aiogram import Bot, F, Router
 from aiogram.filters import Command
@@ -29,7 +30,7 @@ from app.services.ai.rag import RAGService
 from app.services.ai.speech import SpeechService
 from app.services.chat_service import ChatService
 from app.services.doc_template_service import DocTemplateService
-from app.services.docx_builder import build_docx, safe_filename
+from app.services.docx_builder import build_docx, docx_paragraphs, fill_docx, safe_filename
 from app.services.user_document_service import UserDocumentService
 from app.services.user_service import UserService
 
@@ -326,6 +327,30 @@ async def handle_draft_skip(
     await finish_drafting(callback.message, state, session, bot, user, answers="")
 
 
+async def _draft_file(
+    session: AsyncSession,
+    data: dict[str, Any],
+    plan: DocumentPlan,
+    request: str,
+    answers: str,
+    lang: str,
+    context: str,
+) -> tuple[str, bytes]:
+    """(title, DOCX bytes): the matched sample's own .docx filled in place, else a drafted document."""
+    service = get_drafting_service()
+    template = await session.get(DocTemplate, data["template_id"]) if data.get("template_id") else None
+    if template is None or not template.is_active:
+        template = None
+    elif (template.file_name or "").lower().endswith(".docx"):
+        original = await DocTemplateService.file_data(session, template.id)
+        if original:
+            edits = await service.fill_template(docx_paragraphs(original), request, answers, legal_context=context)
+            return template.localized(lang)[1], fill_docx(original, edits)
+    sample = template.localized(lang)[2] if template else ""
+    drafted = await service.draft_document(plan, request, answers, lang, legal_context=context, sample=sample)
+    return drafted.title, build_docx(drafted.title, drafted.body)
+
+
 async def finish_drafting(
     message: Message,
     state: FSMContext,
@@ -348,16 +373,12 @@ async def finish_drafting(
     await _simulate_typing(bot, message.chat.id, duration=1.0)
     try:
         context = await legal_context(f"{plan.doc_type}. {request}", session)
-        template = await session.get(DocTemplate, data["template_id"]) if data.get("template_id") else None
-        sample = template.localized(lang)[2] if template and template.is_active else ""
-        drafted = await get_drafting_service().draft_document(
-            plan, request, answers, lang, legal_context=context, sample=sample
-        )
-        file_name = safe_filename(drafted.title)
+        title, content = await _draft_file(session, data, plan, request, answers, lang, context)
+        file_name = safe_filename(title)
         await bot.send_chat_action(chat_id=message.chat.id, action="upload_document")
         sent = await message.answer_document(
-            BufferedInputFile(build_docx(drafted.title, drafted.body), filename=file_name),
-            caption=tr("ready", lang, title=drafted.title),
+            BufferedInputFile(content, filename=file_name),
+            caption=tr("ready", lang, title=title),
             reply_markup=cta_keyboard("claim", lang),
         )
     except Exception as e:  # noqa: BLE001
@@ -376,7 +397,7 @@ async def finish_drafting(
             user_id=user.id,
             direction=DIRECTION_RECEIVED,
             kind="generated",
-            title=drafted.title,
+            title=title,
             file_name=file_name,
             telegram_file_id=sent.document.file_id,
         )
@@ -386,6 +407,6 @@ async def finish_drafting(
         user_id=user.id,
         telegram_id=user.telegram_id,
         sender_type="bot",
-        text=f"📝 Hujjat tayyorlandi: {drafted.title}",
+        text=f"📝 Hujjat tayyorlandi: {title}",
         message_type="document",
     )

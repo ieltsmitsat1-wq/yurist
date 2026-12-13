@@ -63,6 +63,30 @@ def test_build_docx_title_and_paragraphs() -> None:
     assert texts[2] == "So'rov matni"
 
 
+def test_fill_docx_keeps_layout_replaces_and_removes() -> None:
+    from docx.enum.text import WD_ALIGN_PARAGRAPH
+
+    from app.services.ai.legal_drafting import parse_edits
+    from app.services.docx_builder import docx_paragraphs, fill_docx
+
+    doc = Document()
+    head = doc.add_paragraph("DA'VO ARIZASI")
+    head.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    p = doc.add_paragraph("Da'vogar: ")
+    p.add_run("[F.I.Sh.]").bold = True
+    doc.add_paragraph("(F.I.Sh. to'liq ko'rsatiladi)")
+    buf = io.BytesIO()
+    doc.save(buf)
+    original = buf.getvalue()
+
+    assert docx_paragraphs(original) == ["DA'VO ARIZASI", "Da'vogar: [F.I.Sh.]", "(F.I.Sh. to'liq ko'rsatiladi)"]
+    edits = parse_edits('{"edits": {"1": "Da\'vogar: Ali Valiyev", "2": "", "9": "x", "a": "y"}}', 3)
+    assert edits == {1: "Da'vogar: Ali Valiyev", 2: ""}
+    filled = Document(io.BytesIO(fill_docx(original, edits)))
+    assert [p.text for p in filled.paragraphs] == ["DA'VO ARIZASI", "Da'vogar: Ali Valiyev"]
+    assert filled.paragraphs[0].alignment == WD_ALIGN_PARAGRAPH.CENTER
+
+
 def test_safe_filename() -> None:
     assert safe_filename("Da'vo arizasi / sud") == "Davo_arizasi_sud.docx"
     assert safe_filename("???") == "hujjat.docx"
