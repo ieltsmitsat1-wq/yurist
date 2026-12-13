@@ -58,6 +58,11 @@ def test_request_service_prefers_murojaat_row_for_region_then_phone() -> None:
     assert pick_request_service([phone, svc("Tergov — Toshkent")], "Toshkent shahri") is phone
     assert pick_request_service([svc("Tergov")], "Andijon") is None
 
+    office = svc("Huquqshunosga murojaat (ofis) — Namangan")
+    assert pick_request_service([general, office], "Namangan", office=True) is office
+    assert pick_request_service([general, office], "Namangan") is general  # phone never gets office price
+    assert pick_request_service([phone], "Namangan", office=True) is None
+
 
 def test_parse_skips_incomplete_rows_and_keeps_first_duplicate() -> None:
     rows = services_sheet.parse_csv(CSV)

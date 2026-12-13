@@ -59,7 +59,7 @@ async def _run_start(user: User) -> tuple[AsyncMock, AsyncMock]:
 async def test_lawyer_request_skips_region_when_saved() -> None:
     answer, state = await _run_start(User(telegram_id=2, phone_number="+998", region="Buxoro"))
     state.set_state.assert_awaited_with(LawyerRequestStates.waiting_summary)
-    state.update_data.assert_awaited_with(region="Buxoro", parts=[], attachments=[])
+    state.update_data.assert_awaited_with(region="Buxoro", visit="phone", parts=[], attachments=[])
     assert "Buxoro" in answer.await_args_list[0].args[0]
 
 

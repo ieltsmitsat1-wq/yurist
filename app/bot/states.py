@@ -29,6 +29,7 @@ class FineStates(StatesGroup):
 
 class LawyerRequestStates(StatesGroup):
     waiting_region = State()
+    waiting_format = State()
     waiting_summary = State()
     waiting_contact_time = State()
 

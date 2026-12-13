@@ -4,7 +4,7 @@ import html
 import logging
 
 from aiogram import Bot, F, Router
-from aiogram.filters import Command
+from aiogram.filters import Command, StateFilter
 from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, Message
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -55,6 +55,14 @@ REGIONS: dict[str, list[str]] = {
     ],
 }
 
+# Office visits are offered only where the firm has an office; everyone else gets a phone consultation.
+OFFICE_REGIONS = {"Toshkent shahri", "Toshkent viloyati", "Namangan"}
+
+VISIT_LABELS: dict[str, dict[str, str]] = {
+    "phone": {"uz": "📞 Telefon orqali", "ru": "📞 По телефону"},
+    "office": {"uz": "🏢 Ofisga tashrif", "ru": "🏢 Визит в офис"},
+}
+
 CONTACT_TIMES: dict[str, list[str]] = {
     "uz": ["📞 Hozir qo'ng'iroq", "🕘 Bugun ish vaqtida", "📅 Ertaga", "💬 Faqat Telegram'da yozish"],
     "ru": ["📞 Позвонить сейчас", "🕘 Сегодня в рабочее время", "📅 Завтра", "💬 Только в Telegram"],
@@ -66,6 +74,10 @@ TEXTS: dict[str, dict[str, str]] = {
         "ru": "👤 <b>Обращение к юристу</b>\n\n1/3. В каком вы регионе?",
     },
     "change_region": {"uz": "✏️ Boshqa hudud", "ru": "✏️ Другой регион"},
+    "ask_format": {
+        "uz": "Maslahatni qanday olishni xohlaysiz?",
+        "ru": "Как вам удобнее получить консультацию?",
+    },
     "ask_summary": {
         "uz": "2/3. Ishingizni qisqacha yozing yoki ovozli xabar yuboring. "
         "Hujjat yoki rasm bo'lsa, ularni ham yuboring.",
@@ -214,13 +226,11 @@ async def start_request(message: Message, state: FSMContext, user: User | None) 
         await ask_region(message, state, lang)
         return
     region = REGIONS[lang][saved]
-    await state.update_data(region=region, parts=[], attachments=[])
-    await state.set_state(LawyerRequestStates.waiting_summary)
     change_kb = InlineKeyboardMarkup(
         inline_keyboard=[[InlineKeyboardButton(text=tr("change_region", lang), callback_data="lreq:region")]]
     )
     await message.answer(f"{tr('ask_region', lang)}\n<b>{html.escape(region)}</b>", reply_markup=change_kb)
-    await message.answer(tr("ask_summary", lang))
+    await after_region(message, state, lang, saved)
 
 
 async def ask_region(message: Message, state: FSMContext, lang: str) -> None:
@@ -228,7 +238,44 @@ async def ask_region(message: Message, state: FSMContext, lang: str) -> None:
     await message.answer(tr("ask_region", lang), reply_markup=_options_kb(REGIONS[lang], "lreq_reg", 2))
 
 
-@router.callback_query(LawyerRequestStates.waiting_summary, F.data == "lreq:region")
+def offers_office(region_idx: int) -> bool:
+    return REGIONS["uz"][region_idx] in OFFICE_REGIONS
+
+
+async def after_region(message: Message, state: FSMContext, lang: str, region_idx: int) -> None:
+    """Ask phone or office where there is an office; elsewhere it is a phone consultation."""
+    await state.update_data(region=REGIONS[lang][region_idx], visit="phone", parts=[], attachments=[])
+    if offers_office(region_idx):
+        await state.set_state(LawyerRequestStates.waiting_format)
+        kb = InlineKeyboardMarkup(
+            inline_keyboard=[
+                [InlineKeyboardButton(text=VISIT_LABELS[v][lang], callback_data=f"lreq_fmt:{v}")]
+                for v in ("phone", "office")
+            ]
+        )
+        await message.answer(tr("ask_format", lang), reply_markup=kb)
+        return
+    await state.set_state(LawyerRequestStates.waiting_summary)
+    await message.answer(tr("ask_summary", lang))
+
+
+@router.callback_query(LawyerRequestStates.waiting_format, F.data.startswith("lreq_fmt:"))
+async def handle_format(callback: CallbackQuery, state: FSMContext, user: User | None = None) -> None:
+    await callback.answer()
+    visit = (callback.data or "").split(":", 1)[1]
+    if visit not in VISIT_LABELS or not isinstance(callback.message, Message):
+        return
+    lang = _lang(user)
+    await state.update_data(visit=visit)
+    await state.set_state(LawyerRequestStates.waiting_summary)
+    await callback.message.edit_text(f"{tr('ask_format', lang)}\n<b>{VISIT_LABELS[visit][lang]}</b>")
+    await callback.message.answer(tr("ask_summary", lang))
+
+
+@router.callback_query(
+    StateFilter(LawyerRequestStates.waiting_format, LawyerRequestStates.waiting_summary),
+    F.data == "lreq:region",
+)
 async def handle_change_region(callback: CallbackQuery, state: FSMContext, user: User | None = None) -> None:
     await callback.answer()
     if isinstance(callback.message, Message):
@@ -263,10 +310,8 @@ async def handle_region(
         return
     region = regions[int(raw)]
     await remember_region(session, user, REGIONS["uz"][int(raw)])
-    await state.update_data(region=region, parts=[], attachments=[])
-    await state.set_state(LawyerRequestStates.waiting_summary)
     await callback.message.edit_text(f"{tr('ask_region', lang)}\n<b>{html.escape(region)}</b>")
-    await callback.message.answer(tr("ask_summary", lang))
+    await after_region(callback.message, state, lang, int(raw))
 
 
 @router.message(LawyerRequestStates.waiting_summary)
@@ -349,8 +394,10 @@ async def handle_contact_time(
     summary = "\n\n".join(str(p) for p in data.get("parts") or [])[:MAX_SUMMARY]
     attachments = [(str(k), str(f)) for k, f in data.get("attachments") or []]
     region = str(data.get("region") or "—")
+    visit = "office" if data.get("visit") == "office" else "phone"
     await sync_catalog(session)
-    service = pick_request_service(await PaymentService.get_active_services(session), region)
+    services = await PaymentService.get_active_services(session)
+    service = pick_request_service(services, region, office=visit == "office")
     price = PaymentService.format_service_price(service.price) if service else None
     try:
         request = await LawyerRequestService.create(
@@ -358,7 +405,8 @@ async def handle_contact_time(
             user_id=user.id,
             region=region,
             summary=summary,
-            contact_time=options[int(raw)],
+            # the visit format rides in contact_time so every place that shows it (card, CRM) shows both
+            contact_time=f"{VISIT_LABELS[visit][lang]} · {options[int(raw)]}",
             attachments=attachments,
         )
         await deliver_to_staff(bot, session, request, user, price)

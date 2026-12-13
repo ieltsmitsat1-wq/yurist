@@ -186,7 +186,7 @@ async def test_request_submit_creates_and_delivers(db: AsyncSession) -> None:
 
     assert await state.get_state() is None
     requests = await LawyerRequestService.list_recent(db)
-    assert len(requests) == 1 and requests[0].contact_time == "📅 Ertaga"
+    assert len(requests) == 1 and requests[0].contact_time == "📞 Telefon orqali · 📅 Ertaga"
     card = bot.send_message.call_args.kwargs["text"]
     assert "Ali &lt;Valiyev&gt;" in card  # client data is HTML-escaped
     assert "Qarz masalasi" in card
@@ -231,6 +231,59 @@ async def test_request_submit_offers_payment_with_sheet_price(db: AsyncSession) 
     reply = callback.message.answer.call_args
     assert "110 000" in reply[0][0]
     assert reply.kwargs["reply_markup"].inline_keyboard[0][0].callback_data == f"pay_p2p:{paid.id}"
+
+
+@pytest.mark.asyncio
+async def test_office_visit_offered_only_in_office_regions() -> None:
+    from app.bot.handlers.public import lawyer_request as lr
+
+    for region, asks in (("Namangan", True), ("Toshkent shahri", True), ("Buxoro", False)):
+        state = _state()
+        message = MagicMock(spec=Message)
+        message.answer = AsyncMock()
+        await lr.after_region(message, state, "uz", lr.REGIONS["uz"].index(region))
+        expected = LawyerRequestStates.waiting_format if asks else LawyerRequestStates.waiting_summary
+        assert await state.get_state() == expected.state, region
+        assert (await state.get_data())["visit"] == "phone"  # the default until the client picks
+        kb = message.answer.call_args.kwargs.get("reply_markup")
+        if asks:
+            assert [r[0].callback_data for r in kb.inline_keyboard] == ["lreq_fmt:phone", "lreq_fmt:office"]
+
+
+@pytest.mark.asyncio
+async def test_office_request_charges_office_price(db: AsyncSession) -> None:
+    from app.bot.handlers.public import lawyer_request as lr
+    from app.db.models.service import Service
+
+    user = await _db_user(db)
+    phone = Service(title_uz="Telefon orqali konsultatsiya", title_ru="Tel", price="110 000", service_type="sheet")
+    office = Service(title_uz="Ofisda konsultatsiya", title_ru="Офис", price="300 000", service_type="sheet")
+    db.add_all([phone, office])
+    await db.commit()
+    state = _state()
+    await state.set_state(LawyerRequestStates.waiting_contact_time)
+    await state.update_data(region="Namangan", visit="office", parts=["Uy masalasi"], attachments=[])
+
+    callback = MagicMock()
+    callback.data = "lreq_time:1"
+    callback.answer = AsyncMock()
+    callback.message = MagicMock(spec=Message)
+    callback.message.answer = AsyncMock()
+    callback.message.edit_reply_markup = AsyncMock()
+    bot = MagicMock()
+    bot.send_message = AsyncMock()
+    org = MagicMock(working_hours="kelishuv bo'yicha")
+
+    with (
+        patch.object(lr, "staff_chat_ids", AsyncMock(return_value=[-100500])),
+        patch.object(lr.OrgSettingsService, "get_settings", AsyncMock(return_value=org)),
+    ):
+        await lr.handle_contact_time(callback, state, db, bot, user=user)
+
+    card = bot.send_message.call_args.kwargs["text"]
+    assert "🏢 Ofisga tashrif" in card and "300 000" in card
+    reply = callback.message.answer.call_args
+    assert reply.kwargs["reply_markup"].inline_keyboard[0][0].callback_data == f"pay_p2p:{office.id}"
 
 
 @pytest.mark.asyncio

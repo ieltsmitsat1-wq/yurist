@@ -32,11 +32,17 @@ def is_phone_service(service: Service) -> bool:
     return not is_office_service(service) and any(m in title for m in _PHONE_MARKERS)
 
 
-def pick_request_service(services: Sequence[Service], region: str) -> Service | None:
+def pick_request_service(services: Sequence[Service], region: str, office: bool = False) -> Service | None:
     """Paid service for "Huquqshunosga murojaat": a sheet row named "...murojaat...", else the phone
-    consultation. A row for the client's region wins over a row without a region."""
-    candidates = [s for s in services if "murojaat" in _title(s).lower()]
-    candidates = candidates or [s for s in services if is_phone_service(s)]
+    (or, with ``office``, the office) consultation. Office rows are kept apart from phone rows.
+    A row for the client's region wins over a row without a region."""
+    murojaat = [s for s in services if "murojaat" in _title(s).lower()]
+    if office:
+        candidates = [s for s in murojaat if is_office_service(s)]
+        candidates = candidates or [s for s in services if is_office_service(s)]
+    else:
+        candidates = [s for s in murojaat if not is_office_service(s)]
+        candidates = candidates or [s for s in services if is_phone_service(s)]
     key = region.split()[0].lower() if region.strip() else ""
     regional = [s for s in candidates if key and key in s.title_uz.lower().rsplit(" — ", 1)[-1]]
     general = [s for s in candidates if " — " not in s.title_uz]
