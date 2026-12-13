@@ -595,12 +595,6 @@ export const deleteDocTemplate = async (id: number): Promise<void> => {
   await fetchApi<{ ok: boolean }>(`/doc-templates/${id}`, { method: "DELETE" });
 };
 
-// Mandatory Subscription Channels & Groups
-export interface MandatoryChannel {
-  id: number;
-  title: string;
-  chat_id: string;
-  url: string;
 // Upload a .docx/.pdf/.txt sample and get its text back for the template body.
 export async function extractDocTemplateText(file: File): Promise<string> {
   const token = getSavedToken() || ADMIN_KEY;
@@ -616,6 +610,12 @@ export async function extractDocTemplateText(file: File): Promise<string> {
   return data.text as string;
 }
 
+// Mandatory Subscription Channels & Groups
+export interface MandatoryChannel {
+  id: number;
+  title: string;
+  chat_id: string;
+  url: string;
   order: number;
   is_active: boolean;
   created_at?: string;
