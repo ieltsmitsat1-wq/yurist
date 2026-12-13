@@ -1,10 +1,12 @@
 """Fail-closed checks added after the security review."""
 
 from collections.abc import AsyncGenerator
+from typing import cast
 from unittest.mock import patch
 
 import pytest
 from httpx import ASGITransport, AsyncClient
+from sqlalchemy import Table
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.pool import StaticPool
 
@@ -21,6 +23,7 @@ engine = create_async_engine(
     connect_args={"check_same_thread": False},
     poolclass=StaticPool,
 )
+_ADMIN_TABLE = cast(Table, AdminCredential.__table__)
 SessionLocal = async_sessionmaker(bind=engine, class_=AsyncSession, expire_on_commit=False)
 
 
@@ -32,13 +35,13 @@ async def _db() -> AsyncGenerator[AsyncSession, None]:
 @pytest.fixture
 async def client() -> AsyncGenerator[AsyncClient, None]:
     async with engine.begin() as conn:
-        await conn.run_sync(Base.metadata.create_all, tables=[AdminCredential.__table__])
+        await conn.run_sync(Base.metadata.create_all, tables=[_ADMIN_TABLE])
     app = create_app()
     app.dependency_overrides[get_db_session] = _db
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c:
         yield c
     async with engine.begin() as conn:
-        await conn.run_sync(Base.metadata.drop_all, tables=[AdminCredential.__table__])
+        await conn.run_sync(Base.metadata.drop_all, tables=[_ADMIN_TABLE])
 
 
 # --- deployed-server detection ---------------------------------------------------

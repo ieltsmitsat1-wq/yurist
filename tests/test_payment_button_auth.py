@@ -4,7 +4,7 @@ Any Telegram client can send arbitrary callback data for a message it can see, s
 must not be able to confirm its own payment or cancel someone else's from its private chat.
 """
 
-from collections.abc import AsyncGenerator
+from collections.abc import AsyncGenerator, Iterator
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -41,7 +41,7 @@ async def db() -> AsyncGenerator[AsyncSession, None]:
 
 
 @pytest.fixture(autouse=True)
-def staff_config() -> AsyncGenerator[None, None]:
+def staff_config() -> Iterator[None]:
     org = OrgSettings(office_address="Toshkent", contact_phone="+998901234567", working_hours="09:00 - 18:00")
     with (
         patch.object(settings, "LAWYER_TELEGRAM_ID", LAWYER_ID),
