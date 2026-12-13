@@ -76,6 +76,8 @@ async def init_database() -> None:
             ("inquiries", "detected_category", "VARCHAR(100)"),
             ("chat_messages", "channel", "VARCHAR(50) DEFAULT 'telegram'"),
             ("chat_messages", "instagram_message_id", "VARCHAR(255)"),
+            ("doc_templates", "file_name", "VARCHAR(255)"),
+            ("doc_templates", "file_data", "BYTEA" if "postgres" in settings.DATABASE_URL else "BLOB"),
         ]
         for tbl, col, col_def in extra_columns:
             try:

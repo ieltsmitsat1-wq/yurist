@@ -116,8 +116,14 @@ async def cb_templates(callback: CallbackQuery, session: AsyncSession, user: Use
         if template is not None:
             await callback.answer()
             _, title, body = template.localized(lang)
+            original = await DocTemplateService.file_data(session, template.id) if template.file_name else None
+            document = (
+                BufferedInputFile(original, filename=template.file_name or safe_filename(title))
+                if original
+                else BufferedInputFile(build_docx(title, body), filename=safe_filename(title))
+            )
             await message.answer_document(
-                BufferedInputFile(build_docx(title, body), filename=safe_filename(title)),
+                document,
                 caption=TEXTS["caption"][lang].format(title=html.escape(title)),
                 reply_markup=template_kb(templates, template, lang),
             )

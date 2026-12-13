@@ -582,9 +582,10 @@ export interface DocTemplate {
   body_ru: string | null;
   order: number;
   is_active: boolean;
+  file_name: string | null;
 }
 
-export type DocTemplateInput = Omit<DocTemplate, "id">;
+export type DocTemplateInput = Omit<DocTemplate, "id" | "file_name">;
 
 export const getDocTemplates = () => fetchApi<DocTemplate[]>("/doc-templates");
 export const createDocTemplate = (data: DocTemplateInput) =>
@@ -597,17 +598,42 @@ export const deleteDocTemplate = async (id: number): Promise<void> => {
 
 // Upload a .docx/.pdf/.txt sample and get its text back for the template body.
 export async function extractDocTemplateText(file: File): Promise<string> {
-  const token = getSavedToken() || ADMIN_KEY;
   const body = new FormData();
   body.append("file", file);
-  const res = await fetch(`${API_BASE}/doc-templates/extract`, {
+  return (await postForm<{ text: string }>("/doc-templates/extract", body)).text;
+}
+
+async function postForm<T>(endpoint: string, body: FormData): Promise<T> {
+  const token = getSavedToken() || ADMIN_KEY;
+  const res = await fetch(`${API_BASE}${endpoint}`, {
     method: "POST",
     headers: token ? { "X-Admin-Key": token, Authorization: `Bearer ${token}` } : {},
     body,
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.detail || `Yuklash xatosi: ${res.status}`);
-  return data.text as string;
+  return data as T;
+}
+
+// The original .docx/.pdf the bot sends as-is for this template.
+export function attachDocTemplateFile(id: number, file: File): Promise<DocTemplate> {
+  const body = new FormData();
+  body.append("file", file);
+  return postForm<DocTemplate>(`/doc-templates/${id}/file`, body);
+}
+
+export const removeDocTemplateFile = (id: number) =>
+  fetchApi<DocTemplate>(`/doc-templates/${id}/file`, { method: "DELETE" });
+
+// One template per file; blank category = guessed from the file name.
+export function bulkUploadDocTemplates(
+  files: File[],
+  category: string
+): Promise<{ created: string[]; skipped: string[]; failed: string[] }> {
+  const body = new FormData();
+  files.forEach((f) => body.append("files", f));
+  if (category.trim()) body.append("category", category.trim());
+  return postForm(`/doc-templates/bulk`, body);
 }
 
 // Mandatory Subscription Channels & Groups

@@ -2,8 +2,8 @@
 
 from typing import Any
 
-from sqlalchemy import Boolean, Integer, String, Text
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy import Boolean, Integer, LargeBinary, String, Text
+from sqlalchemy.orm import Mapped, deferred, mapped_column
 
 from app.db.base import PK_BIGINT, Base, TimestampMixin
 
@@ -27,6 +27,9 @@ class DocTemplate(Base, TimestampMixin):
     body_ru: Mapped[str | None] = mapped_column(Text, nullable=True)
     order: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    # The admin's original file, sent as-is instead of a DOCX rebuilt from the body text.
+    file_name: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    file_data: Mapped[bytes | None] = deferred(mapped_column(LargeBinary, nullable=True))
 
     def localized(self, lang: str) -> tuple[str, str, str]:
         """(category, title, body) in the user's language, Uzbek where Russian is missing."""

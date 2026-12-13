@@ -2,10 +2,13 @@
 
 import { useEffect, useState } from "react";
 import {
+  attachDocTemplateFile,
+  bulkUploadDocTemplates,
   createDocTemplate,
   deleteDocTemplate,
   extractDocTemplateText,
   getDocTemplates,
+  removeDocTemplateFile,
   updateDocTemplate,
   type DocTemplate,
   type DocTemplateInput,
@@ -33,6 +36,34 @@ export default function TemplatesPage() {
   const [error, setError] = useState<string | null>(null);
   const [form, setForm] = useState(EMPTY_FORM);
   const [uploading, setUploading] = useState<"body_uz" | "body_ru" | null>(null);
+  // original file the bot sends: existing name, a new File to upload on save, or none
+  const [attached, setAttached] = useState<File | string | null>(null);
+  const [bulkBusy, setBulkBusy] = useState(false);
+
+  async function handleBulk(e: React.ChangeEvent<HTMLInputElement>) {
+    const files = Array.from(e.target.files || []);
+    e.target.value = "";
+    if (!files.length) return;
+    const category = prompt(
+      `${files.length} ta fayl. Soha nomi (bo'sh qoldirsangiz har bir fayl nomidan taxminan aniqlanadi):`,
+      ""
+    );
+    if (category === null) return;
+    setBulkBusy(true);
+    try {
+      const res = await bulkUploadDocTemplates(files, category);
+      alert(
+        `Qo'shildi: ${res.created.length}` +
+          (res.skipped.length ? `\nO'tkazib yuborildi (takror): ${res.skipped.join(", ")}` : "") +
+          (res.failed.length ? `\nO'qib bo'lmadi:\n${res.failed.join("\n")}` : "")
+      );
+      load();
+    } catch (err) {
+      alert(err instanceof Error ? err.message : "Yuklashda xatolik yuz berdi");
+    } finally {
+      setBulkBusy(false);
+    }
+  }
 
   async function handleUpload(field: "body_uz" | "body_ru", e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -47,6 +78,8 @@ export default function TemplatesPage() {
         [field]: text,
         title_uz: field === "body_uz" && !f.title_uz ? file.name.replace(/\.[^.]+$/, "") : f.title_uz,
       }));
+      // the Uzbek sample itself is what the bot sends; .txt has no layout worth keeping
+      if (field === "body_uz" && /\.(docx|pdf)$/i.test(file.name)) setAttached(file);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Faylni o'qib bo'lmadi");
     } finally {
@@ -84,6 +117,7 @@ export default function TemplatesPage() {
     setEditId(null);
     setError(null);
     setForm(EMPTY_FORM);
+    setAttached(null);
     setShowModal(true);
   }
 
@@ -100,6 +134,7 @@ export default function TemplatesPage() {
       order: t.order.toString(),
       is_active: t.is_active,
     });
+    setAttached(t.file_name);
     setShowModal(true);
   }
 
@@ -118,8 +153,9 @@ export default function TemplatesPage() {
       is_active: form.is_active,
     };
     try {
-      if (editId) await updateDocTemplate(editId, payload);
-      else await createDocTemplate(payload);
+      const saved = editId ? await updateDocTemplate(editId, payload) : await createDocTemplate(payload);
+      if (attached instanceof File) await attachDocTemplateFile(saved.id, attached);
+      else if (!attached && saved.file_name) await removeDocTemplateFile(saved.id);
       setShowModal(false);
       load();
     } catch (err) {
@@ -149,16 +185,29 @@ export default function TemplatesPage() {
             <span>📄</span> Ariza namunalari
           </h1>
           <p className="text-xs text-slate-500 mt-0.5">
-            Botda bepul DOCX bo&apos;lib yuklanadi, ostida &quot;Yurist tayyorlab bersin&quot; (pullik) tugmasi chiqadi.
+            Yuklangan asl fayl (.docx/.pdf) botda o&apos;zgarishsiz yuboriladi, fayl bo&apos;lmasa matndan DOCX yasaladi; ostida &quot;Yurist tayyorlab bersin&quot; (pullik) tugmasi chiqadi.
             Bo&apos;limni mijozlarga Sozlamalar → Bot menyulari orqali yoqing.
           </p>
         </div>
-        <button
-          onClick={openAdd}
-          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-blue-600 text-white rounded-xl text-sm font-semibold hover:bg-blue-700 shadow-sm"
-        >
-          <span>➕</span> Yangi namuna
-        </button>
+        <div className="flex gap-2">
+          <label className="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-white border border-slate-300 text-slate-700 rounded-xl text-sm font-semibold hover:bg-slate-50 shadow-sm cursor-pointer">
+            <span>📥</span> {bulkBusy ? "Yuklanmoqda..." : "Ko'plab yuklash (.docx, .pdf)"}
+            <input
+              type="file"
+              multiple
+              accept=".docx,.pdf"
+              className="sr-only"
+              disabled={bulkBusy}
+              onChange={handleBulk}
+            />
+          </label>
+          <button
+            onClick={openAdd}
+            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-blue-600 text-white rounded-xl text-sm font-semibold hover:bg-blue-700 shadow-sm"
+          >
+            <span>➕</span> Yangi namuna
+          </button>
+        </div>
       </div>
 
       {loading ? (
@@ -183,6 +232,11 @@ export default function TemplatesPage() {
                     <div className="min-w-0">
                       <div className="font-semibold text-sm text-slate-900">
                         {t.title_uz}
+                        {t.file_name && (
+                          <span className="ml-2 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-blue-50 text-blue-600">
+                            📎 {t.file_name.split(".").pop()}
+                          </span>
+                        )}
                         {!t.is_active && (
                           <span className="ml-2 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-500">
                             Faol emas
@@ -285,6 +339,19 @@ export default function TemplatesPage() {
               <div className="block text-xs font-medium text-slate-700">
                 Matn (o&apos;zbekcha) * — bo&apos;sh qator yangi xatboshi; to&apos;ldiriladigan joylarni [qavs] ichida yozing
                 {uploadButton("body_uz")}
+                {attached && (
+                  <span className="ml-2 inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 bg-emerald-50 rounded-lg">
+                    Botda shu fayl yuboriladi: {typeof attached === "string" ? attached : attached.name}
+                    <button
+                      type="button"
+                      onClick={() => setAttached(null)}
+                      aria-label="Faylni olib tashlash"
+                      className="ml-1 text-emerald-700 hover:text-red-600"
+                    >
+                      ✕
+                    </button>
+                  </span>
+                )}
                 <textarea
                   aria-label="Matn (o'zbekcha)"
                   required

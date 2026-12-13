@@ -10,7 +10,7 @@ from app.api.v1.doc_templates import DocTemplateIn, _clean
 from app.bot.handlers.public.templates import category_view, home_view, template_kb
 from app.db.base import Base
 from app.db.models.doc_template import DocTemplate
-from app.services.doc_template_service import DocTemplateService
+from app.services.doc_template_service import DocTemplateService, guess_category
 
 engine = create_async_engine("sqlite+aiosqlite:///:memory:", echo=False)
 SessionLocal = async_sessionmaker(bind=engine, class_=AsyncSession, expire_on_commit=False)
@@ -92,6 +92,75 @@ def test_extract_endpoint_reads_docx_and_rejects_unknown_format() -> None:
 
     bad = client.post("/doc-templates/extract", files={"file": ("rasm.png", b"x")})
     assert bad.status_code == 400
+
+
+def test_guess_category_from_title() -> None:
+    assert guess_category("Aliment qat'iy summada undirilishi to'g'risida ariza") == "Oila huquqi"
+    assert guess_category("Ishga tiklash to'g'risida ariza") == "Mehnat huquqi"
+    assert guess_category("Farzandlikka olish to'g'risida ariza") == "Oila huquqi"  # "olish" is not "ish"
+    assert guess_category("Vasiyatnomani haqiqiy emas deb topish arizasi") == "Meros"
+    assert guess_category("Vindikatsiya") == "Fuqarolik huquqi"
+    assert guess_category("Alimentlar undirish to'g'risida sud buyrug'ini chiqarish haqida ariza") == "Oila huquqi"
+
+
+async def test_bulk_upload_stores_originals_and_bot_reads_them(session: AsyncSession) -> None:
+    from fastapi import FastAPI
+    from httpx import ASGITransport, AsyncClient
+
+    from app.api.v1.doc_templates import router
+    from app.db.session import get_db_session
+
+    docx = _docx_bytes("Ariza", "[F.I.Sh.]")
+    app = FastAPI()
+    app.include_router(router)
+
+    async def _db() -> AsyncIterator[AsyncSession]:
+        yield session
+
+    app.dependency_overrides[get_db_session] = _db
+    client = AsyncClient(transport=ASGITransport(app=app), base_url="http://t")
+
+    res = await client.post(
+        "/doc-templates/bulk",
+        files=[
+            ("files", ("namunaIshga tiklash.docx", docx)),  # renamed copy, listed first
+            ("files", ("Ishga tiklash.docx", docx)),
+            ("files", ("Aliment.docx", _docx_bytes("Boshqa"))),
+            ("files", ("Buzuq.docx", b"not a zip")),
+            ("files", ("~$iment.docx", b"lock")),
+        ],
+    )
+    assert res.status_code == 200
+    body = res.json()
+    assert body["created"] == ["Ishga tiklash", "Aliment"]
+    assert body["skipped"] == ["namunaIshga tiklash.docx"]
+    assert [f.split(":")[0] for f in body["failed"]] == ["Buzuq.docx"]
+
+    templates = await DocTemplateService.list_active(session)
+    by_title = {t.title_uz: t for t in templates}
+    assert by_title["Ishga tiklash"].category_uz == "Mehnat huquqi"
+    assert by_title["Ishga tiklash"].file_name == "Ishga tiklash.docx"
+    assert await DocTemplateService.file_data(session, by_title["Ishga tiklash"].id) == docx
+
+    again = await client.post("/doc-templates/bulk", files=[("files", ("Aliment.docx", docx))])
+    assert again.json() == {"created": [], "skipped": ["Aliment.docx"], "failed": []}
+
+    tid = by_title["Aliment"].id
+    assert (await client.delete(f"/doc-templates/{tid}/file")).json()["file_name"] is None
+    assert await DocTemplateService.file_data(session, tid) is None
+    bad = await client.post(f"/doc-templates/{tid}/file", files={"file": ("ariza.txt", b"x")})
+    assert bad.status_code == 400
+
+
+def _docx_bytes(*paragraphs: str) -> bytes:
+    from docx import Document
+
+    doc = Document()
+    for p in paragraphs:
+        doc.add_paragraph(p)
+    buf = io.BytesIO()
+    doc.save(buf)
+    return buf.getvalue()
 
 
 def test_admin_payload_blank_russian_fields_become_null() -> None:
