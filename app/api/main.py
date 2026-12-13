@@ -6,7 +6,7 @@ from contextlib import asynccontextmanager
 
 from aiogram.types import InlineKeyboardMarkup
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
-from fastapi import Depends, FastAPI
+from fastapi import Depends, FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.v1.auth import router as auth_router
@@ -27,6 +27,9 @@ from app.api.v1.quiz import router as quiz_router
 from app.api.v1.services import router as services_router
 from app.api.v1.settings import router as settings_router
 from app.api.v1.transactions import router as transactions_router
+from app.api.v1.webapp import body_too_large
+from app.api.v1.webapp import page_router as webapp_page_router
+from app.api.v1.webapp import router as webapp_router
 from app.api.v1.webhook import router as webhook_router
 from app.bot.bot_instance import bot, dp
 from app.bot.main import setup_bot_dispatcher
@@ -180,6 +183,16 @@ def create_app() -> FastAPI:
         allow_headers=["*"],
     )
 
+    @app.middleware("http")
+    async def limit_webapp_body(request: Request, call_next):  # type: ignore[no-untyped-def]
+        # Mini App uploads are refused by size before their body is read
+        if request.method == "POST" and body_too_large(
+            request.url.path, request.headers.get("content-length")
+        ):
+            return Response(status_code=413, content='{"detail":"files_too_large"}',
+                            media_type="application/json")
+        return await call_next(request)
+
     admin_auth = [Depends(verify_admin_access)]
 
     # Include routers
@@ -187,6 +200,9 @@ def create_app() -> FastAPI:
     app.include_router(auth_router, prefix="/api/v1")
     app.include_router(webhook_router, prefix="/api/v1")
     app.include_router(instagram_router, prefix="/api/v1")
+    # Telegram Mini App: the page is public, its API checks Telegram's signed initData
+    app.include_router(webapp_page_router)
+    app.include_router(webapp_router, prefix="/api/v1")
     app.include_router(crm_router, prefix="/api/v1", dependencies=admin_auth)
     app.include_router(matters_router, prefix="/api/v1", dependencies=admin_auth)
     app.include_router(crm_pro_router, prefix="/api/v1", dependencies=admin_auth)

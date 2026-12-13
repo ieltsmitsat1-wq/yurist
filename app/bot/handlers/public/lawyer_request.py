@@ -2,17 +2,26 @@
 
 import html
 import logging
+from collections.abc import Sequence
 
 from aiogram import Bot, F, Router
 from aiogram.filters import Command, StateFilter
 from aiogram.fsm.context import FSMContext
-from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, Message
+from aiogram.types import (
+    BufferedInputFile,
+    CallbackQuery,
+    InlineKeyboardButton,
+    InlineKeyboardMarkup,
+    Message,
+    WebAppInfo,
+)
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.bot.handlers.public.drafting import transcribe_voice
 from app.bot.i18n import t
 from app.bot.keyboards.keyboards import MENU_LAWYER, payment_methods_kb, phone_request_kb
 from app.bot.states import LawyerRequestStates
+from app.core.config import settings
 from app.db.models.lawyer_request import (
     STATUS_ACCEPTED,
     STATUS_CALLED,
@@ -28,6 +37,7 @@ from app.services.lawyer_request_service import (
     Attachment,
     LawyerRequestService,
     decode_attachments,
+    encode_attachments,
     is_off_hours,
 )
 from app.services.org_settings_service import OrgSettingsService
@@ -41,6 +51,9 @@ router = Router(name="lawyer_request_router")
 
 MAX_SUMMARY = 3000
 MAX_ATTACHMENTS = 10
+WEBAPP_PATH = "/webapp/lawyer-request"
+
+Upload = tuple[str, bytes]  # (file name, content) of a file sent from the Mini App form
 
 REGIONS: dict[str, list[str]] = {
     "uz": [
@@ -69,6 +82,16 @@ CONTACT_TIMES: dict[str, list[str]] = {
 }
 
 TEXTS: dict[str, dict[str, str]] = {
+    "webapp_intro": {
+        "uz": "👤 <b>Huquqshunosga murojaat</b>\n\n"
+        "Formani oching: hudud, ish mazmuni, hujjatlar va aloqa vaqtini bir joyda to'ldirasiz. "
+        "Forma ochilmasa, «Chatda yozish»ni bosing.",
+        "ru": "👤 <b>Обращение к юристу</b>\n\n"
+        "Откройте форму: регион, суть дела, документы и время связи — в одном месте. "
+        "Если форма не открывается, нажмите «Написать в чате».",
+    },
+    "open_form": {"uz": "📝 Formani ochish", "ru": "📝 Открыть форму"},
+    "chat_instead": {"uz": "💬 Chatda yozish", "ru": "💬 Написать в чате"},
     "ask_region": {
         "uz": "👤 <b>Huquqshunosga murojaat</b>\n\n1/3. Qaysi hududdasiz?",
         "ru": "👤 <b>Обращение к юристу</b>\n\n1/3. В каком вы регионе?",
@@ -182,9 +205,11 @@ def staff_card_kb(request_id: int, status: str) -> InlineKeyboardMarkup | None:
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
-def format_staff_card(request: LawyerRequest, user: User, price: str | None = None) -> str:
+def format_staff_card(
+    request: LawyerRequest, user: User, price: str | None = None, extra_files: int = 0
+) -> str:
     name = html.escape(user.full_name or "Noma'lum")
-    files = len(decode_attachments(request.attachments))
+    files = len(decode_attachments(request.attachments)) + extra_files
     price_line = f"<b>Narx:</b> {html.escape(price)} — to'lov kutilmoqda\n" if price else ""
     return (
         f"👤 <b>YANGI MUROJAAT №{request.id}</b>\n\n"
@@ -215,11 +240,39 @@ async def is_staff(session: AsyncSession, telegram_id: int) -> bool:
 # --- client flow ------------------------------------------------------------
 
 
+def lawyer_webapp_url() -> str:
+    """Address of the Mini App request form, or "" when the server has no public https address."""
+    base = settings.webapp_base_url
+    return f"{base}{WEBAPP_PATH}" if base else ""
+
+
+def webapp_entry_kb(url: str, lang: str) -> InlineKeyboardMarkup:
+    """Open the form in the Mini App, or answer in the chat where Mini Apps do not open."""
+    return InlineKeyboardMarkup(
+        inline_keyboard=[
+            [InlineKeyboardButton(text=tr("open_form", lang), web_app=WebAppInfo(url=url))],
+            [InlineKeyboardButton(text=tr("chat_instead", lang), callback_data="lreq:chat")],
+        ]
+    )
+
+
 async def start_request(message: Message, state: FSMContext, user: User | None) -> None:
     lang = _lang(user)
     if not user or not user.phone_number:
         await message.answer(t("phone_required", lang), reply_markup=phone_request_kb(lang))
         return
+    url = lawyer_webapp_url()
+    # Telegram allows Mini App buttons in private chats only
+    if url and message.chat.type == "private":
+        await state.clear()
+        await message.answer(tr("webapp_intro", lang), reply_markup=webapp_entry_kb(url, lang))
+        return
+    await start_chat_flow(message, state, user)
+
+
+async def start_chat_flow(message: Message, state: FSMContext, user: User) -> None:
+    """The step-by-step request in the chat (also the fallback where Mini Apps do not open)."""
+    lang = _lang(user)
     await state.clear()
     saved = match_region(user.region, REGIONS["uz"])
     if saved is None:
@@ -296,6 +349,19 @@ async def handle_request_start_callback(
     await callback.answer()
     if isinstance(callback.message, Message):
         await start_request(callback.message, state, user)
+
+
+@router.callback_query(F.data == "lreq:chat")
+async def handle_chat_fallback(callback: CallbackQuery, state: FSMContext, user: User | None = None) -> None:
+    await callback.answer()
+    if not isinstance(callback.message, Message):
+        return
+    lang = _lang(user)
+    if not user or not user.phone_number:
+        await callback.message.answer(t("phone_required", lang), reply_markup=phone_request_kb(lang))
+        return
+    await callback.message.edit_reply_markup(reply_markup=None)
+    await start_chat_flow(callback.message, state, user)
 
 
 @router.callback_query(LawyerRequestStates.waiting_region, F.data.startswith("lreq_reg:"))
@@ -395,25 +461,60 @@ async def handle_contact_time(
     attachments = [(str(k), str(f)) for k, f in data.get("attachments") or []]
     region = str(data.get("region") or "—")
     visit = "office" if data.get("visit") == "office" else "phone"
-    await sync_catalog(session)
-    services = await PaymentService.get_active_services(session)
-    service = pick_request_service(services, region, office=visit == "office")
-    price = PaymentService.format_service_price(service.price) if service else None
     try:
-        request = await LawyerRequestService.create(
+        request, reply, keyboard = await submit_request(
+            bot,
             session,
-            user_id=user.id,
+            user,
+            lang=lang,
             region=region,
+            visit=visit,
+            contact_choice=options[int(raw)],
             summary=summary,
-            # the visit format rides in contact_time so every place that shows it (card, CRM) shows both
-            contact_time=f"{VISIT_LABELS[visit][lang]} · {options[int(raw)]}",
             attachments=attachments,
         )
-        await deliver_to_staff(bot, session, request, user, price)
     except Exception as e:  # noqa: BLE001
         logger.error("Lawyer request submission failed: %s", e)
         await callback.message.answer(tr("failed", lang))
         return
+
+    await callback.message.answer(reply, reply_markup=keyboard)
+    await log_request(session, user, request)
+
+
+async def submit_request(
+    bot: Bot,
+    session: AsyncSession,
+    user: User,
+    *,
+    lang: str,
+    region: str,
+    visit: str,
+    contact_choice: str,
+    summary: str,
+    attachments: Sequence[Attachment] = (),
+    uploads: Sequence[Upload] = (),
+) -> tuple[LawyerRequest, str, InlineKeyboardMarkup | None]:
+    """Save the request, send it to the lawyers and build the client's confirmation.
+
+    Shared by the chat flow and the Mini App form, so both make the same record and card.
+    Returns the request, the confirmation text and its payment buttons (if the service is paid).
+    """
+    visit = "office" if visit == "office" else "phone"
+    await sync_catalog(session)
+    services = await PaymentService.get_active_services(session)
+    service = pick_request_service(services, region, office=visit == "office")
+    price = PaymentService.format_service_price(service.price) if service else None
+    request = await LawyerRequestService.create(
+        session,
+        user_id=user.id,
+        region=region,
+        summary=summary[:MAX_SUMMARY],
+        # the visit format rides in contact_time so every place that shows it (card, CRM) shows both
+        contact_time=f"{VISIT_LABELS[visit][lang]} · {contact_choice}",
+        attachments=attachments,
+    )
+    await deliver_to_staff(bot, session, request, user, price, uploads=uploads)
 
     reply = tr("sent", lang, id=request.id)
     if service and price:
@@ -421,37 +522,70 @@ async def handle_contact_time(
     org = await OrgSettingsService.get_settings(session)
     if is_off_hours(org.working_hours):
         reply += tr("off_hours", lang, hours=html.escape(org.working_hours))
-    await callback.message.answer(reply, reply_markup=payment_methods_kb(service.id, lang) if service else None)
+    keyboard = payment_methods_kb(service.id, lang) if service else None
+    return request, reply, keyboard
+
+
+async def log_request(session: AsyncSession, user: User, request: LawyerRequest) -> None:
+    """Record the request in the client's chat history (CRM)."""
     await ChatService.log_message(
         session=session,
         user_id=user.id,
         telegram_id=user.telegram_id,
         sender_type="user",
-        text=f"👤 Huquqshunosga murojaat №{request.id}: {summary[:500]}",
+        text=f"👤 Huquqshunosga murojaat №{request.id}: {request.summary[:500]}",
     )
 
 
 async def deliver_to_staff(
-    bot: Bot, session: AsyncSession, request: LawyerRequest, user: User, price: str | None = None
+    bot: Bot,
+    session: AsyncSession,
+    request: LawyerRequest,
+    user: User,
+    price: str | None = None,
+    uploads: Sequence[Upload] = (),
 ) -> int:
-    """Send the request card (and attachments) to staff chats. Returns successful deliveries."""
-    card = format_staff_card(request, user, price)
+    """Send the request card (and attachments) to staff chats. Returns successful deliveries.
+
+    ``uploads`` are files sent from the Mini App: the first chat gets the bytes, the others get
+    Telegram's file id, and those ids are saved on the request like files sent in the chat.
+    """
+    card = format_staff_card(request, user, price, extra_files=len(uploads))
     keyboard = staff_card_kb(request.id, request.status)
+    caption = f"📎 Murojaat №{request.id}"
+    upload_ids: list[str | None] = [None] * len(uploads)
     delivered = 0
     for chat_id in await staff_chat_ids(session):
         try:
             await bot.send_message(chat_id=chat_id, text=card, reply_markup=keyboard)
             for kind, file_id in decode_attachments(request.attachments):
-                caption = f"📎 Murojaat №{request.id}"
                 if kind == "photo":
                     await bot.send_photo(chat_id=chat_id, photo=file_id, caption=caption)
                 else:
                     await bot.send_document(chat_id=chat_id, document=file_id, caption=caption)
+            for idx, (name, content) in enumerate(uploads):
+                known = upload_ids[idx]
+                document: str | BufferedInputFile = known or BufferedInputFile(content, filename=name)
+                sent = await bot.send_document(chat_id=chat_id, document=document, caption=caption)
+                new_id = getattr(getattr(sent, "document", None), "file_id", None)
+                if known is None and isinstance(new_id, str):
+                    upload_ids[idx] = new_id
             delivered += 1
         except Exception as e:  # noqa: BLE001
             logger.warning("Could not deliver lawyer request #%d to %s: %s", request.id, chat_id, e)
     if not delivered:
         logger.error("Lawyer request #%d was not delivered to any staff chat", request.id)
+    saved = [("document", file_id) for file_id in upload_ids if file_id]
+    if saved:
+        request.attachments = encode_attachments([*decode_attachments(request.attachments), *saved])
+        await session.commit()
+    if len(saved) < len(uploads):
+        logger.warning(
+            "Lawyer request #%d: %d of %d files not delivered",
+            request.id,
+            len(uploads) - len(saved),
+            len(uploads),
+        )
     return delivered
 
 
