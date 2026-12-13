@@ -66,6 +66,19 @@ class Settings(BaseSettings):
     PORT: int = 8000
     WEBHOOK_URL: str | None = None
     WEBHOOK_SECRET: str = Field(default="")
+    # Public https address of this web service, for Telegram Mini Apps (e.g. the lawyer request
+    # form). Empty: Railway's RAILWAY_PUBLIC_DOMAIN is used; neither set keeps the chat-only flow.
+    WEBAPP_URL: str = Field(default="")
+
+    @property
+    def webapp_base_url(self) -> str:
+        """https base address for Mini App pages, or "" when none is known."""
+        base = self.WEBAPP_URL.strip().rstrip("/")
+        if not base:
+            domain = os.environ.get("RAILWAY_PUBLIC_DOMAIN", "").strip().strip("/")
+            base = f"https://{domain}" if domain else ""
+        # Telegram opens Mini Apps only over https
+        return base if base.startswith("https://") else ""
 
     # Database & Redis
     DATABASE_URL: str = "postgresql+asyncpg://postgres:postgres@localhost:5432/yurist_db"
