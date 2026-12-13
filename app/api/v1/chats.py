@@ -27,9 +27,10 @@ class SendMessageRequest(BaseModel):
 async def list_dialogs(
     session: Annotated[AsyncSession, Depends(get_db_session)],
     limit: int = 50,
+    lead_status: str | None = None,
 ) -> list[dict[str, Any]]:
-    """List all dialog threads with latest message snippet, unread info, and client details."""
-    return await ChatService.get_dialogs_list(session=session, limit=limit)
+    """List dialog threads with latest message snippet and client details, optionally by lead status."""
+    return await ChatService.get_dialogs_list(session=session, limit=limit, lead_status=lead_status)
 
 
 @router.get("/{user_id}")

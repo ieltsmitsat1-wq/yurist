@@ -704,7 +704,8 @@ export interface ChatMessageItem {
   channel?: string | null;
 }
 
-export const getDialogs = () => fetchApi<Dialog[]>("/chats");
+export const getDialogs = (leadStatus = "") =>
+  fetchApi<Dialog[]>(leadStatus ? `/chats?lead_status=${encodeURIComponent(leadStatus)}` : "/chats");
 export const getMessages = (userId: number) => fetchApi<ChatMessageItem[]>(`/chats/${userId}`);
 export const getReceiptImageBlob = async (userId: number, messageId: number): Promise<Blob> => {
   const token = getSavedToken() || ADMIN_KEY;

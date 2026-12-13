@@ -79,6 +79,9 @@ export default function ChatsPage() {
   const [replyText, setReplyText] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
   const [platformFilter, setPlatformFilter] = useState<"all" | "telegram" | "instagram">("all");
+  // "" = every status; the ref lets the 5s poll read the current filter
+  const [statusFilter, setStatusFilter] = useState("");
+  const statusFilterRef = useRef("");
   const [profileName, setProfileName] = useState("");
   const [profilePhone, setProfilePhone] = useState("");
   const [profileStatus, setProfileStatus] = useState("new");
@@ -101,20 +104,30 @@ export default function ChatsPage() {
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   async function fetchDialogs() {
+    const status = statusFilterRef.current;
     try {
-      const data = await getDialogs();
-      setDialogs(data || []);
+      const data = await getDialogs(status);
+      if (status === statusFilterRef.current) setDialogs(data || []);
     } catch (error) {
       console.error("Failed to fetch dialogs:", error);
     } finally {
-      setLoadingDialogs(false);
+      if (status === statusFilterRef.current) setLoadingDialogs(false);
     }
   }
 
+  function changeStatusFilter(value: string) {
+    statusFilterRef.current = value;
+    setStatusFilter(value);
+    setLoadingDialogs(true);
+    void fetchDialogs();
+  }
+
   async function fetchDialogsSilently() {
+    const status = statusFilterRef.current;
     try {
-      const data = await getDialogs();
-      if (data) {
+      const data = await getDialogs(status);
+      // a poll started before the filter changed must not overwrite the new list
+      if (data && status === statusFilterRef.current) {
         setDialogs(data);
       }
     } catch (error) {
@@ -419,6 +432,23 @@ export default function ChatsPage() {
                 </button>
               ))}
             </div>
+            <select
+              value={statusFilter}
+              onChange={(event) => changeStatusFilter(event.target.value)}
+              aria-label="Mijoz holati bo'yicha filtr"
+              className={`mt-2.5 h-9 w-full rounded-lg border px-2.5 text-xs font-semibold ${
+                statusFilter
+                  ? "border-indigo-300 bg-indigo-50 text-indigo-700"
+                  : "border-slate-200 bg-white text-slate-700"
+              }`}
+            >
+              <option value="">Barcha holatlar</option>
+              {LEAD_STATUSES.map((status) => (
+                <option key={status.value} value={status.value}>
+                  {status.label}
+                </option>
+              ))}
+            </select>
         </div>
           <div className="flex-1 overflow-y-auto">
           {loadingDialogs ? (

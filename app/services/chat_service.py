@@ -209,10 +209,13 @@ class ChatService:
         cls,
         session: AsyncSession,
         limit: int = 50,
+        lead_status: str | None = None,
     ) -> list[dict[str, Any]]:
         """List all active dialog threads ordered by latest activity."""
         # 1. Fetch users ordered by their latest message or inquiry
         stmt_users = select(User).order_by(User.created_at.desc()).limit(limit)
+        if lead_status:
+            stmt_users = stmt_users.where(User.lead_status == lead_status)
         res_users = await session.execute(stmt_users)
         users = res_users.scalars().all()
 
