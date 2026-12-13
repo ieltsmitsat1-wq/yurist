@@ -33,6 +33,7 @@ from app.services.lawyer_request_service import (
 from app.services.org_settings_service import OrgSettingsService
 from app.services.payment_service import PaymentService
 from app.services.services_sheet import sync_catalog
+from app.services.user_profile import match_region, remember_region
 
 logger = logging.getLogger(__name__)
 
@@ -64,6 +65,7 @@ TEXTS: dict[str, dict[str, str]] = {
         "uz": "👤 <b>Huquqshunosga murojaat</b>\n\n1/3. Qaysi hududdasiz?",
         "ru": "👤 <b>Обращение к юристу</b>\n\n1/3. В каком вы регионе?",
     },
+    "change_region": {"uz": "✏️ Boshqa hudud", "ru": "✏️ Другой регион"},
     "ask_summary": {
         "uz": "2/3. Ishingizni qisqacha yozing yoki ovozli xabar yuboring. "
         "Hujjat yoki rasm bo'lsa, ularni ham yuboring.",
@@ -207,8 +209,31 @@ async def start_request(message: Message, state: FSMContext, user: User | None) 
         await message.answer(t("phone_required", lang), reply_markup=phone_request_kb(lang))
         return
     await state.clear()
+    saved = match_region(user.region, REGIONS["uz"])
+    if saved is None:
+        await ask_region(message, state, lang)
+        return
+    region = REGIONS[lang][saved]
+    await state.update_data(region=region, parts=[], attachments=[])
+    await state.set_state(LawyerRequestStates.waiting_summary)
+    change_kb = InlineKeyboardMarkup(
+        inline_keyboard=[[InlineKeyboardButton(text=tr("change_region", lang), callback_data="lreq:region")]]
+    )
+    await message.answer(f"{tr('ask_region', lang)}\n<b>{html.escape(region)}</b>", reply_markup=change_kb)
+    await message.answer(tr("ask_summary", lang))
+
+
+async def ask_region(message: Message, state: FSMContext, lang: str) -> None:
     await state.set_state(LawyerRequestStates.waiting_region)
     await message.answer(tr("ask_region", lang), reply_markup=_options_kb(REGIONS[lang], "lreq_reg", 2))
+
+
+@router.callback_query(LawyerRequestStates.waiting_summary, F.data == "lreq:region")
+async def handle_change_region(callback: CallbackQuery, state: FSMContext, user: User | None = None) -> None:
+    await callback.answer()
+    if isinstance(callback.message, Message):
+        await callback.message.edit_reply_markup(reply_markup=None)
+        await ask_region(callback.message, state, _lang(user))
 
 
 @router.message(F.chat.type == "private", Command("murojaat"))
@@ -227,7 +252,9 @@ async def handle_request_start_callback(
 
 
 @router.callback_query(LawyerRequestStates.waiting_region, F.data.startswith("lreq_reg:"))
-async def handle_region(callback: CallbackQuery, state: FSMContext, user: User | None = None) -> None:
+async def handle_region(
+    callback: CallbackQuery, state: FSMContext, session: AsyncSession, user: User | None = None
+) -> None:
     await callback.answer()
     lang = _lang(user)
     raw = (callback.data or "").split(":", 1)[1]
@@ -235,6 +262,7 @@ async def handle_region(callback: CallbackQuery, state: FSMContext, user: User |
     if not raw.isdigit() or int(raw) >= len(regions) or not isinstance(callback.message, Message):
         return
     region = regions[int(raw)]
+    await remember_region(session, user, REGIONS["uz"][int(raw)])
     await state.update_data(region=region, parts=[], attachments=[])
     await state.set_state(LawyerRequestStates.waiting_summary)
     await callback.message.edit_text(f"{tr('ask_region', lang)}\n<b>{html.escape(region)}</b>")

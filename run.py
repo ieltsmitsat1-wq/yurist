@@ -71,6 +71,7 @@ async def init_database() -> None:
             ("users", "instagram_id", "VARCHAR(100)"),
             ("users", "platform", "VARCHAR(50) DEFAULT 'telegram'"),
             ("users", "instagram_username", "VARCHAR(255)"),
+            ("users", "region", "VARCHAR(100)"),
             ("inquiries", "channel", "VARCHAR(50) DEFAULT 'telegram'"),
             ("inquiries", "detected_category", "VARCHAR(100)"),
             ("chat_messages", "channel", "VARCHAR(50) DEFAULT 'telegram'"),

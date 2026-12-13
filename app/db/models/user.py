@@ -34,6 +34,8 @@ class User(Base, TimestampMixin):
     instagram_username: Mapped[str | None] = mapped_column(String(255), nullable=True)
     full_name: Mapped[str | None] = mapped_column(String(255), nullable=True)
     phone_number: Mapped[str | None] = mapped_column(String(50), nullable=True, index=True)
+    # Last region the client picked, reused so the bot does not ask again
+    region: Mapped[str | None] = mapped_column(String(100), nullable=True)
     language: Mapped[str] = mapped_column(String(10), default="uz", nullable=False)
     lead_status: Mapped[str] = mapped_column(String(50), default="new", nullable=False)
     business_connection_id: Mapped[str | None] = mapped_column(String(255), nullable=True)

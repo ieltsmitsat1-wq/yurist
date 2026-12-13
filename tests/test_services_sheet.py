@@ -7,7 +7,7 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
-from app.bot.handlers.public.services import sheet_catalog_kb, sheet_region_kb
+from app.bot.handlers.public.services import saved_region_service, sheet_catalog_kb, sheet_region_kb
 from app.core.config import settings
 from app.db.base import Base
 from app.db.models.service import Service
@@ -127,9 +127,15 @@ async def test_catalog_groups_regions_behind_one_button(session: AsyncSession) -
     regions = sheet_region_kb(rows, services, 1, "uz")
     assert regions is not None
     assert [row[0].callback_data for row in regions.inline_keyboard] == [
-        f"buy_service:{by_title['Tergovda qatnashish — Toshkent']}",
-        f"buy_service:{by_title['Tergovda qatnashish — Namangan']}",
+        f"svc:r:{by_title['Tergovda qatnashish — Toshkent']}",
+        f"svc:r:{by_title['Tergovda qatnashish — Namangan']}",
         "back_to_services",
     ]
     assert [row[0].text for row in regions.inline_keyboard[:2]] == ["📍 Toshkent", "📍 Namangan"]
     assert sheet_region_kb(rows, services, 9, "uz") is None
+
+    # A saved region skips the region step; an unknown or ambiguous one does not.
+    picked = saved_region_service(rows, services, 1, "Namangan viloyati")
+    assert picked is not None and picked.title_uz == "Tergovda qatnashish — Namangan"
+    assert saved_region_service(rows, services, 1, "Xorazm") is None
+    assert saved_region_service(rows, services, 1, None) is None

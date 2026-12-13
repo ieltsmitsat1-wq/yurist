@@ -23,6 +23,7 @@ from app.services import services_sheet
 from app.services.consultation_offer import resolve_cta_service
 from app.services.payment_service import PaymentService
 from app.services.referral_service import ReferralService
+from app.services.user_profile import match_region, remember_region
 from app.services.user_service import UserService
 
 logger = logging.getLogger(__name__)
@@ -66,7 +67,7 @@ def sheet_region_kb(
         [
             InlineKeyboardButton(
                 text=f"📍 {r.region or '—'}",  # price shows only after the region is picked
-                callback_data=f"buy_service:{by_title[r.title].id}",
+                callback_data=f"svc:r:{by_title[r.title].id}",
             )
         ]
         for r in services_sheet.group_rows(rows, names[gi])
@@ -172,15 +173,39 @@ async def handle_back_to_services(
         await callback.message.edit_text(intro, reply_markup=kb)
 
 
-@router.callback_query(F.data.startswith("svc:g:"))
+def saved_region_service(
+    rows: list[services_sheet.SheetService], services: Sequence[Service], gi: int, saved: str | None
+) -> Service | None:
+    """The group's row for the client's saved region, if it is unambiguous."""
+    names = services_sheet.groups(rows)
+    if not 0 <= gi < len(names):
+        return None
+    by_title = {s.title_uz: s for s in services}
+    items = [r for r in services_sheet.group_rows(rows, names[gi]) if r.title in by_title]
+    picked = match_region(saved, [r.region for r in items])
+    return by_title[items[picked].title] if picked is not None else None
+
+
+@router.callback_query(F.data.startswith("svc:g:") | F.data.startswith("svc:all:"))
 async def handle_service_regions(
     callback: CallbackQuery, session: AsyncSession, user: User | None = None
 ) -> None:
-    """Region step for a sheet service whose price depends on the region."""
+    """Region step for a sheet service whose price depends on the region.
+
+    ``svc:g:`` uses the client's saved region when it matches a row; ``svc:all:`` always lists them.
+    """
     lang = user.language if user else "uz"
-    raw = (callback.data or "").removeprefix("svc:g:")
+    data = callback.data or ""
+    raw = data.removeprefix("svc:g:").removeprefix("svc:all:")
     rows = await services_sheet.sync_catalog(session)
     services = await PaymentService.get_active_services(session)
+    if raw.isdigit() and rows and data.startswith("svc:g:") and user:
+        service = saved_region_service(rows, services, int(raw), user.region)
+        if service:
+            other = "✏️ Boshqa viloyat" if lang == "uz" else "✏️ Другой регион"
+            extra = [InlineKeyboardButton(text=other, callback_data=f"svc:all:{raw}")]
+            await show_service(callback, service, lang, extra)
+            return
     kb = sheet_region_kb(rows, services, int(raw), lang) if raw.isdigit() and rows else None
     if kb is None or not isinstance(callback.message, Message):
         await callback.answer(
@@ -209,16 +234,39 @@ async def handle_buy_service(
     if not service:
         await callback.answer("Xizmat topilmadi", show_alert=True)
         return
+    await show_service(callback, service, user.language if user else "uz")
 
-    lang = user.language if user else "uz"
+
+@router.callback_query(F.data.startswith("svc:r:"))
+async def handle_region_service(
+    callback: CallbackQuery, session: AsyncSession, user: User | None = None
+) -> None:
+    """Client picked a region row: remember the region, then show that row's service."""
+    raw = (callback.data or "").removeprefix("svc:r:")
+    service = await PaymentService.get_service_by_id(session, int(raw)) if raw.isdigit() else None
+    if not service:
+        await callback.answer("Xizmat topilmadi", show_alert=True)
+        return
+    if " — " in service.title_uz:  # sheet rows are titled "<name> — <region>"
+        await remember_region(session, user, service.title_uz.rsplit(" — ", 1)[1])
+    await show_service(callback, service, user.language if user else "uz")
+
+
+async def show_service(
+    callback: CallbackQuery, service: Service, lang: str, extra_row: list[InlineKeyboardButton] | None = None
+) -> None:
+    """Service card with payment options; ``extra_row`` goes above them."""
     title = service.title_uz if lang == "uz" else service.title_ru
     desc = service.description_uz if lang == "uz" else service.description_ru
     price_fmt = PaymentService.format_service_price(service.price)
 
     text = format_service_details_text(title, desc, price_fmt, lang)
+    kb = payment_methods_kb(service.id, lang)
+    if extra_row:
+        kb.inline_keyboard.insert(0, extra_row)
     await callback.answer()
     if isinstance(callback.message, Message):
-        await callback.message.edit_text(text, reply_markup=payment_methods_kb(service.id, lang))
+        await callback.message.edit_text(text, reply_markup=kb)
 
 
 @router.callback_query(F.data.startswith("order_service:"))
