@@ -1,5 +1,6 @@
 """«🧮 Kalkulyatorlar»: aliment share (Oila kodeksi 99-modda), amount parsing and the flow."""
 
+from datetime import date
 from fractions import Fraction
 from unittest.mock import AsyncMock, MagicMock
 
@@ -60,6 +61,52 @@ async def test_aliment_flow_children_then_income() -> None:
     good.answer = AsyncMock()
     await calc.handle_aliment_income(good, state, user=user)
     assert "1 000 000 сум" in good.answer.call_args[0][0]
+    assert await state.get_state() is None
+
+
+def test_aliment_below_minimum_warns() -> None:
+    # 1 child, 1 000 000 income -> 250 000 per child, below 26.5% of 1 360 000 = 360 400
+    text = calc.aliment_result_text(1, 1_000_000, "uz")
+    assert "360 400 so'm" in text
+    assert "⚠️" in text
+    assert "⚠️" not in calc.aliment_result_text(1, 6_000_000, "uz")
+
+
+def test_penalty_is_one_tenth_percent_per_day() -> None:
+    text = calc.penalty_result_text(3_000_000, 90, "uz")
+    assert "270 000 so'm" in text  # 3 000 000 * 0.1% * 90
+    assert "3 270 000 so'm" in text
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [("15.03.2025", date(2025, 3, 15)), ("1/2/2024", date(2024, 2, 1)), ("31.02.2025", None), ("01.01.2030", None), ("vchera", None)],
+)
+def test_parse_date(text: str, expected: date | None) -> None:
+    assert calc.parse_date(text, date(2026, 12, 13)) == expected
+
+
+def test_claim_period_open_and_expired() -> None:
+    today = date(2026, 12, 13)
+    open_text = calc.claim_result_text(date(2025, 3, 15), today, "uz")
+    assert "15.03.2028" in open_text
+    assert "458 kun</b> qoldi" in open_text
+    assert "o'tgan" in calc.claim_result_text(date(2023, 12, 1), today, "uz")
+    assert calc.add_years(date(2024, 2, 29), 3) == date(2027, 2, 28)
+
+
+async def test_penalty_flow_debt_then_days() -> None:
+    state = FSMContext(storage=MemoryStorage(), key=StorageKey(bot_id=1, chat_id=11, user_id=11))
+    await state.set_state(calc.CalculatorStates.waiting_penalty_debt)
+    debt = MagicMock(text="1 000 000")
+    debt.answer = AsyncMock()
+    await calc.handle_penalty_debt(debt, state, user=None)
+    assert await state.get_state() == calc.CalculatorStates.waiting_penalty_days.state
+
+    days = MagicMock(text="10")
+    days.answer = AsyncMock()
+    await calc.handle_penalty_days(days, state, user=None)
+    assert "10 000 so'm" in days.answer.call_args[0][0]
     assert await state.get_state() is None
 
 

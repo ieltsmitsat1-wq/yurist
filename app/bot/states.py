@@ -14,6 +14,9 @@ class AnswerReviewStates(StatesGroup):
 
 class CalculatorStates(StatesGroup):
     waiting_aliment_income = State()
+    waiting_penalty_debt = State()
+    waiting_penalty_days = State()
+    waiting_claim_date = State()
 
 
 class CaseRoadmapStates(StatesGroup):
