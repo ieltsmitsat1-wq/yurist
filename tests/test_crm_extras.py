@@ -98,3 +98,16 @@ async def test_quick_replies_seed_and_crud(client: AsyncClient) -> None:
 
     assert (await client.delete(f"/api/v1/quick-replies/{created['id']}")).json() == {"ok": True}
     assert (await client.delete(f"/api/v1/quick-replies/{created['id']}")).status_code == 404
+
+
+async def test_inbox_profile_sets_free_questions(client: AsyncClient) -> None:
+    """The inbox card can top up a client's free questions; negative values are refused."""
+    lead_id = await _seed_lead()
+    res = await client.put(f"/api/v1/crm/leads/{lead_id}/profile", json={"free_questions_left": 5})
+    assert res.status_code == 200 and res.json()["free_questions_left"] == 5
+
+    bad = await client.put(f"/api/v1/crm/leads/{lead_id}/profile", json={"free_questions_left": -1})
+    assert bad.status_code == 422
+
+    dialogs = (await client.get("/api/v1/chats")).json()
+    assert any(d["user_id"] == lead_id and d["free_questions_left"] == 5 for d in dialogs)

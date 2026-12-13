@@ -5,7 +5,7 @@ from datetime import UTC, datetime
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -225,6 +225,7 @@ class LeadProfileUpdate(BaseModel):
     full_name: str | None = None
     phone_number: str | None = None
     lead_status: str | None = None
+    free_questions_left: int | None = Field(default=None, ge=0, le=1000)
 
 
 @router.get("/leads/{user_id}")
@@ -314,6 +315,8 @@ async def update_lead_profile(
         user.phone_number = payload.phone_number.strip() or None
     if payload.lead_status is not None:
         user.lead_status = payload.lead_status
+    if payload.free_questions_left is not None:
+        user.free_questions_left = payload.free_questions_left
 
     await session.commit()
     await session.refresh(user)
@@ -323,4 +326,5 @@ async def update_lead_profile(
         "full_name": user.full_name,
         "phone_number": user.phone_number,
         "lead_status": user.lead_status,
+        "free_questions_left": user.free_questions_left,
     }

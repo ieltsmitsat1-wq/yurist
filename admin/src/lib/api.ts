@@ -106,9 +106,15 @@ export const updateLeadStatus = (id: number, lead_status: string) =>
   });
 export const updateLeadProfile = (
   id: number,
-  data: { full_name?: string; phone_number?: string; lead_status?: string }
+  data: { full_name?: string; phone_number?: string; lead_status?: string; free_questions_left?: number }
 ) =>
-  fetchApi<{ ok: boolean; full_name: string | null; phone_number: string | null; lead_status: string }>(
+  fetchApi<{
+    ok: boolean;
+    full_name: string | null;
+    phone_number: string | null;
+    lead_status: string;
+    free_questions_left: number;
+  }>(
     `/crm/leads/${id}/profile`,
     {
       method: "PUT",
@@ -672,6 +678,7 @@ export interface Dialog {
   phone_number: string | null;
   language: string;
   lead_status: string;
+  free_questions_left?: number;
   last_message: string;
   last_sender: string;
   last_time: string | null;

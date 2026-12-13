@@ -82,6 +82,7 @@ export default function ChatsPage() {
   const [profileName, setProfileName] = useState("");
   const [profilePhone, setProfilePhone] = useState("");
   const [profileStatus, setProfileStatus] = useState("new");
+  const [profileFree, setProfileFree] = useState(0);
   // null = role not touched; the shown role then comes from the loaded access list
   const [roleDraft, setRoleDraft] = useState<RoleValue | null>(null);
   // Team roles from the access list, keyed by roleKey(): "ig:<instagram id>" or "tg:<telegram id>"
@@ -181,6 +182,7 @@ export default function ChatsPage() {
       setProfileName(dialog.full_name || "");
       setProfilePhone(dialog.phone_number || "");
       setProfileStatus(dialog.lead_status || "new");
+      setProfileFree(dialog.free_questions_left ?? 0);
       setRoleDraft(null);
     }
     setSelectedUserId(userId);
@@ -196,6 +198,7 @@ export default function ChatsPage() {
         full_name: profileName.trim(),
         phone_number: profilePhone.trim(),
         lead_status: profileStatus,
+        free_questions_left: profileFree,
       });
       const dialog = dialogs.find((d) => d.user_id === selectedUserId);
       const key = dialog ? roleKey(dialog) : null;
@@ -221,6 +224,7 @@ export default function ChatsPage() {
                 full_name: saved.full_name || "Mijoz",
                 phone_number: saved.phone_number,
                 lead_status: saved.lead_status,
+                free_questions_left: saved.free_questions_left,
               }
             : dialog
         )
@@ -695,6 +699,33 @@ export default function ChatsPage() {
                       </option>
                     ))}
                   </select>
+                </div>
+                <div>
+                  <span className="mb-1 block text-slate-400">Bepul savollar qoldi</span>
+                  <div className="flex items-center gap-1.5">
+                    <input
+                      type="number"
+                      min={0}
+                      max={1000}
+                      value={profileFree}
+                      onChange={(event) =>
+                        setProfileFree(Math.min(1000, Math.max(0, Math.floor(Number(event.target.value) || 0))))
+                      }
+                      aria-label="Bepul savollar qoldi"
+                      className="h-9 w-16 rounded-lg border border-slate-200 px-2 text-center font-semibold text-slate-800"
+                    />
+                    {[1, 3, 5].map((n) => (
+                      <button
+                        key={n}
+                        type="button"
+                        onClick={() => setProfileFree((value) => Math.min(1000, value + n))}
+                        className="h-9 flex-1 rounded-lg border border-slate-200 bg-slate-50 font-semibold text-slate-700 hover:bg-slate-100"
+                      >
+                        +{n}
+                      </button>
+                    ))}
+                  </div>
+                  <p className="mt-1 text-[10px] text-slate-400">«Saqlash» bosilganda yangilanadi</p>
                 </div>
                 <LeadAssignee key={selectedDialog.user_id} userId={selectedDialog.user_id} />
                 {selectedRoleKey && (
