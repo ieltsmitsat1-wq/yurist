@@ -85,6 +85,25 @@ def test_parse_plan_fenced_json_and_limit() -> None:
     assert len(plan.questions) == MAX_QUESTIONS
 
 
+def test_parse_plan_template_id_only_from_offered_ids() -> None:
+    assert parse_plan('{"title": "A", "template_id": 3}', "Ariza", {3, 4}).template_id == 3
+    assert parse_plan('{"title": "A", "template_id": 9}', "Ariza", {3, 4}).template_id is None
+    assert parse_plan('{"title": "A", "template_id": true}', "Ariza", {1}).template_id is None
+    assert parse_plan('{"title": "A", "template_id": 3}', "Ariza").template_id is None
+
+
+@pytest.mark.asyncio
+async def test_plan_offers_templates_and_draft_uses_sample() -> None:
+    llm = MagicMock()
+    llm.generate_plain = AsyncMock(return_value='{"title": "Aliment", "template_id": 5}')
+    service = LegalDraftingService(llm=llm)
+    plan = await service.plan_document("aliment kerak", "uz", templates={5: "Aliment undirish arizasi"})
+    assert plan.template_id == 5
+    assert "5: Aliment undirish arizasi" in llm.generate_plain.call_args.kwargs["prompt"]
+    await service.draft_document(plan, "so'rov", "javob", "uz", sample="Namuna matni")
+    assert "<sample>\nNamuna matni\n</sample>" in llm.generate_plain.call_args.kwargs["prompt"]
+
+
 def test_parse_plan_garbage_falls_back() -> None:
     plan = parse_plan("kechirasiz, tushunmadim", "Ariza")
     assert plan.title == "Ariza"
@@ -141,9 +160,11 @@ async def test_state_reset_middleware_clears_on_menu_button() -> None:
     state = _state()
     await state.set_state(FineStates.waiting_input)
     handler = AsyncMock(return_value="ok")
-    result = await StateResetMiddleware()(handler, _message("💬 Yuridik savol berish"), {"state": state})
+    data = {"state": state, "raw_state": FineStates.waiting_input.state}
+    result = await StateResetMiddleware()(handler, _message("📄 Ariza namunalari"), data)
     assert result == "ok"
     assert await state.get_state() is None
+    assert data["raw_state"] is None  # else the old state's handlers still catch the button
 
 
 @pytest.mark.asyncio
@@ -234,6 +255,7 @@ async def test_full_drafting_flow_sends_docx_and_saves() -> None:
 
     with (
         patch.object(drafting, "get_drafting_service", return_value=service),
+        patch.object(drafting.DocTemplateService, "list_active", AsyncMock(return_value=[])),
         patch.object(drafting, "legal_context", AsyncMock(return_value="")),
         patch.object(drafting, "_simulate_typing", AsyncMock()),
         patch.object(drafting.UserDocumentService, "save", AsyncMock()) as save,
@@ -346,6 +368,7 @@ async def test_pre_court_claim_flow_prefixes_request_and_sends_note() -> None:
     with (
         patch.object(drafting, "_check_preconditions", AsyncMock(return_value=True)),
         patch.object(drafting, "get_drafting_service", return_value=service),
+        patch.object(drafting.DocTemplateService, "list_active", AsyncMock(return_value=[])),
         patch.object(drafting, "legal_context", AsyncMock(return_value="")),
         patch.object(drafting, "_simulate_typing", AsyncMock()),
         patch.object(drafting.UserDocumentService, "save", AsyncMock()),

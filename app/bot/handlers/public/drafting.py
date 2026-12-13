@@ -21,12 +21,14 @@ from app.bot.handlers.public.inquiry import _check_preconditions, _simulate_typi
 from app.bot.keyboards.keyboards import MENU_DRAFT, cta_keyboard
 from app.bot.menu_sections import MENU_PRE_COURT
 from app.bot.states import DocumentDraftStates
+from app.db.models.doc_template import DocTemplate
 from app.db.models.user import User
 from app.db.models.user_document import DIRECTION_RECEIVED
 from app.services.ai.legal_drafting import DocumentPlan, LegalDraftingService
 from app.services.ai.rag import RAGService
 from app.services.ai.speech import SpeechService
 from app.services.chat_service import ChatService
+from app.services.doc_template_service import DocTemplateService
 from app.services.docx_builder import build_docx, safe_filename
 from app.services.user_document_service import UserDocumentService
 from app.services.user_service import UserService
@@ -237,15 +239,20 @@ async def handle_pre_court_entry(
 
 
 async def plan_and_ask(
-    message: Message, state: FSMContext, bot: Bot, user: User, request: str
+    message: Message, state: FSMContext, bot: Bot, user: User, request: str, session: AsyncSession
 ) -> DocumentPlan:
-    """Plan the document and ask the clarifying questions (if any)."""
+    """Plan the document (picking a matching admin template, if any) and ask the clarifying questions."""
     lang = user.language
     await message.answer(tr("planning", lang))
     await bot.send_chat_action(chat_id=message.chat.id, action="typing")
-    plan = await get_drafting_service().plan_document(request, lang)
+    templates = {t.id: t.localized(lang)[1] for t in await DocTemplateService.list_active(session)}
+    plan = await get_drafting_service().plan_document(request, lang, templates=templates)
     await state.update_data(
-        request=request, doc_type=plan.doc_type, title=plan.title, questions=plan.questions
+        request=request,
+        doc_type=plan.doc_type,
+        title=plan.title,
+        questions=plan.questions,
+        template_id=plan.template_id,
     )
     await state.set_state(DocumentDraftStates.waiting_answers)
     if plan.questions:
@@ -272,7 +279,7 @@ async def handle_draft_request(
         return
     prefix = str((await state.get_data()).get("request_prefix") or "")
     try:
-        plan = await plan_and_ask(message, state, bot, user, prefix + request)
+        plan = await plan_and_ask(message, state, bot, user, prefix + request, session)
     except Exception as e:  # noqa: BLE001
         logger.error("Document planning failed: %s", e)
         await state.clear()
@@ -341,8 +348,10 @@ async def finish_drafting(
     await _simulate_typing(bot, message.chat.id, duration=1.0)
     try:
         context = await legal_context(f"{plan.doc_type}. {request}", session)
+        template = await session.get(DocTemplate, data["template_id"]) if data.get("template_id") else None
+        sample = template.localized(lang)[2] if template and template.is_active else ""
         drafted = await get_drafting_service().draft_document(
-            plan, request, answers, lang, legal_context=context
+            plan, request, answers, lang, legal_context=context, sample=sample
         )
         file_name = safe_filename(drafted.title)
         await bot.send_chat_action(chat_id=message.chat.id, action="upload_document")

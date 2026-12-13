@@ -84,11 +84,30 @@ _FINE_ANALYSIS_SYSTEM = {
 }
 
 
+_TEMPLATE_PICK = {
+    "uz": (
+        "\n<templates> ichida tayyor namunalar ro'yxati bor (id: sarlavha). Mijozning holatiga mos "
+        'namuna bo\'lsa, JSON ga "template_id": <id> qo\'shing, mosi bo\'lmasa "template_id": null.'
+    ),
+    "ru": (
+        "\nВ <templates> список готовых образцов (id: заголовок). Если какой-то подходит к ситуации "
+        'клиента, добавьте в JSON "template_id": <id>, если нет — "template_id": null.'
+    ),
+}
+
+_SAMPLE_RULE = (
+    "Hujjatni <sample> namunasining tuzilishi va matni asosida tuzing, uni mijoz ma'lumotlari bilan "
+    "to'ldiring; ma'lumot yo'q joylarga [_____] qo'ying. / Составьте документ по структуре и тексту "
+    "образца <sample>, заполнив его данными клиента; где данных нет — [_____]."
+)
+
+
 @dataclass
 class DocumentPlan:
     doc_type: str
     title: str
     questions: list[str] = field(default_factory=list)
+    template_id: int | None = None
 
 
 @dataclass
@@ -113,8 +132,10 @@ def _extract_json(raw: str) -> dict[str, object] | None:
     return data if isinstance(data, dict) else None
 
 
-def parse_plan(raw: str, fallback_title: str) -> DocumentPlan:
+def parse_plan(raw: str, fallback_title: str, template_ids: set[int] | None = None) -> DocumentPlan:
     data = _extract_json(raw) or {}
+    picked = data.get("template_id")
+    template_id = picked if type(picked) is int and picked in (template_ids or set()) else None
     questions_raw = data.get("questions")
     questions = (
         [str(q).strip() for q in questions_raw if str(q).strip()][:MAX_QUESTIONS]
@@ -123,7 +144,10 @@ def parse_plan(raw: str, fallback_title: str) -> DocumentPlan:
     )
     title = str(data.get("title") or fallback_title).strip() or fallback_title
     return DocumentPlan(
-        doc_type=str(data.get("doc_type") or title).strip(), title=title, questions=questions
+        doc_type=str(data.get("doc_type") or title).strip(),
+        title=title,
+        questions=questions,
+        template_id=template_id,
     )
 
 
@@ -142,16 +166,20 @@ class LegalDraftingService:
     def __init__(self, llm: LLMService | None = None) -> None:
         self.llm = llm or LLMService()
 
-    async def plan_document(self, request: str, language: str) -> DocumentPlan:
+    async def plan_document(
+        self, request: str, language: str, templates: dict[int, str] | None = None
+    ) -> DocumentPlan:
+        """Plan the document; ``templates`` (id -> title) lets the model pick a matching sample."""
         lang = _lang(language)
         fallback = "Ariza" if lang == "uz" else "Заявление"
-        safe_request = PIIMasker.redact_financial(request)
-        raw = await self.llm.generate_plain(
-            prompt=f"<client_request>\n{safe_request}\n</client_request>",
-            system_instruction=_PLAN_SYSTEM[lang],
-            temperature=0.2,
-        )
-        return parse_plan(raw, fallback)
+        prompt = f"<client_request>\n{PIIMasker.redact_financial(request)}\n</client_request>"
+        system = _PLAN_SYSTEM[lang]
+        if templates:
+            listing = "\n".join(f"{tid}: {title}" for tid, title in templates.items())
+            prompt += f"\n\n<templates>\n{listing}\n</templates>"
+            system += _TEMPLATE_PICK[lang]
+        raw = await self.llm.generate_plain(prompt=prompt, system_instruction=system, temperature=0.2)
+        return parse_plan(raw, fallback, set(templates or {}))
 
     async def draft_document(
         self,
@@ -160,6 +188,7 @@ class LegalDraftingService:
         answers: str,
         language: str,
         legal_context: str = "",
+        sample: str = "",
     ) -> DraftedDocument:
         lang = _lang(language)
         parts = [
@@ -167,6 +196,8 @@ class LegalDraftingService:
             f"<client_request>\n{PIIMasker.redact_financial(request)}\n</client_request>",
             f"<client_answers>\n{answers or '-'}\n</client_answers>",
         ]
+        if sample:
+            parts += [_SAMPLE_RULE, f"<sample>\n{sample}\n</sample>"]
         if legal_context:
             parts.append(f"<legal_context>\n{legal_context}\n</legal_context>")
         raw = await self.llm.generate_plain(

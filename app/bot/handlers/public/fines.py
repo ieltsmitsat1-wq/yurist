@@ -206,7 +206,7 @@ async def handle_fine_complaint(
         else "Нужна жалоба на это постановление о штрафе. Данные штрафа:\n"
     )
     try:
-        plan = await plan_and_ask(callback.message, state, bot, user, prefix + fine_text)
+        plan = await plan_and_ask(callback.message, state, bot, user, prefix + fine_text, session)
     except Exception as e:  # noqa: BLE001
         logger.error("Complaint planning failed: %s", e)
         await state.clear()

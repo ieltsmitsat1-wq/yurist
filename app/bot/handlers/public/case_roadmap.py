@@ -186,7 +186,7 @@ async def handle_case_draft(
     if not await _check_preconditions(message, user, session=session):
         return
     try:
-        plan = await plan_and_ask(message, state, bot, user, request)
+        plan = await plan_and_ask(message, state, bot, user, request, session)
     except Exception as e:  # noqa: BLE001
         logger.error("Document planning from roadmap failed: %s", e)
         await state.clear()

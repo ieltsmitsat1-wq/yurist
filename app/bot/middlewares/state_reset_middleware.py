@@ -34,4 +34,5 @@ class StateResetMiddleware(BaseMiddleware):
             and await state.get_state() is not None
         ):
             await state.clear()
+            data["raw_state"] = None  # state filters read this, cached before the clear
         return await handler(event, data)
