@@ -71,36 +71,41 @@ class InstagramPersistenceService:
         user: User,
         phone_number: str,
     ) -> User:
-        """Save phone number, merge into an existing profile with that phone, then run CRM automation.
+        """Save phone number, then run CRM automation on this profile.
 
-        The CRM hook (stage → verified_lead, "call the client" task) runs on the profile that is
-        returned, so it lands on the primary lead rather than on a merged-away duplicate.
+        A phone number typed in a DM proves nothing about who owns it, so a matching profile is
+        never merged automatically: that would let anyone attach another client's CRM profile
+        (chats, cases, payments) to their own Instagram account. The match is only noted so the
+        team can merge the two by hand after checking.
         """
+        from app.services.crm_service import CrmService
         from app.services.lead_automation import on_phone_captured
 
         clean_phone = phone_number.strip()
         user.phone_number = clean_phone
 
-        # Check if another user profile exists with this exact phone number
         stmt = select(User).where(User.phone_number == clean_phone, User.id != user.id)
         res = await session.execute(stmt)
         existing_profile = res.scalars().first()
 
         if existing_profile is not None:
-            # Merge Instagram identity into primary profile
-            existing_profile.instagram_id = user.instagram_id
-            existing_profile.instagram_username = (
-                user.instagram_username or existing_profile.instagram_username
-            )
-            existing_profile.platform = "both"
             logger.info(
-                "Merged Instagram user %s into existing User profile %d via phone %s",
+                "Instagram user %s gave a phone that profile %d already has; not merging",
                 user.instagram_id,
                 existing_profile.id,
-                clean_phone,
             )
-            await on_phone_captured(session, existing_profile)
-            return existing_profile
+            try:
+                async with session.begin_nested():
+                    CrmService.add_note(
+                        session,
+                        user.id,
+                        f"Ehtimoliy dublikat: shu telefon raqami #{existing_profile.id} profilida ham bor. "
+                        "Bir odam ekanini tekshirib ko'ring.",
+                        "note",
+                        "Avtomatik",
+                    )
+            except Exception as e:  # noqa: BLE001
+                logger.error("Could not add duplicate note for user %s: %s", user.id, e)
 
         await on_phone_captured(session, user)
         return user

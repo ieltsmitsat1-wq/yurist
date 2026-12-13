@@ -1,9 +1,16 @@
 """Application configuration settings."""
 
+import os
 from typing import Any
 
 from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+# Values that are public in this repository and must never protect a deployed server.
+DEFAULT_ADMIN_PASSWORD = "admin123"
+DEFAULT_ADMIN_SESSION_SECRET = "yurist_super_secure_session_secret_key_2026"
+DEFAULT_INSTAGRAM_VERIFY_TOKEN = "yurist_instagram_verify_token"
+_HOSTING_ENV_MARKERS = ("RAILWAY_ENVIRONMENT_NAME", "RAILWAY_ENVIRONMENT", "RAILWAY_PROJECT_ID")
 
 
 class Settings(BaseSettings):
@@ -46,8 +53,12 @@ class Settings(BaseSettings):
 
     # Admin Web Authentication
     ADMIN_USERNAME: str = Field(default="admin")
-    ADMIN_PASSWORD: str = Field(default="admin123")
-    ADMIN_SESSION_SECRET: str = Field(default="yurist_super_secure_session_secret_key_2026")
+    # The defaults only serve local development: a deployed server refuses them (see
+    # is_production, app.core.security and app.api.v1.auth).
+    ADMIN_PASSWORD: str = Field(default=DEFAULT_ADMIN_PASSWORD)
+    ADMIN_SESSION_SECRET: str = Field(default="")
+    # Comma separated origins allowed to call the API from a browser; "*" keeps any origin.
+    CORS_ALLOW_ORIGINS: str = Field(default="*")
     ADMIN_TOKEN_EXPIRE_DAYS: int = 7
 
     # Server & Webhook
@@ -106,9 +117,44 @@ class Settings(BaseSettings):
     INSTAGRAM_BUSINESS_ACCOUNT_ID: str = Field(default="")
     INSTAGRAM_ACCESS_TOKEN: str = Field(default="")
     INSTAGRAM_APP_SECRET: str = Field(default="")
-    INSTAGRAM_VERIFY_TOKEN: str = Field(default="yurist_instagram_verify_token")
+    INSTAGRAM_VERIFY_TOKEN: str = Field(default=DEFAULT_INSTAGRAM_VERIFY_TOKEN)
     INSTAGRAM_GRAPH_API_VERSION: str = "v21.0"
     INSTAGRAM_RATE_LIMIT_PER_HOUR: int = 750
+
+    @property
+    def is_production(self) -> bool:
+        """True on a deployed server: ENVIRONMENT=production, or running on Railway.
+
+        Security checks key off this, so a deploy that forgot ENVIRONMENT=production is still
+        protected instead of silently running with development shortcuts.
+        """
+        if self.ENVIRONMENT.strip().lower() == "production":
+            return True
+        return any(os.environ.get(name) for name in _HOSTING_ENV_MARKERS)
+
+    def production_config_problems(self) -> list[str]:
+        """Missing or public-default secrets that a deployed server needs, as fix-it lines."""
+        problems: list[str] = []
+        if self.ADMIN_SESSION_SECRET.strip() in ("", DEFAULT_ADMIN_SESSION_SECRET):
+            problems.append(
+                "ADMIN_SESSION_SECRET is not set: set a long random value in Railway Variables "
+                "(CRM logins last only until the next restart until you do)"
+            )
+        if self.ADMIN_PASSWORD.strip() in ("", DEFAULT_ADMIN_PASSWORD):
+            problems.append(
+                "ADMIN_PASSWORD is empty or the public default: set a strong one in Railway Variables "
+                "(the CRM login with it is refused until you do, unless a password was changed in the CRM)"
+            )
+        if not self.INSTAGRAM_APP_SECRET.strip() and self.INSTAGRAM_ACCESS_TOKEN.strip():
+            problems.append(
+                "INSTAGRAM_APP_SECRET is not set: Instagram webhooks are refused until you set it in Railway Variables"
+            )
+        if self.INSTAGRAM_VERIFY_TOKEN.strip() == DEFAULT_INSTAGRAM_VERIFY_TOKEN:
+            problems.append(
+                "INSTAGRAM_VERIFY_TOKEN is the public default: set your own value in Railway Variables "
+                "and in the Meta app before re-subscribing the webhook"
+            )
+        return problems
 
 
 

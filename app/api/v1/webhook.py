@@ -21,24 +21,23 @@ async def telegram_webhook(
     x_telegram_bot_api_secret_token: str | None = Header(default=None),
 ) -> dict[str, bool]:
     """Process incoming Telegram updates via Webhook."""
+    # The bot runs in polling mode (run.py), so this endpoint only serves a deploy that set
+    # WEBHOOK_URL together with WEBHOOK_SECRET. Without a secret every update is refused, in
+    # every environment: a known fallback secret would let anyone post fake updates.
     expected_secret = settings.WEBHOOK_SECRET
-    if not expected_secret and settings.ENVIRONMENT.lower() == "development":
-        expected_secret = "dev_webhook_secret_for_tests"
-
-    if expected_secret:
-        if not x_telegram_bot_api_secret_token or not hmac.compare_digest(
-            x_telegram_bot_api_secret_token, expected_secret
-        ):
-            logger.warning("Unauthorized webhook request with invalid secret token")
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="Invalid secret token",
-            )
-    elif settings.ENVIRONMENT.lower() == "production":
-        logger.error("Rejecting webhook update: WEBHOOK_SECRET is not configured in production")
+    if not expected_secret:
+        logger.error("Rejecting webhook update: WEBHOOK_SECRET is not configured")
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Webhook secret token is not configured",
+        )
+    if not x_telegram_bot_api_secret_token or not hmac.compare_digest(
+        x_telegram_bot_api_secret_token, expected_secret
+    ):
+        logger.warning("Unauthorized webhook request with invalid secret token")
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Invalid secret token",
         )
 
     try:

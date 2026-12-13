@@ -972,7 +972,7 @@ export default function SettingsPage() {
                         lawyer_telegram_id: e.target.value ? Number(e.target.value) : null,
                       })
                     }
-                    placeholder="Masalan: 6236820733"
+                    placeholder="Masalan: 123456789"
                     className="w-full px-4 py-2.5 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 placeholder:text-slate-400"
                   />
                   <p className="mt-1.5 text-xs text-slate-400">
@@ -1205,7 +1205,7 @@ export default function SettingsPage() {
                   required={!editingAccess?.instagram_id}
                   value={accessForm.telegram_id}
                   onChange={(e) => setAccessForm({ ...accessForm, telegram_id: e.target.value })}
-                  placeholder="Shaxs uchun: 6236820733 | Guruh uchun: -1001234567890"
+                  placeholder="Shaxs uchun: 123456789 | Guruh uchun: -1001234567890"
                   className="w-full px-3.5 py-2.5 font-mono border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 placeholder:text-slate-400"
                 />
                 <p className="text-[11px] text-slate-400 mt-1">

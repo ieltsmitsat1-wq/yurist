@@ -1,5 +1,6 @@
 """Phone number capture and registration handler (Hard Gate with text & contact support)."""
 
+import html
 import logging
 
 from aiogram import Bot, F, Router
@@ -67,7 +68,7 @@ async def _complete_registration(
     # Send welcome and main menu directly (replaces request_contact keyboard automatically)
     if lang == "uz":
         welcome_text = (
-            f"✅ <b>Telefon raqamingiz muvaffaqiyatli tasdiqlandi:</b> <code>{updated_user.phone_number}</code>\n\n"
+            f"✅ <b>Telefon raqamingiz muvaffaqiyatli tasdiqlandi:</b> <code>{html.escape(updated_user.phone_number or phone, quote=False)}</code>\n\n"
             f"🎁 Sizga dastlabki <b>{updated_user.free_questions_left} ta bepul yuridik tahlil</b> taqdim etildi.\n\n"
             "💬 <b>Endi savolingizni yo'llashingiz mumkin!</b>\n"
             "Marhamat, o'zingizni qiynayotgan huquqiy masalani matn ko'rinishida yozing yoki ovozli xabar (voice memo) yuboring.\n\n"
@@ -75,7 +76,7 @@ async def _complete_registration(
         )
     else:
         welcome_text = (
-            f"✅ <b>Ваш номер успешно подтвержден:</b> <code>{updated_user.phone_number}</code>\n\n"
+            f"✅ <b>Ваш номер успешно подтвержден:</b> <code>{html.escape(updated_user.phone_number or phone, quote=False)}</code>\n\n"
             f"🎁 Вам начислено <b>{updated_user.free_questions_left} бесплатных юридических консультации</b>.\n\n"
             "💬 <b>Теперь вы можете отправить ваш вопрос!</b>\n"
             "Опишите вашу ситуацию текстом или отправьте голосовое сообщение.\n\n"

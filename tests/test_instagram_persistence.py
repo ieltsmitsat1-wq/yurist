@@ -52,7 +52,9 @@ async def test_get_or_create_instagram_user(async_session: AsyncSession) -> None
 
 
 @pytest.mark.asyncio
-async def test_update_user_contact_and_merge(async_session: AsyncSession) -> None:
+async def test_update_user_contact_does_not_take_over_existing_profile(
+    async_session: AsyncSession,
+) -> None:
     # Existing Telegram user with phone
     existing_user = User(
         telegram_id=987654321,
@@ -63,23 +65,25 @@ async def test_update_user_contact_and_merge(async_session: AsyncSession) -> Non
     async_session.add(existing_user)
     await async_session.flush()
 
-    # New Instagram user
+    # A stranger on Instagram types that client's phone number in a DM
     ig_user = await InstagramPersistenceService.get_or_create_user(
         session=async_session,
         instagram_id="ig_888999",
         username="akmal_ig",
     )
 
-    # When phone is captured matching existing user
-    merged = await InstagramPersistenceService.update_user_contact(
+    result = await InstagramPersistenceService.update_user_contact(
         session=async_session,
         user=ig_user,
         phone_number="+998901112233",
     )
 
-    assert merged.id == existing_user.id
-    assert merged.instagram_id == "ig_888999"
-    assert merged.platform == "both"
+    # The Instagram account keeps its own profile; the existing one is untouched
+    assert result.id == ig_user.id
+    assert result.phone_number == "+998901112233"
+    await async_session.refresh(existing_user)
+    assert existing_user.instagram_id is None
+    assert existing_user.platform == "telegram"
 
 
 @pytest.mark.asyncio

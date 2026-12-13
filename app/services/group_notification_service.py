@@ -1,5 +1,6 @@
 """Service for routing and dispatching notifications to Telegram supergroup forum topics (threads)."""
 
+import html
 import logging
 from typing import TYPE_CHECKING
 
@@ -41,8 +42,8 @@ class GroupNotificationService:
 
         text = (
             "📌 <b>YANGI LID / RO'YXATDAN O'TGAN MIJOZ</b>\n\n"
-            f"👤 <b>Ismi:</b> {user.full_name or 'Noma\'lum'}\n"
-            f"📱 <b>Telefon:</b> {user.phone_number or 'Kiritilmagan'}\n"
+            f"👤 <b>Ismi:</b> {html.escape(user.full_name or 'Noma\'lum', quote=False)}\n"
+            f"📱 <b>Telefon:</b> {html.escape(user.phone_number or 'Kiritilmagan', quote=False)}\n"
             f"🆔 <b>Telegram ID:</b> <code>{user.telegram_id}</code>\n"
             f"🌐 <b>Tili:</b> {user.language.upper()}\n\n"
             f"📝 <b>Yozishdan maqsadi / Savol:</b>\n"
@@ -91,8 +92,8 @@ class GroupNotificationService:
 
         caption = (
             "💳 <b>YANGI TO'LOV CHEKI / SKRINSHOT</b>\n\n"
-            f"👤 <b>Mijoz:</b> {user.full_name or 'Noma\'lum'}\n"
-            f"📱 <b>Telefon:</b> {user.phone_number or 'Kiritilmagan'}\n"
+            f"👤 <b>Mijoz:</b> {html.escape(user.full_name or 'Noma\'lum', quote=False)}\n"
+            f"📱 <b>Telefon:</b> {html.escape(user.phone_number or 'Kiritilmagan', quote=False)}\n"
             f"🆔 <b>Telegram ID:</b> <code>{user.telegram_id}</code>\n"
             f"💼 <b>Sotib olingan xizmat:</b> {service_title}\n"
         )
@@ -162,8 +163,8 @@ class GroupNotificationService:
 
         text = (
             "📞 <b>MIJOZ BILAN ALOQA (Huquqshunos qo'ng'iroq qilishi uchun)</b>\n\n"
-            f"👤 <b>Mijoz:</b> {user.full_name or 'Noma\'lum'}\n"
-            f"📱 <b>Telefon:</b> {user.phone_number or 'Kiritilmagan'}\n"
+            f"👤 <b>Mijoz:</b> {html.escape(user.full_name or 'Noma\'lum', quote=False)}\n"
+            f"📱 <b>Telefon:</b> {html.escape(user.phone_number or 'Kiritilmagan', quote=False)}\n"
             f"🆔 <b>Telegram ID:</b> <code>{user.telegram_id}</code>\n"
             f"💼 <b>Sotib olingan xizmat turi:</b> <b>{service_title}</b>\n"
         )
@@ -217,8 +218,8 @@ class GroupNotificationService:
         ig_handle = f"@{user.instagram_username}" if user.instagram_username else (user.instagram_id or "Noma'lum")
         text = (
             "📸 <b>[INSTAGRAM DIRECT] YANGI LID KONTAKTI!</b>\n\n"
-            f"👤 <b>Instagram:</b> {ig_handle}\n"
-            f"📱 <b>Telefon raqami:</b> <code>{user.phone_number or 'Kiritilmagan'}</code>\n"
+            f"👤 <b>Instagram:</b> {html.escape(str(ig_handle), quote=False)}\n"
+            f"📱 <b>Telefon raqami:</b> <code>{html.escape(user.phone_number or 'Kiritilmagan', quote=False)}</code>\n"
             f"🆔 <b>Instagram ID:</b> <code>{user.instagram_id}</code>\n"
         )
         if snippet:
@@ -266,8 +267,8 @@ class GroupNotificationService:
         ig_handle = f"@{user.instagram_username}" if user.instagram_username else (user.instagram_id or "Noma'lum")
         alert_text = (
             f"🚨 <b>[INSTAGRAM] SHOSHILINCH SOS OGOHLANTIRISH ({risk_level.upper()})!</b>\n\n"
-            f"👤 <b>Instagram:</b> {ig_handle}\n"
-            f"📱 <b>Telefon:</b> <code>{user.phone_number or 'Hali kiritilmagan'}</code>\n"
+            f"👤 <b>Instagram:</b> {html.escape(str(ig_handle), quote=False)}\n"
+            f"📱 <b>Telefon:</b> <code>{html.escape(user.phone_number or 'Hali kiritilmagan', quote=False)}</code>\n"
             f"🔴 <b>Xavf darajasi:</b> {risk_score}/100 ({risk_level.upper()})\n"
             f"🆔 <b>Instagram ID:</b> <code>{user.instagram_id}</code>\n\n"
             f"💬 <b>Vaziyat tavsifi:</b>\n<i>{snippet}</i>\n\n"
