@@ -31,6 +31,9 @@ from app.db.models.user_document import UserDocument
 from app.db.session import get_db_session
 from app.services import case_status_service as cs
 
+# These tests are about other features; the terms-of-use gate has its own tests.
+pytestmark = pytest.mark.usefixtures("consent_given")
+
 CLIENT_TG = 7101
 OTHER_TG = 7102
 API = "/api/v1/webapp/case-status"

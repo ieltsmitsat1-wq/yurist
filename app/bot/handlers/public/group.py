@@ -26,11 +26,13 @@ from aiogram.types import (
 )
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.bot import consent_texts
 from app.bot.i18n import t
 from app.db.models.user import User
 from app.services import group_service as gs
 from app.services.access_service import AccessService
 from app.services.ai import law_sources
+from app.services.consent_service import ConsentService
 from app.services.inquiry_service import InquiryService
 from app.services.push_service import today_tashkent
 from app.services.user_service import UserService
@@ -140,6 +142,9 @@ async def _answer(
     if len(question) < gs.QUESTION_MIN_CHARS:
         if explicit:
             await message.reply(TEXTS["usage"][lang].format(bot=me.username or "bot"))
+        return
+    if not await ConsentService.has_accepted(session, user):
+        await message.reply(consent_texts.MESSAGES[lang]["group"], reply_markup=kb)
         return
     if not UserService.is_lawyer(user) and not user.phone_number:
         await message.reply(TEXTS["phone"][lang], reply_markup=kb)

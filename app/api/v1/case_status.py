@@ -22,6 +22,7 @@ from app.bot.handlers.public.case_status import WEBAPP_PATH
 from app.db.models.user import User
 from app.db.session import get_db_session
 from app.services import case_status_service as cs
+from app.services.consent_service import ConsentService
 from app.services.user_document_service import UserDocumentService
 
 logger = logging.getLogger(__name__)
@@ -57,9 +58,13 @@ async def case_status_script() -> Response:
 
 
 async def _user_for(session: AsyncSession, telegram_id: int) -> User | None:
-    return (
+    """The client behind the initData; None until they have accepted the terms of use."""
+    user = (
         await session.execute(select(User).where(User.telegram_id == telegram_id))
     ).scalar_one_or_none()
+    if user is None or not await ConsentService.has_accepted(session, user):
+        return None
+    return user
 
 
 @router.post("")

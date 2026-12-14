@@ -19,6 +19,9 @@ from app.services import group_service as gs
 from app.services.ai.llm_client import LegalAnalysisResult
 from app.services.inquiry_service import InquiryService
 
+# These tests are about other features; the terms-of-use gate has its own tests.
+pytestmark = pytest.mark.usefixtures("consent_given")
+
 engine = create_async_engine(
     "sqlite+aiosqlite:///:memory:",
     connect_args={"check_same_thread": False},
