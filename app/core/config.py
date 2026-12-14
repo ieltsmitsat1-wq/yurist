@@ -59,7 +59,8 @@ class Settings(BaseSettings):
     ADMIN_SESSION_SECRET: str = Field(default="")
     # Comma separated origins allowed to call the API from a browser; "*" keeps any origin.
     CORS_ALLOW_ORIGINS: str = Field(default="*")
-    ADMIN_TOKEN_EXPIRE_DAYS: int = 7
+    # CRM sessions last one day by default (security review: a stolen token should not live a week)
+    ADMIN_TOKEN_EXPIRE_DAYS: int = 1
 
     # Server & Webhook
     HOST: str = "0.0.0.0"

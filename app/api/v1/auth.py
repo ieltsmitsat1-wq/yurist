@@ -13,7 +13,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import DEFAULT_ADMIN_PASSWORD, settings
-from app.core.security import create_session_token, verify_admin_access
+from app.core.security import create_session_token, current_login, verify_admin_access
 from app.db.models.admin_credential import AdminCredential
 from app.db.session import get_db_session
 
@@ -147,8 +147,8 @@ async def admin_login(
         )
     failures.clear()
 
-    expires_in = settings.ADMIN_TOKEN_EXPIRE_DAYS * 86400
-    token = create_session_token(username=username, expires_in_seconds=expires_in)
+    _, version = await current_login(db)
+    token = _issue_token(username, version)
     logger.info("Admin user '%s' logged in successfully", username)
 
     return {
@@ -157,6 +157,11 @@ async def admin_login(
         "token_type": "bearer",
         "username": username,
     }
+
+
+def _issue_token(username: str, version: int) -> str:
+    expires_in = settings.ADMIN_TOKEN_EXPIRE_DAYS * 86400
+    return create_session_token(username=username, expires_in_seconds=expires_in, version=version)
 
 
 @router.get("/me")
@@ -193,16 +198,46 @@ async def change_credentials(
 
     stored = await db.get(AdminCredential, 1)
     if stored is None:
-        db.add(AdminCredential(id=1, username=new_username, password_hash=hash_password(new_password)))
+        # The first stored login starts at version 1, so tokens issued for the .env login
+        # (version 0) stop working as soon as the password is changed.
+        stored = AdminCredential(
+            id=1, username=new_username, password_hash=hash_password(new_password), token_version=1
+        )
+        db.add(stored)
     else:
         stored.username = new_username
         stored.password_hash = hash_password(new_password)
+        stored.token_version = (stored.token_version or 0) + 1
     await db.commit()
-    logger.info("Admin credentials changed (login: %s)", new_username)
-    return {"ok": True, "username": new_username}
+    logger.info("Admin credentials changed (login: %s); older sessions signed out", new_username)
+    # Every older session is now invalid, including this one: hand back a fresh token.
+    return {
+        "ok": True,
+        "username": new_username,
+        "access_token": _issue_token(new_username, stored.token_version),
+        "token_type": "bearer",
+    }
 
 
 @router.post("/logout")
 async def admin_logout() -> dict[str, bool]:
     """Client logout confirmation."""
+    return {"ok": True}
+
+
+@router.post("/logout-all")
+async def admin_logout_all(
+    _: bool = Depends(verify_admin_access),
+    db: AsyncSession = Depends(get_db_session),  # noqa: B008
+) -> dict[str, bool]:
+    """Sign out every session of the dashboard login, this one included."""
+    stored = await db.get(AdminCredential, 1)
+    if stored is None:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Avval CRM'da login va parolni o'zgartiring, keyin barcha sessiyalarni yopish mumkin",
+        )
+    stored.token_version = (stored.token_version or 0) + 1
+    await db.commit()
+    logger.warning("All CRM sessions were signed out (token version %d)", stored.token_version)
     return {"ok": True}

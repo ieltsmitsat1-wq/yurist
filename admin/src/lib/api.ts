@@ -81,11 +81,20 @@ export const loginAdmin = (username: string, password: string) =>
 export const checkAuth = () =>
   fetchApi<{ ok: boolean; username: string }>("/auth/me");
 
+// Changing the password signs out every older session; the reply carries a fresh token
+// for this browser, which the caller saves.
 export const changeCredentials = (data: { current_password: string; new_username: string; new_password: string }) =>
-  fetchApi<{ ok: boolean; username: string }>("/auth/change-credentials", {
-    method: "POST",
-    body: JSON.stringify(data),
-  });
+  fetchApi<{ ok: boolean; username: string; access_token: string; token_type: string }>(
+    "/auth/change-credentials",
+    {
+      method: "POST",
+      body: JSON.stringify(data),
+    }
+  );
+
+// Signs out every session of the CRM login, this browser included.
+export const logoutAllSessions = () =>
+  fetchApi<{ ok: boolean }>("/auth/logout-all", { method: "POST" });
 
 // Dashboard
 export const getDashboardStats = () => fetchApi<DashboardStats>("/dashboard/stats");
@@ -862,7 +871,10 @@ export interface OrgSettings {
 }
 
 export const getOrgSettings = () => fetchApi<OrgSettings>("/settings/organization");
-export const updateOrgSettings = (data: Partial<Omit<OrgSettings, "id">>) =>
+// current_password is needed only when the payment card number or holder changes.
+export const updateOrgSettings = (
+  data: Partial<Omit<OrgSettings, "id">> & { current_password?: string }
+) =>
   fetchApi<OrgSettings>("/settings/organization", {
     method: "PUT",
     body: JSON.stringify(data),

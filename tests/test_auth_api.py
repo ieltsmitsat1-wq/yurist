@@ -76,8 +76,41 @@ async def test_change_credentials_flow():
             "/api/v1/auth/login", json={"username": "boss", "password": "NewPass#2026"}
         )
         assert new_login.status_code == 200
-        me = await client.get("/api/v1/auth/me", headers=auth)
+
+        # The session used before the change is signed out; the token handed back still works.
+        stale = await client.get("/api/v1/auth/me", headers=auth)
+        assert stale.status_code == 401
+        fresh = {"Authorization": f"Bearer {ok.json()['access_token']}"}
+        me = await client.get("/api/v1/auth/me", headers=fresh)
         assert me.json()["username"] == "boss"
+        login_token = {"Authorization": f"Bearer {new_login.json()['access_token']}"}
+        assert (await client.get("/api/v1/auth/me", headers=login_token)).status_code == 200
+
+        # "Log out everywhere" ends both sessions.
+        out = await client.post("/api/v1/auth/logout-all", headers=fresh)
+        assert out.status_code == 200
+        assert (await client.get("/api/v1/auth/me", headers=fresh)).status_code == 401
+        assert (await client.get("/api/v1/auth/me", headers=login_token)).status_code == 401
+
+
+@pytest.mark.asyncio
+async def test_logout_all_needs_a_stored_login():
+    """While the .env login is in use there is no version to raise, so the call explains why."""
+    auth = {"Authorization": f"Bearer {create_session_token(username=settings.ADMIN_USERNAME)}"}
+    transport = ASGITransport(app=auth_test_app)
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        res = await client.post("/api/v1/auth/logout-all", headers=auth)
+        assert res.status_code == 400
+
+
+@pytest.mark.asyncio
+async def test_token_for_another_login_name_is_refused():
+    """A validly signed token for a name that is not the current login does not open the CRM."""
+    auth = {"Authorization": f"Bearer {create_session_token(username='someone-else')}"}
+    transport = ASGITransport(app=auth_test_app)
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        res = await client.get("/api/v1/auth/me", headers=auth)
+        assert res.status_code == 401
 
 
 @pytest.mark.asyncio

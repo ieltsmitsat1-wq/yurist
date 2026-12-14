@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { changeCredentials, checkAuth } from "@/lib/api";
+import { changeCredentials, checkAuth, logoutAllSessions, removeToken, saveToken } from "@/lib/api";
 
 const INPUT =
   "w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-100";
@@ -32,12 +32,28 @@ export default function CredentialsSettings() {
         new_username: form.new_username,
         new_password: form.new_password,
       });
+      if (res.access_token) saveToken(res.access_token);
       setForm({ current_password: "", new_username: res.username, new_password: "", confirm: "" });
-      setMessage({ type: "success", text: "Login va parol yangilandi. Keyingi kirishda yangisidan foydalaning." });
+      setMessage({
+        type: "success",
+        text: "Login va parol yangilandi. Boshqa qurilmalardagi kirishlar yopildi.",
+      });
     } catch (error) {
       setMessage({ type: "error", text: error instanceof Error ? error.message : "Saqlab bo'lmadi." });
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function signOutEverywhere() {
+    if (!window.confirm("Barcha qurilmalardagi CRM kirishlari yopilsinmi? Siz ham qaytadan kirasiz.")) return;
+    setMessage(null);
+    try {
+      await logoutAllSessions();
+      removeToken();
+      window.location.href = "/login";
+    } catch (error) {
+      setMessage({ type: "error", text: error instanceof Error ? error.message : "Bajarib bo'lmadi." });
     }
   }
 
@@ -93,6 +109,17 @@ export default function CredentialsSettings() {
           {saving ? "Saqlanmoqda..." : "Saqlash"}
         </button>
       </form>
+
+      <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-5 space-y-3 max-w-md">
+        <p className="text-sm text-slate-600">
+          Parol boshqa birovga ma&apos;lum bo&apos;lib qolgan bo&apos;lsa yoki qurilma yo&apos;qolsa,
+          barcha kirishlarni bir zumda yoping.
+        </p>
+        <button type="button" onClick={signOutEverywhere}
+          className="w-full rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-sm font-bold text-red-700 hover:bg-red-100 cursor-pointer">
+          Barcha qurilmalardan chiqish
+        </button>
+      </div>
     </div>
   );
 }
