@@ -318,3 +318,68 @@ async def test_refresh_keeps_rows_the_new_catalog_did_not_change(session: AsyncS
     await HelplineService.refresh_unedited_defaults(session)
     ids = [r.id for r in await _all(session) if r.phone_number == "112"]
     assert ids == [first_id]
+
+
+def _routers_before_helplines() -> list[object]:
+    """The bot's routers in the order app/bot/main.py includes them, up to the helplines router."""
+    import re
+
+    import app.bot.main as bot_main
+
+    source = Path(bot_main.__file__).read_text(encoding="utf-8")
+    names = re.findall(r"dp\.include_router\((\w+)\)", source)
+    assert "helplines_router" in names
+    return [getattr(bot_main, name) for name in names[: names.index("helplines_router") + 1]]
+
+
+async def _first_handler(router: object, message: Message, data: dict[str, object]) -> str | None:
+    """Name of the first message handler (in router order) whose filters accept the message."""
+    from aiogram import Router
+
+    assert isinstance(router, Router)
+    ok, _ = await router.message.check_root_filters(message, **data)
+    if not ok:
+        return None
+    for handler in router.message.handlers:
+        passed, _ = await handler.check(message, **data)
+        if passed:
+            return f"{handler.callback.__module__}.{handler.callback.__name__}"
+    for sub in router.sub_routers:
+        found = await _first_handler(sub, message, data)
+        if found:
+            return found
+    return None
+
+
+@pytest.mark.parametrize("lang", ["uz", "ru"])
+async def test_every_helpline_section_button_reaches_the_helplines_handler(lang: str) -> None:
+    """«📂 Favqulodda xizmatlar» once opened the price list because "xizmatlar" looks like a price question."""
+    from aiogram.fsm.context import FSMContext
+
+    routers = _routers_before_helplines()
+    for uz, ru in CATEGORY_ORDER:
+        text = f"📂 {uz if lang == 'uz' else ru}"
+        message = Message.model_validate(
+            {
+                "message_id": 1,
+                "date": 0,
+                "chat": {"id": 1, "type": "private"},
+                "from": {"id": 1, "is_bot": False, "first_name": "T"},
+                "text": text,
+            }
+        )
+        data: dict[str, object] = {
+            "bot": MagicMock(),
+            "event_from_user": message.from_user,
+            "event_chat": message.chat,
+            "raw_state": None,
+            "state": MagicMock(spec=FSMContext),
+            "session": MagicMock(spec=AsyncSession),
+            "user": MagicMock(language=lang),
+        }
+        found = None
+        for router in routers:
+            found = await _first_handler(router, message, data)
+            if found:
+                break
+        assert found == "app.bot.handlers.public.helplines.handle_helpline_category_click", (text, found)
