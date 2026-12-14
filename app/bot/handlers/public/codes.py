@@ -1,7 +1,7 @@
-"""«📚 Kodekslar» section: list of codes → code card with its Lex.uz page and DOCX files.
+"""«📚 Kodekslar» section: list of codes → code card with its Lex.uz page and DOCX/PDF files.
 
-Callback data: ``kdx:home``, ``kdx:c:<code>``, ``kdx:f:<code>:<lat|cyr|ru>`` (code = index in
-``legal_codes.CODES``).
+Callback data: ``kdx:home``, ``kdx:c:<code>``, ``kdx:f:<code>:<lat|cyr|ru>`` (DOCX) and
+``kdx:p:<code>:<lat|cyr|ru>`` (PDF); code = index in ``legal_codes.CODES``.
 """
 
 import html
@@ -47,19 +47,19 @@ TEXTS: dict[str, dict[str, str]] = {
     "card": {
         "uz": (
             "📕 <b>{title}</b>\n\n"
-            "Lex.uz'da o'qing yoki DOCX faylini oling. Fayl so'raganingizda matn Lex.uz'dan "
-            "olinadi, shuning uchun u amaldagi tahrirda bo'ladi."
+            "Lex.uz'da o'qing yoki DOCX yoki PDF faylini oling. Fayl so'raganingizda matn "
+            "Lex.uz'dan olinadi, shuning uchun u amaldagi tahrirda bo'ladi."
         ),
         "ru": (
             "📕 <b>{title}</b>\n\n"
-            "Читайте на Lex.uz или получите файл DOCX. Файл собирается из текста на Lex.uz, "
-            "поэтому он в действующей редакции."
+            "Читайте на Lex.uz или получите файл DOCX или PDF. Файл собирается из текста на "
+            "Lex.uz, поэтому он в действующей редакции."
         ),
     },
     "read": {"uz": "🌐 Lex.uz'da o'qish", "ru": "🌐 Читать на Lex.uz"},
-    "file_lat": {"uz": "📥 DOCX — o'zbekcha (lotin)", "ru": "📥 DOCX — узбекский (латиница)"},
-    "file_cyr": {"uz": "📥 DOCX — ўзбекча (кирилл)", "ru": "📥 DOCX — узбекский (кириллица)"},
-    "file_ru": {"uz": "📥 DOCX — ruscha", "ru": "📥 DOCX — русский"},
+    "file_lat": {"uz": "o'zbekcha (lotin)", "ru": "узбекский (латиница)"},
+    "file_cyr": {"uz": "ўзбекча (кирилл)", "ru": "узбекский (кириллица)"},
+    "file_ru": {"uz": "ruscha", "ru": "русский"},
     "back": {"uz": "🔙 Orqaga", "ru": "🔙 Назад"},
     "stale": {
         "uz": "Ro'yxat yangilandi, qaytadan tanlang.",
@@ -91,6 +91,10 @@ TEXTS: dict[str, dict[str, str]] = {
 }
 
 _FILE_BUTTON = {lc.LAT: "file_lat", lc.CYR: "file_cyr", lc.RU: "file_ru"}
+# Callback prefix and button mark of each file format.
+_FORMAT_PREFIX = {lc.DOCX: "f", lc.PDF: "p"}
+_PREFIX_FORMAT = {prefix: fmt for fmt, prefix in _FORMAT_PREFIX.items()}
+_FORMAT_ICON = {lc.DOCX: "📄 DOCX", lc.PDF: "📕 PDF"}
 
 
 def _lang(user: User | None) -> str:
@@ -117,7 +121,16 @@ def code_view(index: int, lang: str) -> tuple[str, InlineKeyboardMarkup] | None:
     rows = [
         [InlineKeyboardButton(text=TEXTS["read"][lang], url=code.page_url(_link_variant(lang)))]
     ]
-    rows += [[_btn(TEXTS[_FILE_BUTTON[v]][lang], f"kdx:f:{index}:{v}")] for v in lc.VARIANTS]
+    rows += [
+        [
+            _btn(
+                f"{_FORMAT_ICON[fmt]} · {TEXTS[_FILE_BUTTON[v]][lang]}",
+                f"kdx:{_FORMAT_PREFIX[fmt]}:{index}:{v}",
+            )
+            for fmt in lc.FORMATS
+        ]
+        for v in lc.VARIANTS
+    ]
     rows.append([_btn(TEXTS["back"][lang], "kdx:home")])
     text = TEXTS["card"][lang].format(title=html.escape(code.title(lang)))
     return text, InlineKeyboardMarkup(inline_keyboard=rows)
@@ -135,11 +148,17 @@ def _read_kb(code: lc.LegalCode, lang: str) -> InlineKeyboardMarkup:
 
 
 async def send_code_file(
-    message: Message, session: AsyncSession, index: int, variant: str, lang: str
+    message: Message,
+    session: AsyncSession,
+    index: int,
+    variant: str,
+    lang: str,
+    fmt: str = lc.DOCX,
 ) -> None:
-    """Send the code's DOCX: the cached copy while fresh, otherwise a new one from Lex.uz."""
+    """Send the code's file: the cached copy while fresh, otherwise a new one from Lex.uz."""
     code = lc.CODES[index]
-    cached = await lc.CodeFileCache.get(session, code.key, variant)
+    key = lc.cache_variant(variant, fmt)
+    cached = await lc.CodeFileCache.get(session, code.key, key)
     if cached is not None and lc.CodeFileCache.is_fresh(cached):
         with suppress(TelegramBadRequest):  # a file_id Telegram no longer knows is rebuilt below
             await message.answer_document(
@@ -148,9 +167,9 @@ async def send_code_file(
             )
             return
 
-    async with lc.build_lock(code.key, variant):
+    async with lc.build_lock(code.key, key):
         # Someone else may have built it while this request waited for the lock.
-        cached = await lc.CodeFileCache.get(session, code.key, variant)
+        cached = await lc.CodeFileCache.get(session, code.key, key)
         if cached is not None and lc.CodeFileCache.is_fresh(cached):
             with suppress(TelegramBadRequest):
                 await message.answer_document(
@@ -163,9 +182,9 @@ async def send_code_file(
         with suppress(TelegramBadRequest):
             await message.bot.send_chat_action(message.chat.id, ChatAction.UPLOAD_DOCUMENT)  # type: ignore[union-attr]
         try:
-            built = await lc.build_code_file(code, variant)
+            built = await lc.build_code_file(code, variant, fmt=fmt)
         except (httpx.HTTPError, lc.CodeTextError) as exc:
-            logger.warning("Code file %s/%s not built: %s", code.key, variant, exc)
+            logger.warning("Code file %s/%s not built: %s", code.key, key, exc)
             with suppress(TelegramBadRequest):
                 await status.delete()
             if cached is not None:
@@ -188,7 +207,7 @@ async def send_code_file(
         with suppress(TelegramBadRequest):
             await status.delete()
         if sent.document is not None:
-            await lc.CodeFileCache.save(session, code.key, variant, sent.document.file_id, built)
+            await lc.CodeFileCache.save(session, code.key, key, sent.document.file_id, built)
 
 
 @router.message(F.text.in_(set(MENU_CODES.values())))
@@ -221,14 +240,15 @@ async def cb_codes(
         with suppress(TelegramBadRequest):
             await message.edit_text(view[0], reply_markup=view[1], disable_web_page_preview=True)
         return
+    fmt = _PREFIX_FORMAT.get(parts[1]) if len(parts) > 1 else None
     if (
-        parts[1:2] == ["f"]
+        fmt is not None
         and len(parts) == 4
         and 0 <= index < len(lc.CODES)
         and parts[3] in lc.VARIANTS
     ):
         await callback.answer(TEXTS["busy"][lang])
-        await send_code_file(message, session, index, parts[3], lang)
+        await send_code_file(message, session, index, parts[3], lang, fmt)
         return
 
     await callback.answer(TEXTS["stale"][lang], show_alert=True)
