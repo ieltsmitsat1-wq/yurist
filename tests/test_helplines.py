@@ -83,8 +83,11 @@ def test_catalog_is_clean() -> None:
 
 def test_unconfirmed_old_numbers_are_gone() -> None:
     numbers = {n for i in DEFAULT_HELPLINES for n in split_phone_numbers(i["phone_number"])}
-    for old in ["1630", "191", "1084", "1144", "1161", "1038", "1100", "150", "1176"]:
+    for old in ["1630", "191", "1084", "1161", "1038", "1100", "150", "1176"]:
         assert old not in numbers
+    # 1144 is O'zkomnazorat's number, not the Supreme Court's.
+    supreme = [i for i in DEFAULT_HELPLINES if i["organization_uz"] == "Oliy sud"]
+    assert supreme and "1144" not in supreme[0]["phone_number"]
 
 
 def test_quick_numbers_are_in_the_catalog() -> None:
@@ -239,7 +242,7 @@ async def test_russian_category_click(session: AsyncSession) -> None:
     click.answer = AsyncMock()
     await handle_helpline_category_click(click, session, user)
     text = click.answer.call_args[0][0]
-    assert "Женщины, дети, семья" in text
+    assert "Женщины, дети и семья" in text
     assert "<code>1246</code>" in text
     assert "скопировать" in text
 
@@ -263,3 +266,55 @@ def test_menu_text_has_one_emoji_per_quick_number_and_a_hint() -> None:
             assert f"{QUICK_EMOJI[number]} <code>{number}</code>" in text
     assert "nusxa olinadi" in format_menu("uz")
     assert "скопировать" in format_menu("ru")
+
+
+# --- moving from the previous catalog --------------------------------------------------------
+
+
+def _row_from(fields: tuple[str, str, str, str, str, str, str, int]) -> Helpline:
+    keys = (
+        "category_uz", "category_ru", "organization_uz", "organization_ru",
+        "phone_number", "description_uz", "description_ru", "order",
+    )
+    return Helpline(**dict(zip(keys, fields, strict=True)))
+
+
+async def test_refresh_moves_the_previous_catalog_to_the_new_sections(session: AsyncSession) -> None:
+    from app.services.helpline_catalog_history import CATALOG_2026_12_14
+
+    previous = sorted(CATALOG_2026_12_14)
+    edited = next(f for f in previous if f[2] == "Raqobat qo'mitasi")
+    rows = [_row_from(f) for f in previous if f is not edited]
+    changed = _row_from(edited)
+    changed.description_uz = "Admin o'zgartirgan matn"
+    rows += [changed, _old_row("Mahalliy", "Tuman hokimligi", "+998 71 000-00-00")]
+    session.add_all(rows)
+    await session.commit()
+
+    assert await HelplineService.refresh_unedited_defaults(session) > 0
+    result = await _all(session)
+    pairs = [(r.organization_uz, r.phone_number) for r in result]
+    # Every checked number is there once; the admin's edit and own row stay.
+    for item in DEFAULT_HELPLINES:
+        assert pairs.count((item["organization_uz"], item["phone_number"])) == 1
+    assert any(r.description_uz == "Admin o'zgartirgan matn" for r in result)
+    assert ("Tuman hokimligi", "+998 71 000-00-00") in pairs
+    # No row is left in a section the bot no longer has, apart from the admin's.
+    current = {uz for uz, _ru in CATEGORY_ORDER}
+    leftovers = {r.category_uz for r in result} - current
+    assert leftovers == {"Mahalliy", edited[0]}
+    # Runs once.
+    assert await HelplineService.refresh_unedited_defaults(session) == 0
+
+
+async def test_refresh_keeps_rows_the_new_catalog_did_not_change(session: AsyncSession) -> None:
+    from app.services.helpline_catalog_history import CATALOG_2026_12_14
+
+    unchanged = [f for f in CATALOG_2026_12_14 if f[2] == "Yagona favqulodda xizmat"]
+    assert unchanged
+    session.add(_row_from(unchanged[0]))
+    await session.commit()
+    first_id = (await _all(session))[0].id
+    await HelplineService.refresh_unedited_defaults(session)
+    ids = [r.id for r in await _all(session) if r.phone_number == "112"]
+    assert ids == [first_id]
