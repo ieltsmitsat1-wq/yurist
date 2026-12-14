@@ -211,8 +211,7 @@ async def test_llm_service_with_pii_and_rag_context():
     mock_client.aio.models.generate_content = AsyncMock(return_value=mock_response)
 
     llm = LLMService(client=mock_client)
-    # Legal PII (phone, passport) must be preserved for accurate legal advice;
-    # only financial data (credit cards) should be redacted.
+    # Personal numbers never reach the AI provider; they become numbered placeholders.
     question = "Mening raqamim +998901112233, pasportim AB 7654321, kartam 8600 1234 5678 9012."
     rag_context = "Mehnat kodeksi 161-modda: Ish beruvchi tashabbusi bilan bekor qilish."
     res = await llm.analyze_legal_inquiry(question, language="uz", rag_context=rag_context)
@@ -220,11 +219,11 @@ async def test_llm_service_with_pii_and_rag_context():
     # Check mock call contents
     call_args = mock_client.aio.models.generate_content.call_args
     sent_prompt = call_args.kwargs.get("contents")
-    # Legal PII is preserved (not redacted)
-    assert "+998901112233" in sent_prompt
-    assert "AB 7654321" in sent_prompt
-    # Financial data is redacted
-    assert "[CARD_REDACTED]" in sent_prompt
+    assert "+998901112233" not in sent_prompt
+    assert "AB 7654321" not in sent_prompt
+    assert "[PHONE_1]" in sent_prompt
+    assert "[PASSPORT_1]" in sent_prompt
+    assert "[CARD_1]" in sent_prompt
     assert "8600 1234 5678 9012" not in sent_prompt
     # RAG context is injected
     assert "<legal_context>" in sent_prompt

@@ -390,6 +390,24 @@ class OrgSettingsUpdate(BaseModel):
     contact_phone: str | None = None
     office_address: str | None = None
     working_hours: str | None = None
+    # Required only when the payment card changes: clients pay to this card.
+    current_password: str | None = None
+
+
+def _card_tail(card_number: str | None) -> str:
+    digits = "".join(ch for ch in card_number or "" if ch.isdigit())
+    return f"**** {digits[-4:]}" if digits else "(bo'sh)"
+
+
+async def _alert_card_change(recipients: set[int], text: str) -> None:
+    """Tell the firm's admins and lawyers in Telegram that the payment card was changed."""
+    from app.bot.bot_instance import bot
+
+    for chat_id in recipients:
+        try:
+            await bot.send_message(chat_id, text)
+        except Exception:
+            logger.exception("Could not send the card change alert to %s", chat_id)
 
 
 @router.get("/organization", response_model=OrgSettingsResponse)
@@ -405,11 +423,55 @@ async def get_org_settings(
 @router.put("/organization", response_model=OrgSettingsResponse)
 async def update_org_settings(
     payload: OrgSettingsUpdate,
+    background_tasks: BackgroundTasks,
     session: AsyncSession = Depends(get_db_session),  # noqa: B008
 ) -> Any:
-    """Update organization contact and payment card settings."""
+    """Update organization contact and payment card settings.
+
+    Clients pay to the card shown here, so changing it needs the CRM password again and
+    every admin and lawyer gets a Telegram alert.
+    """
+    from app.api.v1.auth import credentials_match, current_username
     from app.services.org_settings_service import OrgSettingsService
 
-    update_dict = payload.model_dump(exclude_unset=True)
-    return await OrgSettingsService.update_settings(session, **update_dict)
+    update_dict = payload.model_dump(exclude_unset=True, exclude={"current_password"})
+    current = await OrgSettingsService.get_settings(session)
+
+    def changed(field: str) -> bool:
+        new_value = update_dict.get(field)
+        return new_value is not None and new_value.strip() != (getattr(current, field) or "").strip()
+
+    card_changed = changed("card_number") or changed("card_holder")
+    if card_changed:
+        password = (payload.current_password or "").strip()
+        username = await current_username(session)
+        if not password or not await credentials_match(session, username, password):
+            logger.warning("Payment card change refused: the CRM password was missing or wrong.")
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Karta ma'lumotini o'zgartirish uchun joriy CRM parolini to'g'ri kiriting",
+            )
+        old_tail = _card_tail(current.card_number)
+        old_holder = current.card_holder
+
+    result = await OrgSettingsService.update_settings(session, **update_dict)
+
+    if card_changed:
+        new_tail = _card_tail(result.card_number)
+        logger.warning(
+            "Payment card changed in CRM: %s (%s) -> %s (%s)",
+            old_tail, old_holder, new_tail, result.card_holder,
+        )
+        recipients = await AccessService.get_active_admin_ids(session)
+        recipients |= await AccessService.get_active_lawyer_ids(session)
+        text = (
+            "⚠️ CRM'da to'lov kartasi o'zgartirildi.\n"
+            f"Avval: {old_tail} ({old_holder})\n"
+            f"Endi: {new_tail} ({result.card_holder})\n\n"
+            "Agar buni siz qilmagan bo'lsangiz, darhol CRM parolini almashtiring "
+            "va \"Barcha qurilmalardan chiqish\" tugmasini bosing."
+        )
+        if recipients:
+            background_tasks.add_task(_alert_card_change, recipients, text)
+    return result
 

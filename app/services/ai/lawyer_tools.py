@@ -4,6 +4,7 @@ from dataclasses import dataclass
 
 from app.services.ai.legal_drafting import DraftedDocument, parse_draft
 from app.services.ai.llm_client import LLMService
+from app.services.ai.pii_masker import PIIVault
 
 MODE_CASE = "case"
 MODE_COUNTER = "counter"
@@ -93,13 +94,14 @@ class LawyerToolsService:
         if mode not in MODES:
             raise ValueError(f"Unknown lawyer tool mode: {mode}")
         lang = _lang(language)
-        prompt = build_prompt(materials, legal_context)
+        vault = PIIVault()
+        prompt = build_prompt(vault.mask(materials), legal_context)
         system = f"{_MODE_SYSTEM[mode][lang]}\n\n{_COMMON_RULES[lang]}"
         analysis = (
             await self.llm.generate_plain(prompt=prompt, system_instruction=system, temperature=0.2)
         ).strip()
         if mode != MODE_COUNTER:
-            return ToolResult(analysis=analysis)
+            return ToolResult(analysis=vault.unmask(analysis))
 
         fallback = "E'tiroz" if lang == "uz" else "Возражение"
         raw = await self.llm.generate_plain(
@@ -107,4 +109,8 @@ class LawyerToolsService:
             system_instruction=f"{_OBJECTION_SYSTEM[lang]}\n\n{_COMMON_RULES[lang]}",
             temperature=0.25,
         )
-        return ToolResult(analysis=analysis, document=parse_draft(raw, fallback))
+        draft = parse_draft(raw, fallback)
+        return ToolResult(
+            analysis=vault.unmask(analysis),
+            document=DraftedDocument(title=vault.unmask(draft.title), body=vault.unmask(draft.body)),
+        )

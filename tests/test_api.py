@@ -1,6 +1,7 @@
 """Tests for FastAPI endpoints: Health, Webhook validation, and CRM."""
 
 from decimal import Decimal
+from unittest.mock import AsyncMock, patch
 
 import pytest
 from httpx import ASGITransport, AsyncClient
@@ -9,6 +10,7 @@ from sqlalchemy.pool import StaticPool
 
 from app.api.main import app
 from app.db.base import Base
+from app.db.models.admin_credential import AdminCredential
 from app.db.models.appointment import Appointment
 from app.db.models.attachment import Attachment
 from app.db.models.bot_menu import BotMenuSection
@@ -70,6 +72,7 @@ async def setup_test_db():
             OrgSettings.__table__,
             MandatoryChannel.__table__,
             BotMenuSection.__table__,
+            AdminCredential.__table__,
         ]
         await conn.run_sync(Base.metadata.create_all, tables=tables)
     yield
@@ -500,7 +503,28 @@ async def test_org_settings_endpoints():
             "office_address": "Toshkent sh., Chilonzor 9",
             "working_hours": "09:00 - 18:00",
         }
-        res_put = await client.put("/api/v1/settings/organization", json=payload)
+        # The card changes, so the CRM password is needed again.
+        no_password = await client.put("/api/v1/settings/organization", json=payload)
+        assert no_password.status_code == 403
+        wrong = await client.put(
+            "/api/v1/settings/organization", json={**payload, "current_password": "nope"}
+        )
+        assert wrong.status_code == 403
+        assert (await client.get("/api/v1/settings/organization")).json()[
+            "card_number"
+        ] == "9860 0001 2345 6789"
+
+        from app.core.config import settings as app_settings
+
+        async with TestingSessionLocal() as db:
+            db.add(SystemAccess(telegram_id=777000111, role="admin", name="Bosh admin", is_active=True))
+            await db.commit()
+
+        with patch("app.api.v1.settings._alert_card_change", new_callable=AsyncMock) as alert:
+            res_put = await client.put(
+                "/api/v1/settings/organization",
+                json={**payload, "current_password": app_settings.ADMIN_PASSWORD},
+            )
         assert res_put.status_code == 200
         put_data = res_put.json()
         assert put_data["card_number"] == "8600 5555 4444 3333"
@@ -510,6 +534,17 @@ async def test_org_settings_endpoints():
         res_recheck = await client.get("/api/v1/settings/organization")
         assert res_recheck.status_code == 200
         assert res_recheck.json()["card_number"] == "8600 5555 4444 3333"
+        alert.assert_awaited_once()
+        recipients, alert_text = alert.await_args.args
+        assert 777000111 in recipients
+        assert "**** 3333" in alert_text and "8600 5555" not in alert_text
+
+        # Other fields change without the password while the card stays the same.
+        res_hours = await client.put(
+            "/api/v1/settings/organization", json={**payload, "working_hours": "10:00 - 19:00"}
+        )
+        assert res_hours.status_code == 200
+        assert res_hours.json()["working_hours"] == "10:00 - 19:00"
 
 
 

@@ -80,9 +80,8 @@ class InquiryService:
         if not examples:
             return None
 
-        return "\n\n".join(
-            PIIMasker.redact_financial(example) for example in examples
-        )
+        # These are other clients' messages: their personal numbers are removed for good.
+        return "\n\n".join(PIIMasker.redact(example) for example in examples)
 
     def __init__(
         self,

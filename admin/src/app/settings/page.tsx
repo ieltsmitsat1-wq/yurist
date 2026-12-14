@@ -42,6 +42,13 @@ export default function SettingsPage() {
   const LOAD_ERROR_TEXT =
     "Ma'lumotlar serverdan yuklanmadi. Saqlash o'chirilgan — eski ma'lumotlar ustidan yozilmasligi uchun. Sahifani yangilang.";
   const [savingOrg, setSavingOrg] = useState(false);
+  // The card as loaded from the server: changing it asks for the CRM password again.
+  const [savedCard, setSavedCard] = useState({ card_number: "", card_holder: "" });
+  const [cardPassword, setCardPassword] = useState("");
+  const cardChanged =
+    loaded.org &&
+    (orgSettings.card_number.trim() !== savedCard.card_number.trim() ||
+      orgSettings.card_holder.trim() !== savedCard.card_holder.trim());
   const [orgMessage, setOrgMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
 
   // Access Management State
@@ -119,6 +126,7 @@ export default function SettingsPage() {
 
       if (orgRes.status === "fulfilled" && orgRes.value) {
         setOrgSettings(orgRes.value);
+        setSavedCard({ card_number: orgRes.value.card_number, card_holder: orgRes.value.card_holder });
       }
 
       setLoaded({
@@ -142,8 +150,12 @@ export default function SettingsPage() {
     setSavingOrg(true);
     setOrgMessage(null);
     try {
-      const updated = await updateOrgSettings(orgSettings);
+      const updated = await updateOrgSettings(
+        cardChanged ? { ...orgSettings, current_password: cardPassword } : orgSettings
+      );
       setOrgSettings(updated);
+      setSavedCard({ card_number: updated.card_number, card_holder: updated.card_holder });
+      setCardPassword("");
       setOrgMessage({ type: "success", text: "✅ Tashkilot va to'lov ma'lumotlari muvaffaqiyatli saqlandi!" });
     } catch (error: any) {
       console.error("Save org settings error:", error);
@@ -528,6 +540,25 @@ export default function SettingsPage() {
                     Karta raqami yonida ko&apos;rsatiladigan ism yoki kompaniya nomi.
                   </p>
                 </div>
+
+                {cardChanged && (
+                  <div className="p-6 bg-amber-50">
+                    <label className="block text-sm font-semibold text-amber-900 mb-1.5">
+                      🔐 Karta o&apos;zgarmoqda: joriy CRM parolingizni kiriting
+                    </label>
+                    <input
+                      type="password"
+                      autoComplete="current-password"
+                      value={cardPassword}
+                      onChange={(e) => setCardPassword(e.target.value)}
+                      className="w-full px-4 py-2.5 border border-amber-300 rounded-xl text-sm focus:ring-2 focus:ring-amber-500 focus:border-amber-500"
+                      required
+                    />
+                    <p className="mt-1.5 text-xs text-amber-800">
+                      Mijozlar shu kartaga pul o&apos;tkazadi. Saqlangach, barcha admin va yuristlarga Telegram orqali xabar boradi.
+                    </p>
+                  </div>
+                )}
 
                 {/* 3. Rasmiy telefon raqam */}
                 <div className="p-6">

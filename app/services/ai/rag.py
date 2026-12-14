@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
 from app.db.models.legal_chunk import LegalChunk
+from app.services.ai.pii_masker import PIIMasker
 
 logger = logging.getLogger(__name__)
 
@@ -81,7 +82,8 @@ class RAGService:
             result = await session.execute(select(LegalChunk).where(or_(*conditions)).limit(limit))
             return list(result.scalars().all())
 
-        query_embedding = await self.get_embedding(query)
+        # The embedding API is a third party too: personal numbers do not help the search.
+        query_embedding = await self.get_embedding(PIIMasker.redact(query))
         if not query_embedding:
             return []
         distance = LegalChunk.embedding.cosine_distance(query_embedding).label("distance")
