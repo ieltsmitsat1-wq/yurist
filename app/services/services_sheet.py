@@ -1,8 +1,9 @@
 """Services catalog read from a public Google Sheet (CSV export) and mirrored into ``services``.
 
 Sheet columns (first row is the header, extra columns ignored):
-``Hizmat nomi``, ``Hizmat narxi``, ``Qiyin holat uchun narx``, ``Viloyat``.
-The same service may repeat with a different price per region.
+``Hizmat nomi``, ``Hizmat narxi``, ``Viloyat``.
+The same service may repeat with a different price per region. Any other column (such as the
+old hard-case price) is ignored and never shown to clients.
 
 Each sheet row becomes one ``Service`` (service_type ``sheet``) titled "<name> — <region>", so
 the existing payment flow (``buy_service:<id>``, P2P, Stars) works unchanged. Every other
@@ -33,7 +34,6 @@ _TITLE_MAX = 255
 # Accept both spellings the team uses ("Hizmat" / "Xizmat").
 _NAME_KEYS = ("hizmat nomi", "xizmat nomi")
 _PRICE_KEYS = ("hizmat narxi", "xizmat narxi")
-_HARD_PRICE_KEYS = ("qiyin holat uchun narx",)
 _REGION_KEYS = ("viloyat",)
 
 
@@ -41,17 +41,12 @@ _REGION_KEYS = ("viloyat",)
 class SheetService:
     name: str
     price: str
-    hard_price: str = ""
     region: str = ""
 
     @property
     def title(self) -> str:
         title = f"{self.name} — {self.region}" if self.region else self.name
         return title[:_TITLE_MAX]
-
-    @property
-    def description(self) -> str | None:
-        return f"Qiyin holat uchun narx: {self.hard_price}" if self.hard_price else None
 
 
 def _pick(row: dict[str, str], keys: tuple[str, ...]) -> str:
@@ -71,7 +66,6 @@ def parse_csv(text: str) -> list[SheetService]:
         item = SheetService(
             name=_clean_name(_pick(clean, _NAME_KEYS)),
             price=_pick(clean, _PRICE_KEYS),
-            hard_price=_pick(clean, _HARD_PRICE_KEYS),
             region=_pick(clean, _REGION_KEYS),
         )
         if item.name and item.price:
@@ -132,8 +126,8 @@ async def sync_catalog(session: AsyncSession) -> list[SheetService]:
             session.add(item)
         item.title_ru = row.title  # the sheet has no Russian names
         item.price = row.price
-        item.description_uz = row.description
-        item.description_ru = f"Цена для сложного случая: {row.hard_price}" if row.hard_price else None
+        item.description_uz = None  # the sheet has no descriptions; clears the old hard-case price text
+        item.description_ru = None
         item.is_active = True
     await session.commit()
     _synced_at = _cache[0]
