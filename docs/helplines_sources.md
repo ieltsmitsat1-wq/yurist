@@ -46,7 +46,33 @@ raqamni topa olmadim.
 | 1167 | Transport vazirligi | https://advice.uz/oz/documents/2263 | Rasmiy |
 | 1243 | Qishloq xo'jaligi vazirligi | https://advice.uz/oz/documents/2263 | Rasmiy |
 | 1003 | Sog'liqni saqlash vazirligi | https://advice.uz/oz/documents/2263 | Rasmiy |
-| 1006 | Ta'lim va ilm-fan vazirligi | https://gov.uz/oz/edu/sections/view/33587 | Rasmiy |
+| 1006 | Oliy ta'lim, fan va innovatsiyalar vazirligi | https://gov.uz/oz/edu/sections/view/33587; https://gov.uz/oz/advice/502/document/2263 | Rasmiy |
+| +998 71 239-82-60 | Vazirlar Mahkamasi | https://gov.uz/oz/advice/502/document/2263 | Rasmiy |
+| 1151 | Statistika qo'mitasi | https://gov.uz/oz/advice/502/document/2263 | Rasmiy |
+| 1144 | O'zkomnazorat | https://gov.uz/oz/advice/502/document/2263 | Rasmiy |
+| 1082 | Davlat aktivlarini boshqarish agentligi | https://gov.uz/oz/advice/502/document/2263 | Rasmiy |
+| 1163 | Turizm qo'mitasi | https://gov.uz/oz/advice/502/document/2263 | Rasmiy |
+| +998 71 232-50-54 | Intellektual mulk agentligi | https://gov.uz/oz/advice/502/document/2263 | Rasmiy |
+| +998 71 207-17-58 | Din ishlari bo'yicha qo'mita | https://gov.uz/oz/advice/502/document/2263 | Rasmiy |
+| +998 71 203-31-71 | Iqtisodiyot va moliya vazirligi | https://gov.uz/oz/imv/pages/contacts ("Ishonch telefoni") | Rasmiy |
+| 1164 | Tashqi ishlar vazirligi | https://gov.uz/oz/advice/502/document/2263 | Rasmiy |
+| +998 71 231-16-61 | Energetika vazirligi (ichki 7050) | https://gov.uz/oz/advice/502/document/2263 | Rasmiy |
+| +998 71 202-47-00 | Suv xo'jaligi vazirligi | https://gov.uz/oz/advice/502/document/2263 | Rasmiy |
+| +998 71 238-50-05 | Investitsiyalar, sanoat va savdo vazirligi | https://gov.uz/oz/advice/502/document/2263 | Rasmiy |
+| +998 71 239-24-51 | Sport vazirligi | https://gov.uz/oz/advice/502/document/2263 | Rasmiy |
+| +998 55 902-22-22 | Farmatsevtika tarmog'ini rivojlantirish agentligi | https://gov.uz/oz/advice/502/document/2263 | Rasmiy |
+| +998 71 202-09-09 | Maktabgacha va maktab ta'limi vazirligi | https://gov.uz/oz/advice/502/document/2263 | Rasmiy |
+| 1195 | Bilim va malakalarni baholash agentligi | https://gov.uz/oz/advice/502/document/2263 | Rasmiy |
+
+## Rasmiy ro'yxatda boshqacha ko'rsatilgan raqamlar
+
+gov.uz dagi umumiy ro'yxatda (https://gov.uz/oz/advice/502/document/2263) quyidagilar uchun boshqa raqam bor. Organning o'z sahifasi yoki yangiroq e'loni bo'yicha bottagi raqam qoldirildi:
+
+| Tashkilot | Umumiy ro'yxatda | Botda | Sabab |
+|---|---|---|---|
+| Oliy sud | (71) 239-02-13, 239-02-74 | +998 71 207-97-37 | sud.uz ning o'z sahifasida ishonch telefoni shu |
+| Mudofaa vazirligi | 1357 | 1530 | 03.11.2025 dagi yangi call-markaz e'loni |
+| Madaniyat va turizm vazirligi | 1157 | qo'shilmadi | 1157 Ekologiya qo'mitasining call-markazi sahifasida ko'rsatilgan; aniqlab bo'lmadi |
 
 ## Olib tashlangan eski raqamlar
 
@@ -57,7 +83,7 @@ Bular avvalgi ro'yxatda bor edi, lekin rasmiy sahifada topilmadi (yoki boshqa ra
 | 1630 | DXX | Hozirgi call-markaz 1520 |
 | 191 | Milliy gvardiya | Hozirgi raqam 1215 |
 | 1084 | Korrupsiyaga qarshi kurashish agentligi | Agentlik raqami 1253 va (71) 202-04-02 |
-| 1144 / 1161 | Oliy sud | Sud.uz da faqat (71) 207-97-37 ko'rsatilgan |
+| 1144 / 1161 | Oliy sud | Sud.uz da faqat (71) 207-97-37 ko'rsatilgan (1144 aslida O'zkomnazorat raqami) |
 | 1038 | Sudyalar oliy kengashi | Topilmadi |
 | 1100 | Biznes-ombudsman | Topilmadi |
 | 150 | Bolalar ombudsmani | Topilmadi (bolalar uchun 1246 qo'shildi) |

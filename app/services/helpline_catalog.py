@@ -9,12 +9,33 @@ from typing import Any
 
 # Category keys, in the order the bot shows them. (uz, ru)
 CAT_EMERGENCY = ("Favqulodda xizmatlar", "Экстренные службы")
-CAT_LAW = ("Huquqni muhofaza organlari", "Правоохранительные органы")
-CAT_JUSTICE = ("Sud va huquqiy yordam", "Суд и правовая помощь")
-CAT_FAMILY = ("Ayollar, bolalar, oila", "Женщины, дети, семья")
+CAT_LAW = ("Huquqni muhofaza qilish organlari", "Правоохранительные органы")
+CAT_JUSTICE = ("Sudlar", "Суды")
+CAT_FAMILY = ("Ayollar, bolalar va oila", "Женщины, дети и семья")
 CAT_STATE = ("Davlat idoralari", "Госорганы")
-CAT_WORK = ("Ish, biznes, iste'mol", "Работа, бизнес, потребители")
+CAT_MINISTRY = ("Vazirliklar", "Министерства")
 CAT_HEALTH = ("Ta'lim va sog'liq", "Образование и здоровье")
+
+# One calm emoji per category, used in the category heading. Admin-made categories get "📂".
+_CATEGORY_EMOJI_BY_KEY: dict[tuple[str, str], str] = {
+    CAT_EMERGENCY: "🚨",
+    CAT_LAW: "👮",
+    CAT_JUSTICE: "⚖️",
+    CAT_FAMILY: "👨‍👩‍👧",
+    CAT_STATE: "🏛",
+    CAT_MINISTRY: "🏢",
+    CAT_HEALTH: "🩺",
+}
+CATEGORY_EMOJI: dict[str, str] = {
+    title: emoji for key, emoji in _CATEGORY_EMOJI_BY_KEY.items() for title in key
+}
+DEFAULT_CATEGORY_EMOJI = "📂"
+
+
+def category_emoji(category_title: str) -> str:
+    """The heading emoji for a category title in either language."""
+    return CATEGORY_EMOJI.get(category_title.strip(), DEFAULT_CATEGORY_EMOJI)
+
 
 CATEGORY_ORDER: list[tuple[str, str]] = [
     CAT_EMERGENCY,
@@ -22,7 +43,7 @@ CATEGORY_ORDER: list[tuple[str, str]] = [
     CAT_JUSTICE,
     CAT_FAMILY,
     CAT_STATE,
-    CAT_WORK,
+    CAT_MINISTRY,
     CAT_HEALTH,
 ]
 
@@ -64,7 +85,7 @@ DEFAULT_HELPLINES: list[dict[str, Any]] = [
           "Диспетчерская для людей с нарушениями слуха и речи", "+998 93 501-50-54",
           "FVV xizmati", "Служба МЧС", 6),
 
-    # 2. Huquqni muhofaza organlari
+    # 2. Huquqni muhofaza qilish organlari
     _line(CAT_LAW, "Ichki ishlar vazirligi", "Министерство внутренних дел", "1102",
           "IIV xodimlari ustidan shikoyat", "Жалобы на действия сотрудников ОВД", 1),
     _line(CAT_LAW, "Bosh prokuratura", "Генеральная прокуратура", "1007 / +998 71 232-10-07",
@@ -79,19 +100,17 @@ DEFAULT_HELPLINES: list[dict[str, Any]] = [
           "Kecha-kunduz, bepul", "Круглосуточно, бесплатно", 5),
     _line(CAT_LAW, "Mudofaa vazirligi", "Министерство обороны", "1530",
           "Call-markaz", "Колл-центр", 6),
-    _line(CAT_LAW, "Majburiy ijro byurosi", "Бюро принудительного исполнения", "1107",
-          "Sud qarorlari ijrosi, aliment, qarzlar", "Исполнение решений суда, алименты, долги", 7),
+    _line(CAT_LAW, "Bojxona qo'mitasi", "Таможенный комитет", "1108",
+          "Bojxona va chegara", "Таможня и граница", 7),
 
-    # 3. Sud va huquqiy yordam
+    # 3. Sudlar
     _line(CAT_JUSTICE, "Oliy sud", "Верховный суд", "+998 71 207-97-37",
-          "Ishonch telefoni", "Телефон доверия", 1),
-    _line(CAT_JUSTICE, "Adliya vazirligi", "Министерство юстиции", "1008",
-          "Notarius, FHDYo, huquqiy maslahat", "Нотариат, ЗАГС, правовая консультация", 2),
-    _line(CAT_JUSTICE, "Inson huquqlari bo'yicha vakil (Ombudsman)",
-          "Уполномоченный по правам человека (Омбудсман)", "1096 / +998 71 200-10-96",
-          "Huquqlaringiz buzilgan bo'lsa", "Если нарушены ваши права", 3),
+          "Sudlar ustidan shikoyat va taklif. Har bir sud raqami asosiy menyudagi «⚖️ Sudlar» bo'limida",
+          "Жалобы и предложения по судам. Номер каждого суда в разделе «⚖️ Суды» главного меню", 1),
+    _line(CAT_JUSTICE, "Majburiy ijro byurosi", "Бюро принудительного исполнения", "1107",
+          "Sud qarorlari ijrosi, aliment, qarzlar", "Исполнение решений суда, алименты, долги", 2),
 
-    # 4. Ayollar, bolalar, oila
+    # 4. Ayollar, bolalar va oila
     _line(CAT_FAMILY, "Zo'ravonlikka uchragan ayollar uchun", "Помощь женщинам, пострадавшим от насилия",
           "1146", "Ijtimoiy himoya milliy agentligi. Odam savdosi qurbonlariga ham",
           "Нацагентство социальной защиты. Также для жертв торговли людьми", 1),
@@ -107,42 +126,83 @@ DEFAULT_HELPLINES: list[dict[str, Any]] = [
     # 5. Davlat idoralari
     _line(CAT_STATE, "Prezidentning Virtual qabulxonasi", "Виртуальная приёмная Президента",
           "1000 / 0-800-210-00-00", "Har qanday murojaat", "Любые обращения", 1),
+    _line(CAT_STATE, "Vazirlar Mahkamasi", "Кабинет Министров", "+998 71 239-82-60",
+          "Ishonch telefoni", "Телефон доверия", 2),
+    _line(CAT_STATE, "Inson huquqlari bo'yicha vakil (Ombudsman)",
+          "Уполномоченный по правам человека (Омбудсман)", "1096 / +998 71 200-10-96",
+          "Huquqlaringiz buzilgan bo'lsa", "Если нарушены ваши права", 3),
     _line(CAT_STATE, "Soliq qo'mitasi", "Налоговый комитет", "1198 / +998 71 244-98-98",
-          "Soliq masalalari", "Налоговые вопросы", 2),
-    _line(CAT_STATE, "Bojxona qo'mitasi", "Таможенный комитет", "1108",
-          "Bojxona va chegara", "Таможня и граница", 3),
+          "Soliq masalalari", "Налоговые вопросы", 4),
     _line(CAT_STATE, "Migratsiya agentligi", "Агентство миграции", "1282 / +998 71 200-00-61",
-          "Chet elda ishlash, migrantlar", "Работа за рубежом, мигранты", 4),
+          "Chet elda ishlash, migrantlar", "Работа за рубежом, мигранты", 5),
     _line(CAT_STATE, "Kadastr agentligi", "Кадастровое агентство", "1097",
-          "Uy-joy va yer hujjatlari", "Документы на жильё и землю", 5),
+          "Uy-joy va yer hujjatlari", "Документы на жильё и землю", 6),
     _line(CAT_STATE, "Pensiya jamg'armasi", "Пенсионный фонд", "1271",
-          "Pensiya masalalari", "Пенсионные вопросы", 6),
+          "Pensiya masalalari", "Пенсионные вопросы", 7),
     _line(CAT_STATE, "Markaziy bank", "Центральный банк", "+998 71 200-00-44 / 0-800-200-00-44",
-          "Banklar ustidan shikoyat. Du-Ju, 9:00-18:00", "Жалобы на банки. Пн-Пт, 9:00-18:00", 7),
-    _line(CAT_STATE, "Raqamli texnologiyalar vazirligi", "Министерство цифровых технологий", "1199",
-          "Aloqa, internet, davlat xizmatlari", "Связь, интернет, госуслуги", 8),
+          "Banklar ustidan shikoyat. Du-Ju, 9:00-18:00", "Жалобы на банки. Пн-Пт, 9:00-18:00", 8),
+    _line(CAT_STATE, "Raqobat qo'mitasi", "Комитет по конкуренции", "1159",
+          "Iste'molchi huquqlari, sifatsiz tovar", "Права потребителей, некачественный товар", 9),
     _line(CAT_STATE, "Ekologiya qo'mitasi", "Комитет по экологии", "1157",
-          "Ekologik qoidabuzarliklar", "Экологические нарушения", 9),
+          "Ekologik qoidabuzarliklar", "Экологические нарушения", 10),
+    _line(CAT_STATE, "Statistika qo'mitasi", "Комитет по статистике", "1151",
+          "Ishonch telefoni", "Телефон доверия", 11),
+    _line(CAT_STATE, "O'zkomnazorat", "Узкомназорат", "1144",
+          "Aloqa va internet xizmatlari ustidan shikoyat", "Жалобы на связь и интернет", 12),
+    _line(CAT_STATE, "Davlat aktivlarini boshqarish agentligi", "Агентство по управлению госактивами",
+          "1082", "Davlat mulki, auksionlar", "Госимущество, аукционы", 13),
+    _line(CAT_STATE, "Turizm qo'mitasi", "Комитет по туризму", "1163",
+          "Turistik xizmatlar", "Туристические услуги", 14),
+    _line(CAT_STATE, "Intellektual mulk agentligi", "Агентство интеллектуальной собственности",
+          "+998 71 232-50-54", "Mualliflik huquqi, patent, tovar belgisi",
+          "Авторское право, патенты, товарные знаки", 15),
+    _line(CAT_STATE, "Din ishlari bo'yicha qo'mita", "Комитет по делам религий", "+998 71 207-17-58",
+          "Ishonch telefoni", "Телефон доверия", 16),
 
-    # 6. Ish, biznes, iste'mol
-    _line(CAT_WORK, "Kambag'allikni qisqartirish va bandlik vazirligi",
+    # 6. Vazirliklar
+    _line(CAT_MINISTRY, "Adliya vazirligi", "Министерство юстиции", "1008",
+          "Notarius, FHDYo, huquqiy maslahat", "Нотариат, ЗАГС, правовая консультация", 1),
+    _line(CAT_MINISTRY, "Kambag'allikni qisqartirish va bandlik vazirligi",
           "Министерство по сокращению бедности и занятости", "+998 71 200-06-00",
-          "Mehnat huquqlari, ish haqi, bandlik", "Трудовые права, зарплата, занятость", 1),
-    _line(CAT_WORK, "Raqobat qo'mitasi", "Комитет по конкуренции", "1159",
-          "Iste'molchi huquqlari, sifatsiz tovar", "Права потребителей, некачественный товар", 2),
-    _line(CAT_WORK, "Qurilish va uy-joy kommunal xo'jaligi vazirligi",
+          "Mehnat huquqlari, ish haqi, bandlik", "Трудовые права, зарплата, занятость", 2),
+    _line(CAT_MINISTRY, "Iqtisodiyot va moliya vazirligi", "Министерство экономики и финансов",
+          "+998 71 203-31-71", "Ishonch telefoni", "Телефон доверия", 3),
+    _line(CAT_MINISTRY, "Tashqi ishlar vazirligi", "Министерство иностранных дел", "1164",
+          "Konsullik masalalari, chet eldagi fuqarolar", "Консульские вопросы, граждане за рубежом", 4),
+    _line(CAT_MINISTRY, "Raqamli texnologiyalar vazirligi", "Министерство цифровых технологий", "1199",
+          "Aloqa, internet, davlat xizmatlari", "Связь, интернет, госуслуги", 5),
+    _line(CAT_MINISTRY, "Qurilish va uy-joy kommunal xo'jaligi vazirligi",
           "Министерство строительства и ЖКХ", "1298",
-          "Kommunal xizmatlar, qurilish", "Коммунальные услуги, строительство", 3),
-    _line(CAT_WORK, "Transport vazirligi", "Министерство транспорта", "1167",
-          "Transport xizmatlari", "Транспортные услуги", 4),
-    _line(CAT_WORK, "Qishloq xo'jaligi vazirligi", "Министерство сельского хозяйства", "1243",
-          "Fermerlar va dehqonlar", "Фермеры и дехкане", 5),
+          "Kommunal xizmatlar, qurilish", "Коммунальные услуги, строительство", 6),
+    _line(CAT_MINISTRY, "Energetika vazirligi", "Министерство энергетики", "+998 71 231-16-61",
+          "Elektr, gaz. Ichki raqam 7050", "Электричество, газ. Добавочный 7050", 7),
+    _line(CAT_MINISTRY, "Transport vazirligi", "Министерство транспорта", "1167",
+          "Transport xizmatlari", "Транспортные услуги", 8),
+    _line(CAT_MINISTRY, "Qishloq xo'jaligi vazirligi", "Министерство сельского хозяйства", "1243",
+          "Fermerlar va dehqonlar", "Фермеры и дехкане", 9),
+    _line(CAT_MINISTRY, "Suv xo'jaligi vazirligi", "Министерство водного хозяйства", "+998 71 202-47-00",
+          "Sug'orish suvi", "Поливная вода", 10),
+    _line(CAT_MINISTRY, "Investitsiyalar, sanoat va savdo vazirligi",
+          "Министерство инвестиций, промышленности и торговли", "+998 71 238-50-05",
+          "Investitsiya, eksport, savdo", "Инвестиции, экспорт, торговля", 11),
+    _line(CAT_MINISTRY, "Sport vazirligi", "Министерство спорта", "+998 71 239-24-51",
+          "Ishonch telefoni", "Телефон доверия", 12),
 
     # 7. Ta'lim va sog'liq
     _line(CAT_HEALTH, "Sog'liqni saqlash vazirligi", "Министерство здравоохранения", "1003",
-          "Shifoxona va shifokorlar ustidan shikoyat", "Жалобы на больницы и врачей", 1),
-    _line(CAT_HEALTH, "Ta'lim va ilm-fan vazirligi", "Министерство образования и науки", "1006",
-          "Maktab, oliy ta'lim", "Школа, высшее образование", 2),
+          "Shifoxona va shifokorlar ustidan shikoyat. Kecha-kunduz",
+          "Жалобы на больницы и врачей. Круглосуточно", 1),
+    _line(CAT_HEALTH, "Farmatsevtika tarmog'ini rivojlantirish agentligi",
+          "Агентство по развитию фармацевтической отрасли", "+998 55 902-22-22",
+          "Dori vositalari, dorixonalar", "Лекарства, аптеки", 2),
+    _line(CAT_HEALTH, "Maktabgacha va maktab ta'limi vazirligi",
+          "Министерство дошкольного и школьного образования", "+998 71 202-09-09",
+          "Bog'cha va maktab", "Детсад и школа", 3),
+    _line(CAT_HEALTH, "Oliy ta'lim, fan va innovatsiyalar vazirligi",
+          "Министерство высшего образования, науки и инноваций", "1006",
+          "Oliy ta'lim, universitetlar", "Высшее образование, вузы", 4),
+    _line(CAT_HEALTH, "Bilim va malakalarni baholash agentligi", "Агентство по оценке знаний и навыков",
+          "1195", "Test sinovlari, abituriyentlar", "Тестирование, абитуриенты", 5),
 ]
 
 # Rows seeded by earlier versions of the bot (service defaults and seed_helplines.py).
@@ -195,3 +255,13 @@ QUICK_NUMBERS: list[tuple[str, str, str]] = [
     ("1146", "Zo'ravonlikka uchragan ayollar", "Женщинам, пострадавшим от насилия"),
     ("1000", "Prezident Virtual qabulxonasi", "Виртуальная приёмная Президента"),
 ]
+
+# Emoji shown before each quick number.
+QUICK_EMOJI: dict[str, str] = {
+    "112": "🚨",
+    "102": "👮",
+    "103": "🚑",
+    "1007": "⚖️",
+    "1146": "🛡",
+    "1000": "🏛",
+}

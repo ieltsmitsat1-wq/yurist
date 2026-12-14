@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.models.helpline import Helpline
 from app.services.helpline_catalog import CATEGORY_ORDER, DEFAULT_HELPLINES, LEGACY_DEFAULTS
+from app.services.helpline_catalog_history import PREVIOUS_CATALOG_ROWS, CatalogRow
 
 __all__ = ["DEFAULT_HELPLINES", "HelplineService", "split_phone_numbers"]
 
@@ -29,12 +30,42 @@ def _category_rank(category: tuple[str, str]) -> tuple[int, str]:
 _CURRENT_CATEGORIES = {cat_uz for cat_uz, _cat_ru in CATEGORY_ORDER}
 
 
-def _is_old_default(row: Helpline) -> bool:
-    """A row seeded by an earlier version and never edited (old category, same name and number)."""
+def _catalog_row(item: object) -> CatalogRow:
+    """All seeded fields of a row (a Helpline or a catalog dict) as one comparable tuple."""
+    def get(key: str) -> object:
+        return item[key] if isinstance(item, dict) else getattr(item, key)
+
     return (
+        str(get("category_uz")),
+        str(get("category_ru")),
+        str(get("organization_uz")),
+        str(get("organization_ru")),
+        str(get("phone_number")),
+        str(get("description_uz") or ""),
+        str(get("description_ru") or ""),
+        int(str(get("order") or 0)),
+    )
+
+
+_CURRENT_ROWS = frozenset(_catalog_row(item) for item in DEFAULT_HELPLINES)
+
+
+def _is_old_default(row: Helpline) -> bool:
+    """A row seeded by an earlier version and never edited since.
+
+    Very old rows are matched by name and number in a category the bot no longer uses; rows
+    from a recent catalog are matched field by field, and stay when the current catalog
+    still has them unchanged.
+    """
+    if (
         row.category_uz not in _CURRENT_CATEGORIES
         and (row.organization_uz, row.phone_number) in LEGACY_DEFAULTS
-    )
+    ):
+        return True
+    if not row.is_active:
+        return False
+    fields = _catalog_row(row)
+    return fields in PREVIOUS_CATALOG_ROWS and fields not in _CURRENT_ROWS
 
 
 class HelplineService:
@@ -94,8 +125,8 @@ class HelplineService:
     async def refresh_unedited_defaults(cls, session: AsyncSession) -> int:
         """Replace the catalog seeded by earlier versions with the checked one.
 
-        Runs only while the table still holds a row that exactly matches an old default
-        (same organization and number), so it acts once per database. Rows the admin added
+        Runs only while the table still holds an untouched row from an older catalog, so it acts
+        once per catalog change. Rows the admin added
         or edited stay as they are, and a checked number the admin already has is not added
         again. Returns the number of rows added.
         """
