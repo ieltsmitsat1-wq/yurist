@@ -146,6 +146,7 @@ async def init_database() -> None:
         # Seed helplines if empty
         from app.services.helpline_service import HelplineService
         await HelplineService.seed_default_helplines(session)
+        await HelplineService.refresh_unedited_defaults(session)
 
         # Seed system access (lawyers, groups, admins) if empty
         await AccessService.seed_default_access(session)

@@ -1,0 +1,197 @@
+"""Default catalog of public helplines (ishonch telefonlari) shown in the bot.
+
+Every number here was read on an official page on 14.12.2026; the page for each one is listed
+in docs/helplines_sources.md. Add a number only together with its source in that file.
+Several numbers for one organization are written as "A / B"; the bot shows each one on its own.
+"""
+
+from typing import Any
+
+# Category keys, in the order the bot shows them. (uz, ru)
+CAT_EMERGENCY = ("Favqulodda xizmatlar", "Экстренные службы")
+CAT_LAW = ("Huquqni muhofaza organlari", "Правоохранительные органы")
+CAT_JUSTICE = ("Sud va huquqiy yordam", "Суд и правовая помощь")
+CAT_FAMILY = ("Ayollar, bolalar, oila", "Женщины, дети, семья")
+CAT_STATE = ("Davlat idoralari", "Госорганы")
+CAT_WORK = ("Ish, biznes, iste'mol", "Работа, бизнес, потребители")
+CAT_HEALTH = ("Ta'lim va sog'liq", "Образование и здоровье")
+
+CATEGORY_ORDER: list[tuple[str, str]] = [
+    CAT_EMERGENCY,
+    CAT_LAW,
+    CAT_JUSTICE,
+    CAT_FAMILY,
+    CAT_STATE,
+    CAT_WORK,
+    CAT_HEALTH,
+]
+
+
+def _line(
+    cat: tuple[str, str],
+    org_uz: str,
+    org_ru: str,
+    phone: str,
+    desc_uz: str,
+    desc_ru: str,
+    order: int,
+) -> dict[str, Any]:
+    return {
+        "category_uz": cat[0],
+        "category_ru": cat[1],
+        "organization_uz": org_uz,
+        "organization_ru": org_ru,
+        "phone_number": phone,
+        "description_uz": desc_uz,
+        "description_ru": desc_ru,
+        "order": order,
+    }
+
+
+DEFAULT_HELPLINES: list[dict[str, Any]] = [
+    # 1. Favqulodda xizmatlar
+    _line(CAT_EMERGENCY, "Yagona favqulodda xizmat", "Единая служба экстренных вызовов", "112",
+          "Yong'in, politsiya, tez yordam, gaz: bitta raqam", "Пожар, полиция, скорая, газ: один номер", 1),
+    _line(CAT_EMERGENCY, "Politsiya", "Полиция", "102",
+          "Jinoyat yoki huquqbuzarlik haqida xabar", "Сообщить о преступлении или правонарушении", 2),
+    _line(CAT_EMERGENCY, "Tez tibbiy yordam", "Скорая медицинская помощь", "103",
+          "Bepul, kecha-kunduz", "Бесплатно, круглосуточно", 3),
+    _line(CAT_EMERGENCY, "Gaz avariya xizmati", "Аварийная газовая служба", "104",
+          "Gaz hidi yoki gaz avariyasi", "Запах газа или авария", 4),
+    _line(CAT_EMERGENCY, "Favqulodda vaziyatlar vazirligi", "Министерство по чрезвычайным ситуациям",
+          "1101 / 1050", "Ishonch telefoni", "Телефон доверия", 5),
+    _line(CAT_EMERGENCY, "Eshitish va nutqida muammosi borlar uchun dispetcherlik",
+          "Диспетчерская для людей с нарушениями слуха и речи", "+998 93 501-50-54",
+          "FVV xizmati", "Служба МЧС", 6),
+
+    # 2. Huquqni muhofaza organlari
+    _line(CAT_LAW, "Ichki ishlar vazirligi", "Министерство внутренних дел", "1102",
+          "IIV xodimlari ustidan shikoyat", "Жалобы на действия сотрудников ОВД", 1),
+    _line(CAT_LAW, "Bosh prokuratura", "Генеральная прокуратура", "1007 / +998 71 232-10-07",
+          "Qonun buzilishi, tergov ustidan shikoyat", "Нарушения закона, жалобы на следствие", 2),
+    _line(CAT_LAW, "Korrupsiyaga qarshi kurashish agentligi", "Агентство по противодействию коррупции",
+          "+998 71 202-04-02 / 1253",
+          "Korrupsiya haqida xabar. 1253 ishlamasa, shahar raqamiga qo'ng'iroq qiling",
+          "Сообщить о коррупции. Если 1253 не отвечает, звоните на городской номер", 3),
+    _line(CAT_LAW, "Davlat xavfsizlik xizmati", "Служба государственной безопасности", "1520",
+          "Call-markaz", "Колл-центр", 4),
+    _line(CAT_LAW, "Milliy gvardiya", "Национальная гвардия", "1215",
+          "Kecha-kunduz, bepul", "Круглосуточно, бесплатно", 5),
+    _line(CAT_LAW, "Mudofaa vazirligi", "Министерство обороны", "1530",
+          "Call-markaz", "Колл-центр", 6),
+    _line(CAT_LAW, "Majburiy ijro byurosi", "Бюро принудительного исполнения", "1107",
+          "Sud qarorlari ijrosi, aliment, qarzlar", "Исполнение решений суда, алименты, долги", 7),
+
+    # 3. Sud va huquqiy yordam
+    _line(CAT_JUSTICE, "Oliy sud", "Верховный суд", "+998 71 207-97-37",
+          "Ishonch telefoni", "Телефон доверия", 1),
+    _line(CAT_JUSTICE, "Adliya vazirligi", "Министерство юстиции", "1008",
+          "Notarius, FHDYo, huquqiy maslahat", "Нотариат, ЗАГС, правовая консультация", 2),
+    _line(CAT_JUSTICE, "Inson huquqlari bo'yicha vakil (Ombudsman)",
+          "Уполномоченный по правам человека (Омбудсман)", "1096 / +998 71 200-10-96",
+          "Huquqlaringiz buzilgan bo'lsa", "Если нарушены ваши права", 3),
+
+    # 4. Ayollar, bolalar, oila
+    _line(CAT_FAMILY, "Zo'ravonlikka uchragan ayollar uchun", "Помощь женщинам, пострадавшим от насилия",
+          "1146", "Ijtimoiy himoya milliy agentligi. Odam savdosi qurbonlariga ham",
+          "Нацагентство социальной защиты. Также для жертв торговли людьми", 1),
+    _line(CAT_FAMILY, "Bolaga nisbatan zo'ravonlik", "Насилие в отношении ребёнка", "1246",
+          "Ijtimoiy himoya milliy agentligi (sinov rejimida)",
+          "Нацагентство социальной защиты (в тестовом режиме)", 2),
+    _line(CAT_FAMILY, "Oilaviy zo'ravonlikdan jabrlanganlarga yordam",
+          "Помощь пострадавшим от домашнего насилия", "1259",
+          "Ichki ishlar vazirligi markazi", "Центр МВД", 3),
+    _line(CAT_FAMILY, "Yoshlar ishlari agentligi", "Агентство по делам молодёжи", "1093",
+          "Ishonch telefoni", "Телефон доверия", 4),
+
+    # 5. Davlat idoralari
+    _line(CAT_STATE, "Prezidentning Virtual qabulxonasi", "Виртуальная приёмная Президента",
+          "1000 / 0-800-210-00-00", "Har qanday murojaat", "Любые обращения", 1),
+    _line(CAT_STATE, "Soliq qo'mitasi", "Налоговый комитет", "1198 / +998 71 244-98-98",
+          "Soliq masalalari", "Налоговые вопросы", 2),
+    _line(CAT_STATE, "Bojxona qo'mitasi", "Таможенный комитет", "1108",
+          "Bojxona va chegara", "Таможня и граница", 3),
+    _line(CAT_STATE, "Migratsiya agentligi", "Агентство миграции", "1282 / +998 71 200-00-61",
+          "Chet elda ishlash, migrantlar", "Работа за рубежом, мигранты", 4),
+    _line(CAT_STATE, "Kadastr agentligi", "Кадастровое агентство", "1097",
+          "Uy-joy va yer hujjatlari", "Документы на жильё и землю", 5),
+    _line(CAT_STATE, "Pensiya jamg'armasi", "Пенсионный фонд", "1271",
+          "Pensiya masalalari", "Пенсионные вопросы", 6),
+    _line(CAT_STATE, "Markaziy bank", "Центральный банк", "+998 71 200-00-44 / 0-800-200-00-44",
+          "Banklar ustidan shikoyat. Du-Ju, 9:00-18:00", "Жалобы на банки. Пн-Пт, 9:00-18:00", 7),
+    _line(CAT_STATE, "Raqamli texnologiyalar vazirligi", "Министерство цифровых технологий", "1199",
+          "Aloqa, internet, davlat xizmatlari", "Связь, интернет, госуслуги", 8),
+    _line(CAT_STATE, "Ekologiya qo'mitasi", "Комитет по экологии", "1157",
+          "Ekologik qoidabuzarliklar", "Экологические нарушения", 9),
+
+    # 6. Ish, biznes, iste'mol
+    _line(CAT_WORK, "Kambag'allikni qisqartirish va bandlik vazirligi",
+          "Министерство по сокращению бедности и занятости", "+998 71 200-06-00",
+          "Mehnat huquqlari, ish haqi, bandlik", "Трудовые права, зарплата, занятость", 1),
+    _line(CAT_WORK, "Raqobat qo'mitasi", "Комитет по конкуренции", "1159",
+          "Iste'molchi huquqlari, sifatsiz tovar", "Права потребителей, некачественный товар", 2),
+    _line(CAT_WORK, "Qurilish va uy-joy kommunal xo'jaligi vazirligi",
+          "Министерство строительства и ЖКХ", "1298",
+          "Kommunal xizmatlar, qurilish", "Коммунальные услуги, строительство", 3),
+    _line(CAT_WORK, "Transport vazirligi", "Министерство транспорта", "1167",
+          "Transport xizmatlari", "Транспортные услуги", 4),
+    _line(CAT_WORK, "Qishloq xo'jaligi vazirligi", "Министерство сельского хозяйства", "1243",
+          "Fermerlar va dehqonlar", "Фермеры и дехкане", 5),
+
+    # 7. Ta'lim va sog'liq
+    _line(CAT_HEALTH, "Sog'liqni saqlash vazirligi", "Министерство здравоохранения", "1003",
+          "Shifoxona va shifokorlar ustidan shikoyat", "Жалобы на больницы и врачей", 1),
+    _line(CAT_HEALTH, "Ta'lim va ilm-fan vazirligi", "Министерство образования и науки", "1006",
+          "Maktab, oliy ta'lim", "Школа, высшее образование", 2),
+]
+
+# Rows seeded by earlier versions of the bot (service defaults and seed_helplines.py).
+# A row that still matches one of these exactly was never edited, so the refresh may
+# replace it with the checked catalog above. (organization_uz, phone_number)
+LEGACY_DEFAULTS: frozenset[tuple[str, str]] = frozenset({
+    ("Adliya vazirligi ishonch telefoni", "1008"),
+    ("Biznes-ombudsman (Tadbirkorlar huquqlarini himoya qilish)", "1100"),
+    ("Bojxona qo'mitasi ishonch telefoni", "1108"),
+    ("Bolalar ombudsmani ishonch telefoni", "150"),
+    ("Bosh prokuratura ishonch telefoni", "1007"),
+    ("Davlat xavfsizlik xizmati (DXX)", "1630"),
+    ("Gaz avariya dispetcherlik xizmati", "104"),
+    ("Ichki ishlar vazirligi (IIV)", "102 / 1102"),
+    ("Korrupsiyaga qarshi kurashish agentligi", "1084"),
+    ("Mehnat inspeksiyasi ishonch telefoni", "1176 / +998 71 200-06-00"),
+    ("Milliy gvardiya ishonch telefoni", "191"),
+    ("Monopoliyaga qarshi kurashish qo'mitasi", "1159"),
+    ("O'zbekiston Respublikasi Adliya vazirligi", "1008"),
+    ("O'zbekiston Respublikasi Bosh prokuraturasi", "1007"),
+    ("O'zbekiston Respublikasi Ichki ishlar vazirligi (IIV)", "102 / 1102"),
+    ("O'zbekiston Respublikasi Konstitutsiyaviy sudi", "+998 71 239-01-00"),
+    ("O'zbekiston Respublikasi Oliy sudi (Ishonch telefoni)", "1144 / 1161"),
+    ("O'zbekiston Respublikasi Prezidenti Xalq qabulxonasi", "1000 / 0-800-210-00-00"),
+    ("O'zbekiston Respublikasi Prezidentining Xalq qabulxonasi", "1000 / 0-800-210-00-00"),
+    ("Oila va xotin-qizlar qo'mitasi (Zo'ravonlikka qarshi)", "1146"),
+    ("Oliy Majlisning Inson huquqlari bo'yicha vakili (Ombudsman)", "1096"),
+    ("Oliy sud (Call-markaz & Ishonch telefoni)", "1144 / 1161"),
+    ("Oliy sud Jamoatchilik va OAV bilan aloqalar boshqarmasi", "+998 71 239-01-36"),
+    ("Ombudsman (Inson huquqlari bo'yicha vakil)", "1096"),
+    ("Raqobat qo'mitasi (Iste'molchilar huquqlarini himoya qilish)", "1159"),
+    ("Soliq qo'mitasi ishonch telefoni", "1198"),
+    ("Sudyalar oliy kengashi ishonch telefoni", "1038"),
+    ("Tez tibbiy yordam", "103"),
+    ("Toshkent shahar Iqtisodiy sudi", "+998 71 233-14-11"),
+    ("Toshkent shahar Ma'muriy sudi", "+998 71 244-46-17"),
+    ("Toshkent shahar sudi (Fuqarolik ishlari bo'yicha)", "+998 71 244-12-98"),
+    ("Toshkent shahar sudi (Fuqarolik ishlari)", "+998 71 244-12-98"),
+    ("Toshkent shahar sudi (Jinoyat ishlari bo'yicha)", "+998 71 244-12-88"),
+    ("Xotin-qizlar va bolalarni zo'ravonlikdan himoya qilish ishonch telefoni", "1146"),
+    ("Yagona favqulodda xizmat (FVV Qutqaruv)", "101 / 1050"),
+})
+
+# Shown at the top of the helplines menu, so the most needed numbers need no extra tap.
+QUICK_NUMBERS: list[tuple[str, str, str]] = [
+    ("112", "Favqulodda xizmat", "Экстренная служба"),
+    ("102", "Politsiya", "Полиция"),
+    ("103", "Tez yordam", "Скорая помощь"),
+    ("1007", "Bosh prokuratura", "Генпрокуратура"),
+    ("1146", "Zo'ravonlikka uchragan ayollar", "Женщинам, пострадавшим от насилия"),
+    ("1000", "Prezident Virtual qabulxonasi", "Виртуальная приёмная Президента"),
+]

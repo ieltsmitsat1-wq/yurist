@@ -1,0 +1,243 @@
+"""Helplines: the checked catalog, the one-time refresh of old defaults and the bot messages."""
+
+from collections.abc import AsyncGenerator
+from pathlib import Path
+from unittest.mock import AsyncMock, MagicMock
+
+import pytest
+from aiogram.types import Message
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+from sqlalchemy.pool import StaticPool
+
+from app.bot.handlers.public.helplines import (
+    format_helplines,
+    format_quick_numbers,
+    handle_helpline_category_click,
+    handle_helplines_menu,
+)
+from app.db.models.helpline import Helpline
+from app.services.helpline_catalog import (
+    CATEGORY_ORDER,
+    DEFAULT_HELPLINES,
+    LEGACY_DEFAULTS,
+    QUICK_NUMBERS,
+)
+from app.services.helpline_service import HelplineService, split_phone_numbers
+
+engine = create_async_engine(
+    "sqlite+aiosqlite:///:memory:", connect_args={"check_same_thread": False}, poolclass=StaticPool
+)
+SessionLocal = async_sessionmaker(bind=engine, class_=AsyncSession, expire_on_commit=False)
+TABLES = [Helpline.metadata.tables["helplines"]]
+SOURCES = Path(__file__).resolve().parent.parent / "docs" / "helplines_sources.md"
+
+
+@pytest.fixture
+async def session() -> AsyncGenerator[AsyncSession, None]:
+    async with engine.begin() as conn:
+        await conn.run_sync(Helpline.metadata.create_all, tables=TABLES)
+    async with SessionLocal() as s:
+        yield s
+    async with engine.begin() as conn:
+        await conn.run_sync(Helpline.metadata.drop_all, tables=TABLES)
+
+
+async def _all(session: AsyncSession) -> list[Helpline]:
+    return list((await session.execute(select(Helpline))).scalars())
+
+
+def _old_row(category_uz: str, org_uz: str, phone: str) -> Helpline:
+    return Helpline(
+        category_uz=category_uz,
+        category_ru="Старое",
+        organization_uz=org_uz,
+        organization_ru=org_uz,
+        phone_number=phone,
+    )
+
+
+# --- catalog ---------------------------------------------------------------------------------
+
+
+def test_every_number_has_a_source() -> None:
+    sources = SOURCES.read_text(encoding="utf-8")
+    for item in DEFAULT_HELPLINES:
+        for number in split_phone_numbers(item["phone_number"]):
+            assert number in sources, f"{number} ({item['organization_uz']}) has no source"
+
+
+def test_catalog_is_clean() -> None:
+    pairs = [(i["organization_uz"], i["phone_number"]) for i in DEFAULT_HELPLINES]
+    assert len(pairs) == len(set(pairs))
+    known = set(CATEGORY_ORDER)
+    for item in DEFAULT_HELPLINES:
+        assert (item["category_uz"], item["category_ru"]) in known
+        assert len(item["category_uz"]) <= 100 and len(item["category_ru"]) <= 100
+        assert len(item["organization_uz"]) <= 255 and len(item["organization_ru"]) <= 255
+        assert len(item["phone_number"]) <= 50
+        assert item["description_uz"] and item["description_ru"]
+    # Every category button has numbers behind it.
+    assert {(i["category_uz"], i["category_ru"]) for i in DEFAULT_HELPLINES} == known
+
+
+def test_unconfirmed_old_numbers_are_gone() -> None:
+    numbers = {n for i in DEFAULT_HELPLINES for n in split_phone_numbers(i["phone_number"])}
+    for old in ["1630", "191", "1084", "1144", "1161", "1038", "1100", "150", "1176"]:
+        assert old not in numbers
+
+
+def test_quick_numbers_are_in_the_catalog() -> None:
+    numbers = {n for i in DEFAULT_HELPLINES for n in split_phone_numbers(i["phone_number"])}
+    for number, _uz, _ru in QUICK_NUMBERS:
+        assert number in numbers
+
+
+def test_split_phone_numbers() -> None:
+    assert split_phone_numbers("1007 / +998 71 232-10-07") == ["1007", "+998 71 232-10-07"]
+    assert split_phone_numbers("112") == ["112"]
+
+
+# --- seeding and refresh ---------------------------------------------------------------------
+
+
+async def test_empty_table_gets_the_catalog_in_order(session: AsyncSession) -> None:
+    await HelplineService.seed_default_helplines(session)
+    assert len(await _all(session)) == len(DEFAULT_HELPLINES)
+    assert await HelplineService.get_active_categories(session) == CATEGORY_ORDER
+    # A fresh catalog is not "old": the refresh leaves it alone.
+    assert await HelplineService.refresh_unedited_defaults(session) == 0
+    assert len(await _all(session)) == len(DEFAULT_HELPLINES)
+
+
+async def test_refresh_replaces_untouched_old_rows_only(session: AsyncSession) -> None:
+    session.add_all(
+        [
+            _old_row("Huquqni muhofaza qiluvchi organlar", "Davlat xavfsizlik xizmati (DXX)", "1630"),
+            _old_row("Huquqni muhofaza qiluvchi organlar", "Milliy gvardiya ishonch telefoni", "191"),
+            _old_row("Favqulodda va ijtimoiy yordam", "Tez tibbiy yordam", "103"),
+            # Edited by the admin (number changed): stays.
+            _old_row("Sud tizimi", "Oliy sud (Call-markaz & Ishonch telefoni)", "1144"),
+            # Added by the admin: stays.
+            _old_row("Mahalliy", "Tuman hokimligi", "+998 71 000-00-00"),
+        ]
+    )
+    await session.commit()
+
+    added = await HelplineService.refresh_unedited_defaults(session)
+    assert added == len(DEFAULT_HELPLINES)
+
+    rows = await _all(session)
+    pairs = {(r.organization_uz, r.phone_number) for r in rows}
+    assert ("Davlat xavfsizlik xizmati (DXX)", "1630") not in pairs
+    assert ("Milliy gvardiya ishonch telefoni", "191") not in pairs
+    assert ("Oliy sud (Call-markaz & Ishonch telefoni)", "1144") in pairs
+    assert ("Tuman hokimligi", "+998 71 000-00-00") in pairs
+    assert ("Davlat xavfsizlik xizmati", "1520") in pairs
+    assert len(rows) == len(DEFAULT_HELPLINES) + 2
+    # "Tez tibbiy yordam 103" moved to the new category, once.
+    ambulance = [r for r in rows if r.phone_number == "103"]
+    assert [r.category_uz for r in ambulance] == [CATEGORY_ORDER[0][0]]
+
+    # New categories first, in order; the admin's own categories after them.
+    categories = await HelplineService.get_active_categories(session)
+    assert categories[: len(CATEGORY_ORDER)] == CATEGORY_ORDER
+    assert {c[0] for c in categories[len(CATEGORY_ORDER):]} == {"Sud tizimi", "Mahalliy"}
+
+    # It runs once: a second start changes nothing, even after the admin deletes a number.
+    await session.delete(next(r for r in rows if r.phone_number == "1530"))
+    await session.commit()
+    assert await HelplineService.refresh_unedited_defaults(session) == 0
+    assert len(await _all(session)) == len(DEFAULT_HELPLINES) + 1
+
+
+async def test_refresh_does_not_duplicate_a_number_the_admin_has(session: AsyncSession) -> None:
+    session.add_all(
+        [
+            _old_row("Huquqni muhofaza qiluvchi organlar", "Milliy gvardiya ishonch telefoni", "191"),
+            _old_row(CATEGORY_ORDER[1][0], "Bosh prokuratura", "1007 / +998 71 232-10-07"),
+        ]
+    )
+    await session.commit()
+    added = await HelplineService.refresh_unedited_defaults(session)
+    assert added == len(DEFAULT_HELPLINES) - 1
+    rows = await _all(session)
+    assert sum(1 for r in rows if r.organization_uz == "Bosh prokuratura") == 1
+
+
+def test_legacy_list_covers_old_service_defaults() -> None:
+    assert ("Davlat xavfsizlik xizmati (DXX)", "1630") in LEGACY_DEFAULTS
+    assert ("O'zbekiston Respublikasi Bosh prokuraturasi", "1007") in LEGACY_DEFAULTS
+
+
+# --- messages --------------------------------------------------------------------------------
+
+
+def _row(org: str, phone: str, desc: str | None = None) -> Helpline:
+    return Helpline(
+        category_uz="Favqulodda xizmatlar",
+        category_ru="Экстренные службы",
+        organization_uz=org,
+        organization_ru=org + " RU",
+        phone_number=phone,
+        description_uz=desc,
+        description_ru=desc,
+    )
+
+
+def test_category_message_puts_each_number_in_monospace() -> None:
+    text = format_helplines(
+        "Favqulodda xizmatlar",
+        [_row("Bosh prokuratura", "1007 / +998 71 232-10-07", "Shikoyat"), _row("A <b>&", "112")],
+        "uz",
+    )
+    assert "📞 <code>1007</code> · <code>+998 71 232-10-07</code> — <b>Bosh prokuratura</b>" in text
+    assert "<i>Shikoyat</i>" in text
+    assert "A &lt;b&gt;&amp;" in text  # admin text is escaped
+    assert "nusxa olinadi" in text
+
+
+def test_quick_numbers_both_languages() -> None:
+    uz = format_quick_numbers("uz")
+    ru = format_quick_numbers("ru")
+    assert "<code>112</code> — Favqulodda xizmat" in uz
+    assert "<code>112</code> — Экстренная служба" in ru
+    assert "Eng kerakli raqamlar" in uz and "Самые нужные номера" in ru
+
+
+async def test_menu_and_category_flow(session: AsyncSession) -> None:
+    user = MagicMock()
+    user.language = "uz"
+
+    menu = MagicMock(spec=Message)
+    menu.answer = AsyncMock()
+    await handle_helplines_menu(menu, session, user)
+    text = menu.answer.call_args[0][0]
+    assert "<code>1146</code>" in text
+    kb = menu.answer.call_args[1]["reply_markup"]
+    buttons = [b.text for row in kb.keyboard for b in row]
+    assert buttons[: len(CATEGORY_ORDER)] == [f"📂 {uz}" for uz, _ru in CATEGORY_ORDER]
+    assert buttons[-1] == "🔙 Asosiy menyuga qaytish"
+
+    click = MagicMock(spec=Message)
+    click.text = f"📂 {CATEGORY_ORDER[1][0]}"
+    click.answer = AsyncMock()
+    await handle_helpline_category_click(click, session, user)
+    text = click.answer.call_args[0][0]
+    assert "<code>1007</code>" in text
+    assert "<code>1520</code>" in text
+    assert len(text) < 4096
+
+
+async def test_russian_category_click(session: AsyncSession) -> None:
+    user = MagicMock()
+    user.language = "ru"
+    await HelplineService.seed_default_helplines(session)
+    click = MagicMock(spec=Message)
+    click.text = f"📂 {CATEGORY_ORDER[3][1]}"
+    click.answer = AsyncMock()
+    await handle_helpline_category_click(click, session, user)
+    text = click.answer.call_args[0][0]
+    assert "Женщины, дети, семья" in text
+    assert "<code>1246</code>" in text
+    assert "скопировать" in text
