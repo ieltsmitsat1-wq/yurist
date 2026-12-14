@@ -30,6 +30,7 @@ from app.bot.i18n import t
 from app.db.models.user import User
 from app.services import group_service as gs
 from app.services.access_service import AccessService
+from app.services.ai import law_sources
 from app.services.inquiry_service import InquiryService
 from app.services.push_service import today_tashkent
 from app.services.user_service import UserService
@@ -158,10 +159,18 @@ async def _answer(
         logger.exception("Group answer failed in chat %d", message.chat.id)
         await message.reply(t("error_text_inquiry", lang))
         return
+    footer_html = law_sources.render_html(analysis.sources, lang)
+    footer_plain = law_sources.render_plain(analysis.sources, lang)
     try:
-        await message.reply(gs.format_answer(analysis.response_text), reply_markup=kb, parse_mode="HTML")
+        await message.reply(
+            gs.format_answer(analysis.response_text, footer_html), reply_markup=kb, parse_mode="HTML"
+        )
     except TelegramBadRequest:
-        await message.reply(analysis.response_text[: gs.ANSWER_MAX_CHARS], reply_markup=kb, parse_mode=None)
+        room = gs.ANSWER_MAX_CHARS - (len(footer_plain) + 2 if footer_plain else 0)
+        plain = analysis.response_text[:room]
+        if footer_plain:
+            plain = f"{plain}\n\n{footer_plain}"
+        await message.reply(plain, reply_markup=kb, parse_mode=None)
 
 
 @router.message(Command("savol"))

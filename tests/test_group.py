@@ -88,7 +88,7 @@ async def test_daily_cap_resets_next_day(session: AsyncSession) -> None:
 def _fake_service(is_legal: bool = True) -> tuple[InquiryService, AsyncMock]:
     analyze = AsyncMock(return_value=LegalAnalysisResult("Javob", "low", 10, "", "none", is_legal))
     fake = SimpleNamespace(
-        rag=SimpleNamespace(search_relevant_laws=AsyncMock(return_value="ctx")),
+        rag=SimpleNamespace(search_with_sources=AsyncMock(return_value=("ctx", []))),
         llm=SimpleNamespace(analyze_legal_inquiry=analyze),
         get_approved_response_examples=AsyncMock(return_value=None),
     )

@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
 from app.db.models.legal_chunk import LegalChunk
+from app.services.ai.law_sources import LawSource, sources_from_chunks
 from app.services.ai.pii_masker import PIIMasker
 
 logger = logging.getLogger(__name__)
@@ -117,3 +118,13 @@ class RAGService:
     ) -> str:
         """Relevant articles formatted for the LLM prompt ("" when nothing matches)."""
         return self.format_chunks(await self.find_relevant_chunks(query, session, limit))
+
+    async def search_with_sources(
+        self,
+        query: str,
+        session: AsyncSession,
+        limit: int = 3,
+    ) -> tuple[str, list[LawSource]]:
+        """Prompt context plus the same articles as Lex.uz sources to show the client."""
+        chunks = await self.find_relevant_chunks(query, session, limit)
+        return self.format_chunks(chunks), sources_from_chunks(chunks)

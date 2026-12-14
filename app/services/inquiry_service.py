@@ -10,6 +10,7 @@ from app.db.models.attachment import Attachment
 from app.db.models.inquiry import Inquiry
 from app.db.models.user import User
 from app.services.ai.document import DocumentParser
+from app.services.ai.law_sources import pick_sources
 from app.services.ai.llm_client import LegalAnalysisResult, LLMService
 from app.services.ai.pii_masker import PIIMasker
 from app.services.ai.rag import RAGService
@@ -102,7 +103,7 @@ class InquiryService:
     ) -> tuple[Inquiry, LegalAnalysisResult]:
         """Process a text inquiry from the user."""
         # Retrieve relevant legal context from pgvector RAG
-        rag_context = await self.rag.search_relevant_laws(question_text, session=session, limit=3)
+        rag_context, sources = await self.rag.search_with_sources(question_text, session=session, limit=3)
 
         # Retrieve recent conversation history for memory across sessions & days
         history_context = await ChatService.get_recent_history_context(
@@ -142,6 +143,7 @@ class InquiryService:
         # Decrement free question credit only for genuine legal inquiries
         if analysis.is_legal_case:
             await UserService.decrement_question(session, user)
+            analysis.sources = pick_sources(analysis.response_text, sources)
 
         inquiry = Inquiry(
             user_id=user.id,
