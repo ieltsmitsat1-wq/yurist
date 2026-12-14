@@ -135,6 +135,21 @@ async def test_page_and_script_are_served_with_csp() -> None:
     assert "innerHTML" not in script.text
 
 
+@pytest.mark.asyncio
+async def test_both_mini_apps_follow_the_telegram_theme() -> None:
+    async with _client() as client:
+        pages = [
+            (await client.get(handler.WEBAPP_PATH)).text,
+            (await client.get("/webapp/lawyer-request")).text,
+        ]
+        form_script = (await client.get("/webapp/lawyer-request.js")).text
+    for page in pages:
+        assert "--tg-theme-section-header-text-color" in page
+        assert "prefers-color-scheme: dark" in page  # readable outside Telegram's theme too
+        assert "#7b5cff" not in page  # flat header icon, no purple gradient
+    assert "MainButton" in form_script and "showProgress" in form_script
+
+
 # --- who may read what -------------------------------------------------------------
 
 

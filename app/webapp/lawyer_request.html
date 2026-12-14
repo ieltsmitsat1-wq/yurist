@@ -5,20 +5,31 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <title>Huquqshunosga murojaat</title>
 <style>
+  /* Telegram style: every color comes from the user's Telegram theme (light or dark);
+     the fallbacks below only matter outside Telegram. */
   :root {
-    --page: var(--tg-theme-secondary-bg-color, #f1f2f6);
-    --card: var(--tg-theme-section-bg-color, var(--tg-theme-bg-color, #ffffff));
-    --field: var(--tg-theme-secondary-bg-color, #f1f2f6);
-    --text: var(--tg-theme-text-color, #1c1d21);
-    --hint: var(--tg-theme-hint-color, #8a8f98);
-    --accent: var(--tg-theme-button-color, #2f80ed);
+    --fb-page: #f1f2f6; --fb-card: #ffffff; --fb-text: #1c1d21; --fb-hint: #8a8f98; --fb-accent: #2f80ed;
+    color-scheme: light dark;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --fb-page: #0f0f10; --fb-card: #1c1c1e; --fb-text: #f2f2f7; --fb-hint: #8d8e93; --fb-accent: #3e88f7; }
+  }
+  :root {
+    --page: var(--tg-theme-secondary-bg-color, var(--fb-page));
+    --card: var(--tg-theme-section-bg-color, var(--tg-theme-bg-color, var(--fb-card)));
+    --field: var(--tg-theme-secondary-bg-color, var(--fb-page));
+    --text: var(--tg-theme-text-color, var(--fb-text));
+    --hint: var(--tg-theme-hint-color, var(--fb-hint));
+    --accent: var(--tg-theme-button-color, var(--fb-accent));
     --accent-text: var(--tg-theme-button-text-color, #ffffff);
-    --link: var(--tg-theme-accent-text-color, var(--tg-theme-link-color, #2f80ed));
+    --link: var(--tg-theme-accent-text-color, var(--tg-theme-link-color, var(--fb-accent)));
     --danger: var(--tg-theme-destructive-text-color, #e5484d);
     --ok: #2fb36b;
-    --line: color-mix(in srgb, var(--hint) 22%, transparent);
+    --line: var(--tg-theme-section-separator-color, color-mix(in srgb, var(--hint) 22%, transparent));
+    --section-header: var(--tg-theme-section-header-text-color, var(--hint));
+    --subtitle: var(--tg-theme-subtitle-text-color, var(--hint));
     --soft: color-mix(in srgb, var(--accent) 12%, transparent);
-    --radius: 16px;
+    --radius: 12px;
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin: 0; background: var(--page); color: var(--text); }
@@ -31,25 +42,25 @@
 
   .hero { display: flex; gap: 12px; align-items: center; padding: 6px 4px 14px; }
   .hero-icon {
-    flex: none; width: 48px; height: 48px; border-radius: 14px; display: grid; place-items: center;
-    background: linear-gradient(135deg, var(--accent), color-mix(in srgb, var(--accent) 60%, #7b5cff));
+    flex: none; width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center;
+    background: var(--accent);
     color: var(--accent-text); font-size: 24px;
   }
-  .hero h1 { font-size: 19px; line-height: 1.25; margin: 0; }
-  .hero p { margin: 2px 0 0; color: var(--hint); font-size: 14px; }
+  .hero h1 { font-size: 20px; font-weight: 600; line-height: 1.25; margin: 0; }
+  .hero p { margin: 2px 0 0; color: var(--subtitle); font-size: 14px; }
 
   .steps { display: flex; gap: 6px; margin: 0 4px 14px; }
   .steps span { flex: 1; height: 4px; border-radius: 4px; background: var(--line); transition: background .3s; }
   .steps span.on { background: var(--accent); }
 
-  .card { background: var(--card); border-radius: var(--radius); padding: 14px; margin-bottom: 10px; }
+  .card { background: var(--card); border-radius: var(--radius); padding: 12px 14px; margin-bottom: 8px; }
   .card-title { display: flex; align-items: center; gap: 8px; font-weight: 600; margin-bottom: 10px; }
   .num {
     flex: none; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center;
     background: var(--soft); color: var(--link); font-size: 12px; font-weight: 700;
   }
   .optional { color: var(--hint); font-weight: 400; font-size: 13px; }
-  .hint { color: var(--hint); font-size: 13px; margin-top: 8px; }
+  .hint { color: var(--subtitle); font-size: 13px; margin-top: 8px; }
 
   select, textarea {
     width: 100%; font: inherit; color: var(--text); background: var(--field);
@@ -106,7 +117,7 @@
     border-radius: 12px; padding: 10px 12px; margin: 0 0 10px; font-size: 14px;
   }
   .btn {
-    width: 100%; padding: 14px; border: 0; border-radius: 14px; font-weight: 600;
+    width: 100%; min-height: 50px; padding: 14px; border: 0; border-radius: var(--radius); font-weight: 600;
     background: var(--accent); color: var(--accent-text);
   }
   .btn:disabled { opacity: .55; }

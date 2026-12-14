@@ -118,6 +118,7 @@
   var chosenFiles = [];
   var choice = { visit: "phone", contact: null };
   var requestId = null;
+  var sending = false;
   var payment = { deadline: 0, total: 0, poll: null, tick: null, busy: false };
 
   var $ = function (id) { return document.getElementById(id); };
@@ -142,10 +143,41 @@
     ["loading", "form", "pay", "done"].forEach(function (id) { $(id).hidden = id !== screen; });
     var withHeader = screen === "form" || screen === "pay";
     $("hero").hidden = !withHeader;
+    syncMainButton(screen === "form");
     $("steps").hidden = !withHeader && screen !== "done";
     var bars = $("steps").children;
     for (var i = 0; i < bars.length; i++) { bars[i].className = i < step ? "on" : ""; }
     window.scrollTo(0, 0);
+  }
+
+  // Inside Telegram the form is sent with Telegram's own bottom button, like native bots;
+  // the page's button stays as the fallback for clients without it.
+  var mainButton = tg && tg.MainButton && tg.isVersionAtLeast && tg.isVersionAtLeast("6.0") ? tg.MainButton : null;
+
+  function syncMainButton(visible) {
+    if (!mainButton) { return; }
+    $("submit").hidden = true;
+    if (visible) {
+      mainButton.setText(t("send"));
+      mainButton.show();
+    } else {
+      mainButton.hideProgress();
+      mainButton.hide();
+    }
+  }
+
+  function setBusy(busy) {
+    var button = $("submit");
+    button.disabled = busy;
+    button.textContent = busy ? t("sending") : t("send");
+    if (!mainButton) { return; }
+    if (busy) {
+      mainButton.disable();
+      mainButton.showProgress(false);
+    } else {
+      mainButton.hideProgress();
+      mainButton.enable();
+    }
   }
 
   function header(title, lead) {
@@ -318,12 +350,13 @@
     body.append("contact_time", String(choice.contact));
     chosenFiles.forEach(function (file) { body.append("files", file, file.name); });
 
-    var button = $("submit");
-    var reset = function () { button.disabled = false; button.textContent = t("send"); };
-    button.disabled = true;
-    button.textContent = t("sending");
+    if (sending) { return; }
+    var reset = function () { sending = false; setBusy(false); };
+    sending = true;
+    setBusy(true);
     post(API, body).then(function (res) {
       if (!res.ok) { showError(errorText(res.data.detail)); reset(); return; }
+      reset();
       haptic("success");
       requestId = res.data.id;
       if (res.data.payable) { startPayment(); return; }
@@ -461,6 +494,7 @@
   $("summary").addEventListener("input", updateCount);
   $("files").addEventListener("change", function (e) { addFiles(e.target.files); e.target.value = ""; });
   $("form").addEventListener("submit", submit);
+  if (mainButton) { mainButton.onClick(function () { submit({ preventDefault: function () {} }); }); }
   $("done-retry").addEventListener("click", startPayment);
   $("done-close").addEventListener("click", function () { if (tg) { tg.close(); } });
   // coming back from the bank app: check at once instead of waiting for the next poll
