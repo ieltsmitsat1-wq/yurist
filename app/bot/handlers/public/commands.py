@@ -34,6 +34,7 @@ BOT_COMMANDS: dict[str, list[tuple[str, str]]] = {
         ("hujjatlarim", "Mening hujjatlarim"),
         ("holat", "Ishim holati"),
         ("namunalar", "Ariza namunalari (bepul DOCX)"),
+        ("ijtimoiy", "Ijtimoiy yordam (xotin-qizlar, yoshlar)"),
         ("murojaat", "Huquqshunosga murojaat"),
         ("test", "Huquqiy testlar"),
         ("reyting", "Testlar reytingi"),
@@ -53,6 +54,7 @@ BOT_COMMANDS: dict[str, list[tuple[str, str]]] = {
         ("hujjatlarim", "Мои документы"),
         ("holat", "Статус моего дела"),
         ("namunalar", "Образцы заявлений (бесплатно, DOCX)"),
+        ("ijtimoiy", "Соцпомощь (женщины, молодёжь)"),
         ("murojaat", "Обратиться к юристу"),
         ("test", "Правовые тесты"),
         ("reyting", "Рейтинг тестов"),
@@ -93,6 +95,7 @@ HELP_LINES: dict[str, list[tuple[str, str]]] = {
         ("my_docs", "🗂 <b>Mening hujjatlarim</b> — yuborgan va olgan fayllaringiz (/hujjatlarim)."),
         ("case_status", "📂 <b>Ishim holati</b> — ishingiz bosqichi, sud sanasi va to'lovlar (/holat)."),
         ("services", "💼 <b>Xizmatlar</b> — huquqshunos xizmatlari va narxlari (/xizmatlar)."),
+        ("social_help", "🤝 <b>Ijtimoiy yordam</b> — xotin-qizlar va yoshlar uchun davlat yordami (/ijtimoiy)."),
     ],
     "ru": [
         ("question", "💬 <b>Правовой вопрос</b> — напишите текстом или голосом."),
@@ -103,6 +106,7 @@ HELP_LINES: dict[str, list[tuple[str, str]]] = {
         ("my_docs", "🗂 <b>Мои документы</b> — отправленные и полученные файлы (/hujjatlarim)."),
         ("case_status", "📂 <b>Статус моего дела</b> — этап дела, дата заседания и оплаты (/holat)."),
         ("services", "💼 <b>Услуги</b> — услуги юриста и цены (/xizmatlar)."),
+        ("social_help", "🤝 <b>Социальная помощь</b> — господдержка женщин и молодёжи (/ijtimoiy)."),
     ],
 }
 HELP_HEADER = {"uz": "ℹ️ <b>Bot imkoniyatlari</b>", "ru": "ℹ️ <b>Возможности бота</b>"}

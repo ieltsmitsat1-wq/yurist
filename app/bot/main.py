@@ -29,6 +29,7 @@ from app.bot.handlers.public.quiz_arena import router as quiz_arena_router
 from app.bot.handlers.public.referral import router as referral_router
 from app.bot.handlers.public.registration import router as registration_router
 from app.bot.handlers.public.services import router as services_router
+from app.bot.handlers.public.social_help import router as social_help_router
 from app.bot.handlers.public.sos import router as sos_router
 from app.bot.handlers.public.start import router as start_router
 from app.bot.handlers.public.templates import router as templates_router
@@ -88,6 +89,7 @@ def setup_bot_dispatcher(dp: Dispatcher) -> None:
     dp.include_router(referral_router)
     dp.include_router(sos_router)
     dp.include_router(helplines_router)
+    dp.include_router(social_help_router)  # «🤝 Ijtimoiy yordam»: help for women, girls and youth
     dp.include_router(audit_router)
     dp.include_router(push_router)
     dp.include_router(deadlines_router)

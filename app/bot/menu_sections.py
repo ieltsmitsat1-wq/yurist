@@ -24,6 +24,7 @@ MENU_SERVICES = {"uz": "💼 Xizmatlar va Narxlar", "ru": "💼 Услуги и 
 MENU_MY_DOCS = {"uz": "🗂 Mening hujjatlarim", "ru": "🗂 Мои документы"}
 MENU_CASE_STATUS = {"uz": "📂 Ishim holati", "ru": "📂 Статус моего дела"}
 MENU_HELPLINES = {"uz": "📞 Ishonch telefon raqamlari", "ru": "📞 Телефоны доверия"}
+MENU_SOCIAL_HELP = {"uz": "🤝 Ijtimoiy yordam", "ru": "🤝 Социальная помощь"}
 MENU_SOS = {"uz": "🆘 Favqulodda yordam (SOS)", "ru": "🆘 Экстренная помощь (SOS)"}
 MENU_QUIZ = {"uz": "🎓 Huquqiy testlar", "ru": "🎓 Правовые тесты"}
 MENU_REFERRAL = {"uz": "👥 Taklif qilish (+1 savol)", "ru": "👥 Пригласить (+1 вопрос)"}
@@ -65,6 +66,8 @@ SECTIONS: tuple[MenuSection, ...] = (
     # Mini App with the client's own case from the CRM; off until the team has tested it
     MenuSection("case_status", MENU_CASE_STATUS, ("holat",), default_enabled=False),
     MenuSection("helplines", MENU_HELPLINES),
+    # State help for women, girls and youth (official sources); off until the team has checked it
+    MenuSection("social_help", MENU_SOCIAL_HELP, ("ijtimoiy",), default_enabled=False),
     MenuSection("sos", MENU_SOS, default_enabled=False),
     MenuSection("quiz", MENU_QUIZ, ("test", "reyting", "taxallus", "duel", "mock"), default_enabled=False),
     MenuSection("referral", MENU_REFERRAL),
