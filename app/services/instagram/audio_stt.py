@@ -52,7 +52,9 @@ class MultimodalVoiceDMSkill:
             )
             response = await client.aio.models.generate_content(
                 model=settings.GEMINI_MODEL,
-                contents=[part, prompt],
+                contents=types.Content(
+                    role="user", parts=[part, types.Part.from_text(text=prompt)]
+                ),
             )
             text_result = str(response.text or "").strip()
             return text_result

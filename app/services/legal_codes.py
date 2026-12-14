@@ -1,4 +1,4 @@
-"""«📚 Kodekslar»: the codes of Uzbekistan, their Lex.uz pages and DOCX files of the current text.
+"""«📚 Kodekslar»: the codes of Uzbekistan, their Lex.uz pages and DOCX/PDF files of the current text.
 
 Lex.uz is the official national database of legislation. A code has three editions there:
 the Uzbek text in Cyrillic (``lex.uz/docs/<id>``), the same document in Latin script
@@ -18,11 +18,13 @@ import logging
 import re
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta, timezone
+from pathlib import Path
 
 import httpx
 from docx import Document
 from docx.enum.text import WD_ALIGN_PARAGRAPH
 from docx.shared import Pt
+from fpdf import FPDF
 from lxml import html as lxml_html
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -39,6 +41,10 @@ CYR = "cyr"  # Uzbek, Cyrillic script
 RU = "ru"  # Russian
 VARIANTS: tuple[str, ...] = (LAT, CYR, RU)
 
+DOCX = "docx"
+PDF = "pdf"
+FORMATS: tuple[str, ...] = (DOCX, PDF)
+
 FILE_TTL = timedelta(hours=24)
 # Telegram bots may send files up to 50 MB; keep a margin.
 MAX_FILE_BYTES = 45 * 1024 * 1024
@@ -47,6 +53,8 @@ MIN_BLOCKS = 5
 FETCH_TIMEOUT_SECONDS = 90.0
 USER_AGENT = "Mozilla/5.0 (compatible; yurist-bot-codes/1.0)"
 TASHKENT_TZ = timezone(timedelta(hours=5))
+# DejaVu Sans covers Uzbek Latin (oʻ, gʻ) and Cyrillic (ў, қ, ғ, ҳ) and Russian.
+FONT_DIR = Path(__file__).resolve().parent.parent / "assets" / "fonts"
 
 
 def local_date(moment: datetime) -> str:
@@ -328,6 +336,13 @@ _TRANSLIT_NOTE = (
 )
 
 
+def _note_text(variant: str, source_url: str, on: datetime, transliterated: bool) -> str:
+    text = _NOTE[variant].format(url=source_url, date=local_date(on))
+    if transliterated:
+        text += "\n" + _TRANSLIT_NOTE
+    return text
+
+
 def build_code_docx(
     title: str,
     variant: str,
@@ -348,9 +363,7 @@ def build_code_docx(
     run.bold = True
     run.font.size = Pt(14)
 
-    note_text = _NOTE[variant].format(url=source_url, date=local_date(on))
-    if transliterated:
-        note_text += "\n" + _TRANSLIT_NOTE
+    note_text = _note_text(variant, source_url, on, transliterated)
     note = doc.add_paragraph()
     note_run = note.add_run(note_text)
     note_run.italic = True
@@ -370,13 +383,86 @@ def build_code_docx(
     return buffer.getvalue()
 
 
-def file_name(code: LegalCode, variant: str, on: datetime) -> str:
+# --- The PDF file ------------------------------------------------------------------------------
+
+_PDF_FONT = "DejaVuSans"
+_PDF_TEXT_SIZE = 10.5
+_PDF_LINE = 5.2  # mm per line of body text
+
+
+class _CodePdf(FPDF):
+    def footer(self) -> None:
+        self.set_y(-12)
+        self.set_font(_PDF_FONT, "", 8)
+        self.set_text_color(120)
+        self.cell(0, 5, str(self.page_no()), align="C")
+        self.set_text_color(0)
+
+
+def _pdf_text(text: str) -> str:
+    # Tabs and other control characters have no glyph in the font.
+    return "".join(" " if ch == "\t" or (ord(ch) < 32 and ch != "\n") else ch for ch in text)
+
+
+def build_code_pdf(
+    title: str,
+    variant: str,
+    blocks: list[TextBlock],
+    source_url: str,
+    on: datetime,
+    transliterated: bool = False,
+) -> bytes:
+    """The same content as the DOCX, as an A4 PDF with page numbers."""
+    pdf = _CodePdf(format="A4")
+    pdf.set_title(title)
+    pdf.set_creator("Yurist bot (Lex.uz)")
+    pdf.set_margins(20, 18, 15)
+    pdf.set_auto_page_break(True, margin=18)
+    pdf.add_font(_PDF_FONT, "", str(FONT_DIR / "DejaVuSans.ttf"))
+    pdf.add_font(_PDF_FONT, "B", str(FONT_DIR / "DejaVuSans-Bold.ttf"))
+    pdf.add_page()
+
+    def paragraph(text: str, style: str, size: float, line: float, align: str) -> None:
+        pdf.set_font(_PDF_FONT, style, size)
+        pdf.multi_cell(0, line, _pdf_text(text), align=align, new_x="LMARGIN", new_y="NEXT")
+
+    paragraph(title.upper(), "B", 14, 7, "C")
+    pdf.ln(3)
+    pdf.set_text_color(90)
+    paragraph(_note_text(variant, source_url, on, transliterated), "", 8.5, 4.2, "L")
+    pdf.set_text_color(0)
+    pdf.ln(4)
+
+    for block in blocks:
+        if block.kind == HEADING:
+            pdf.ln(2.5)
+            paragraph(block.text, "B", 11, 5.6, "C")
+            pdf.ln(1)
+        elif block.kind == ARTICLE:
+            pdf.ln(1.5)
+            paragraph(block.text, "B", _PDF_TEXT_SIZE, _PDF_LINE, "L")
+        else:
+            paragraph(block.text, "", _PDF_TEXT_SIZE, _PDF_LINE, "J")
+            pdf.ln(1)
+
+    return bytes(pdf.output())
+
+
+_BUILDERS = {DOCX: build_code_docx, PDF: build_code_pdf}
+
+
+def file_name(code: LegalCode, variant: str, on: datetime, fmt: str = DOCX) -> str:
     suffix = {LAT: "lotin", CYR: "kirill", RU: "rus"}[variant]
     day = on.astimezone(TASHKENT_TZ) if on.tzinfo else on
     base = safe_filename(f"{code.file_title(variant)} {suffix} {day:%Y-%m-%d}").removesuffix(
         ".docx"
     )
-    return f"{base}.docx"
+    return f"{base}.{fmt}"
+
+
+def cache_variant(variant: str, fmt: str) -> str:
+    """Key of a file in the cache: the edition, plus the format when it is not DOCX."""
+    return variant if fmt == DOCX else f"{variant}-{fmt}"
 
 
 @dataclass(frozen=True)
@@ -397,9 +483,9 @@ async def _fetch(client: httpx.AsyncClient, url: str) -> list[TextBlock]:
 
 
 async def build_code_file(
-    code: LegalCode, variant: str, client: httpx.AsyncClient | None = None
+    code: LegalCode, variant: str, client: httpx.AsyncClient | None = None, fmt: str = DOCX
 ) -> BuiltFile:
-    """Fetch the edition from Lex.uz now and build its DOCX.
+    """Fetch the edition from Lex.uz now and build its DOCX or PDF.
 
     For the Latin edition, a page that comes back in Cyrillic (or fails) is replaced by the
     Cyrillic page transliterated, and the file says so.
@@ -430,7 +516,7 @@ async def build_code_file(
 
     built_at = datetime.now(UTC)
     data = await asyncio.to_thread(
-        build_code_docx,
+        _BUILDERS[fmt],
         code.file_title(variant),
         variant,
         blocks,
@@ -439,8 +525,8 @@ async def build_code_file(
         transliterated,
     )
     if len(data) > MAX_FILE_BYTES:
-        raise CodeTextError(f"{code.key}/{variant}: file is {len(data)} bytes")
-    return BuiltFile(data, file_name(code, variant, built_at), source_url, built_at)
+        raise CodeTextError(f"{code.key}/{variant}/{fmt}: file is {len(data)} bytes")
+    return BuiltFile(data, file_name(code, variant, built_at, fmt), source_url, built_at)
 
 
 # --- Cache of sent files ---------------------------------------------------------------------

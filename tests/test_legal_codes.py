@@ -1,5 +1,6 @@
-"""«📚 Kodekslar»: the catalog, reading Lex.uz pages, the DOCX file, the cache and the handlers."""
+"""«📚 Kodekslar»: the catalog, reading Lex.uz pages, the DOCX/PDF files, the cache, handlers."""
 
+import io
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime, timedelta
 from unittest.mock import AsyncMock, MagicMock
@@ -7,6 +8,7 @@ from unittest.mock import AsyncMock, MagicMock
 import httpx
 import pytest
 from aiogram.types import Message
+from pypdf import PdfReader
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 from app.bot import menu_sections
@@ -128,6 +130,49 @@ def test_build_code_docx_has_title_source_and_text() -> None:
     assert "o'girildi" in docx_paragraphs(translit)[1]
 
 
+# --- PDF -------------------------------------------------------------------------------------
+
+
+def _pdf_text(data: bytes) -> str:
+    reader = PdfReader(io.BytesIO(data))
+    return "\n".join(page.extract_text() for page in reader.pages)
+
+
+def test_build_code_pdf_has_title_source_and_text_in_both_scripts() -> None:
+    on = datetime(2026, 12, 14, tzinfo=UTC)
+    data = lc.build_code_pdf(
+        "Оила кодекси", lc.CYR, lc.parse_blocks(CYR_PAGE), "https://lex.uz/docs/104720", on
+    )
+    assert data.startswith(b"%PDF")
+    text = _pdf_text(data)
+    assert "ОИЛА КОДЕКСИ" in text
+    assert "https://lex.uz/docs/104720" in text and "14.12.2026" in text
+    assert "Никоҳ ихтиёрийдир." in text and "26-1-модда" in text
+    assert "LexUZ шарҳи" not in text
+
+    latin = lc.build_code_pdf(
+        "Oila kodeksi",
+        lc.LAT,
+        [lc.TextBlock(lc.TEXT, "Oʻgʻil va qiz — tengdir.\tTab")],
+        "https://lex.uz/docs/-104720",
+        on,
+        transliterated=True,
+    )
+    latin_text = _pdf_text(latin)
+    assert "Oʻgʻil va qiz" in latin_text and "o'girildi" in latin_text
+
+
+def test_long_text_breaks_into_numbered_pages() -> None:
+    blocks = [lc.TextBlock(lc.ARTICLE, f"{i}-modda. Sarlavha") for i in range(300)]
+    blocks += [lc.TextBlock(lc.TEXT, "Matn " * 200) for _ in range(100)]
+    data = lc.build_code_pdf(
+        "Soliq kodeksi", lc.LAT, blocks, "https://lex.uz/docs/-4674902", datetime.now(UTC)
+    )
+    reader = PdfReader(io.BytesIO(data))
+    assert len(reader.pages) > 10
+    assert reader.pages[1].extract_text().strip().endswith("2")
+
+
 def test_local_date_is_tashkent() -> None:
     assert lc.local_date(datetime(2026, 12, 14, 20, 0, tzinfo=UTC)) == "15.12.2026"
     assert lc.local_date(datetime(2026, 12, 14, 10, 0)) == "14.12.2026"
@@ -137,6 +182,10 @@ def test_file_name_per_edition() -> None:
     on = datetime(2026, 12, 14, tzinfo=UTC)
     assert lc.file_name(lc.CODES[0], lc.LAT, on) == "Jinoyat_kodeksi_lotin_2026-12-14.docx"
     assert lc.file_name(lc.CODES[0], lc.RU, on).endswith("_rus_2026-12-14.docx")
+    assert lc.file_name(lc.CODES[0], lc.CYR, on, lc.PDF).endswith("_kirill_2026-12-14.pdf")
+    assert lc.cache_variant(lc.LAT, lc.DOCX) == lc.LAT
+    assert lc.cache_variant(lc.LAT, lc.PDF) == "lat-pdf"
+    assert all(len(lc.cache_variant(v, f)) <= 8 for v in lc.VARIANTS for f in lc.FORMATS)
 
 
 def _client(pages: dict[str, tuple[int, str]]) -> httpx.AsyncClient:
@@ -154,6 +203,10 @@ async def test_build_code_file_latin_from_latin_page() -> None:
     assert built.source_url == "https://lex.uz/docs/-104720"
     assert built.file_name.startswith("Oila_kodeksi_lotin_")
     assert "Nikoh ixtiyoriydir." in docx_paragraphs(built.data)
+
+    pdf = await lc.build_code_file(family, lc.LAT, client, fmt=lc.PDF)
+    assert pdf.file_name.endswith(".pdf") and pdf.data.startswith(b"%PDF")
+    assert "Nikoh ixtiyoriydir." in _pdf_text(pdf.data)
 
 
 async def test_build_code_file_latin_falls_back_to_cyrillic_transliterated() -> None:
@@ -238,6 +291,23 @@ async def test_send_code_file_builds_once_then_reuses_file_id(
     assert message.answer_document.await_args_list[1].args[0] == "tg-file-id"
 
 
+async def test_send_code_file_pdf_is_built_and_cached_apart_from_docx(
+    session: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await lc.CodeFileCache.save(session, "jk", lc.LAT, "docx-id", _built(datetime.now(UTC)))
+    build = AsyncMock(return_value=_built(datetime.now(UTC)))
+    monkeypatch.setattr(lc, "build_code_file", build)
+    message = _message()
+
+    await h.send_code_file(message, session, 0, lc.LAT, "uz", lc.PDF)
+    assert build.await_count == 1
+    assert build.await_args is not None and build.await_args.kwargs["fmt"] == lc.PDF
+    row = await lc.CodeFileCache.get(session, "jk", "lat-pdf")
+    assert row is not None and row.file_id == "tg-file-id"
+    docx_row = await lc.CodeFileCache.get(session, "jk", lc.LAT)
+    assert docx_row is not None and docx_row.file_id == "docx-id"
+
+
 async def test_send_code_file_when_lex_fails(
     session: AsyncSession, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -275,7 +345,16 @@ def test_views() -> None:
     card_buttons = _all_buttons(view[1])
     assert card_buttons[0].url == "https://lex.uz/ru/docs/111457"  # type: ignore[attr-defined]
     data = [b.callback_data for b in card_buttons[1:]]  # type: ignore[attr-defined]
-    assert data == ["kdx:f:0:lat", "kdx:f:0:cyr", "kdx:f:0:ru", "kdx:home"]
+    assert data == [
+        "kdx:f:0:lat",
+        "kdx:p:0:lat",
+        "kdx:f:0:cyr",
+        "kdx:p:0:cyr",
+        "kdx:f:0:ru",
+        "kdx:p:0:ru",
+        "kdx:home",
+    ]
+    assert card_buttons[2].text.startswith("📕 PDF")  # type: ignore[attr-defined]
     assert h.code_view(0, "uz")[1].inline_keyboard[0][0].url == "https://lex.uz/docs/-111453"  # type: ignore[index]
     assert h.code_view(99, "uz") is None
 
@@ -296,10 +375,14 @@ async def test_callbacks(session: AsyncSession, monkeypatch: pytest.MonkeyPatch)
     callback.data = "kdx:f:2:cyr"
     await h.cb_codes(callback, session, None)
     assert send.await_args is not None
-    assert send.await_args.args[2:] == (2, "cyr", "uz")
+    assert send.await_args.args[2:] == (2, "cyr", "uz", lc.DOCX)
 
-    for bad in ("kdx:c:77", "kdx:f:2:xx", "kdx:f:x:lat", "kdx:zz"):
+    callback.data = "kdx:p:5:ru"
+    await h.cb_codes(callback, session, None)
+    assert send.await_args.args[2:] == (5, "ru", "uz", lc.PDF)
+
+    for bad in ("kdx:c:77", "kdx:f:2:xx", "kdx:p:2:xx", "kdx:p:99:lat", "kdx:f:x:lat", "kdx:zz"):
         callback.data = bad
         await h.cb_codes(callback, session, None)
         assert callback.answer.await_args.kwargs.get("show_alert") is True
-    assert send.await_count == 1
+    assert send.await_count == 2
