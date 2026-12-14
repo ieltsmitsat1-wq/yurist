@@ -11,6 +11,7 @@ from app.bot.handlers.public.audit import router as audit_router
 from app.bot.handlers.public.calculators import router as calculators_router
 from app.bot.handlers.public.case_roadmap import router as case_roadmap_router
 from app.bot.handlers.public.case_status import router as case_status_router
+from app.bot.handlers.public.codes import router as codes_router
 from app.bot.handlers.public.commands import router as commands_router
 from app.bot.handlers.public.consent import router as consent_router
 from app.bot.handlers.public.courts import router as courts_router
@@ -94,6 +95,7 @@ def setup_bot_dispatcher(dp: Dispatcher) -> None:
     dp.include_router(push_router)
     dp.include_router(deadlines_router)
     dp.include_router(courts_router)  # «⚖️ Sudlar»: court directory from Google Sheets
+    dp.include_router(codes_router)  # «📚 Kodekslar»: codes from Lex.uz as links and DOCX
     dp.include_router(group_router)  # F17: ordinary groups (mention / reply / commands); before inquiry
     dp.include_router(inquiry_router)  # inquiry text/voice handlers last to catch generic messages
     dp.include_router(business_router)  # Telegram Business mode

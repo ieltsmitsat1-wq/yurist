@@ -16,7 +16,7 @@ from lxml import html as lxml_html
 
 from app.utils.translit import cyr_to_lat
 
-_BLOCK_XPATH = "//div[contains(concat(' ', normalize-space(@class), ' '), ' lx_elem ')]"
+BLOCK_XPATH = "//div[contains(concat(' ', normalize-space(@class), ' '), ' lx_elem ')]"
 _HEADING_RE = re.compile(r"^(\d+(?:-\d+)?)\s*-\s*модда\.?\s*(.*)$", re.IGNORECASE)
 _REPEALED_RE = re.compile(r"кучини\s+йўқотган", re.IGNORECASE)
 _BODY_TYPES = {"ACT_TEXT", "BY_DEFAULT"}
@@ -41,7 +41,8 @@ class ArticleChunk:
     chunk_text: str
 
 
-def _block_text(block: lxml_html.HtmlElement) -> str:
+def block_text(block: lxml_html.HtmlElement) -> str:
+    """Text of one ``lx_elem`` block (superscript article numbers become "26-1")."""
     target = block.find("./div[@id]")
     if target is None:
         return ""
@@ -56,9 +57,9 @@ def parse_articles(page_html: str) -> list[ParsedArticle]:
     articles: list[ParsedArticle] = []
     chapter = ""
     current: ParsedArticle | None = None
-    for block in tree.xpath(_BLOCK_XPATH):
+    for block in tree.xpath(BLOCK_XPATH):
         kind = (block.get("class") or "").split()[0]
-        text = _block_text(block)
+        text = block_text(block)
         if not text:
             continue
         if kind == "TEXT_HEADER_DEFAULT":
