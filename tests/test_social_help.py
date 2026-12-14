@@ -38,7 +38,7 @@ def _all_callbacks(lang: str) -> list[str]:
 
 
 def test_every_program_is_complete_in_both_languages() -> None:
-    assert [g.key for g in sh.GROUPS] == ["women", "youth"]
+    assert [g.key for g in sh.GROUPS] == ["women", "youth", "families", "disability", "unemployed"]
     for group in sh.GROUPS:
         assert group.programs
         for lang in LANGS:
@@ -94,7 +94,8 @@ async def test_menu_button_opens_home_in_users_language() -> None:
     text = message.answer.await_args.args[0]
     kb = message.answer.await_args.kwargs["reply_markup"]
     assert text.startswith("🤝 <b>Социальная помощь</b>")
-    assert [row[0].text for row in kb.inline_keyboard] == ["👩 Для женщин и девушек", "🧑‍🎓 Для молодёжи"]
+    assert [row[0].text for row in kb.inline_keyboard] == [g.title["ru"] for g in sh.GROUPS]
+    assert len(kb.inline_keyboard) == 5
 
 
 @pytest.mark.asyncio

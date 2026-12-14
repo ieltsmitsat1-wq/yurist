@@ -1,4 +1,5 @@
-"""Catalogue for the «🤝 Ijtimoiy yordam» section: state help for women and girls, and for youth.
+"""Catalogue for the «🤝 Ijtimoiy yordam» section: state help for women, youth, low-income families,
+people with disabilities, the elderly and the unemployed.
 
 Every entry is written from an official page (lex.uz or gov.uz) and keeps its link, so clients
 can check the details themselves. Amounts are copied as the source states them; those set in
@@ -267,4 +268,246 @@ YOUTH = HelpGroup(
     ),
 )
 
-GROUPS: tuple[HelpGroup, ...] = (WOMEN, YOUTH)
+FAMILIES = HelpGroup(
+    key="families",
+    title={"uz": "👨‍👩‍👧 Kam ta'minlangan oilalar", "ru": "👨‍👩‍👧 Малообеспеченные семьи"},
+    intro={
+        "uz": "2026-yil 1-fevraldan kam ta'minlangan oilalarga yordam yagona «Ijtimoiy reyestr» orqali "
+        "beriladi. Avval reyestrga kiring, keyin nafaqa va boshqa yordam shu asosda tayinlanadi.",
+        "ru": "С 1 февраля 2026 года помощь малообеспеченным семьям оказывается через единый «Социальный "
+        "реестр». Сначала семью включают в реестр, затем по нему назначают пособия и другую помощь.",
+    },
+    programs=(
+        HelpProgram(
+            title={"uz": "«Ijtimoiy reyestr»ga kirish", "ru": "Включение в «Социальный реестр»"},
+            who={
+                "uz": "Har bir a'zoga to'g'ri keladigan o'rtacha daromadi minimal iste'mol xarajatlarining "
+                "1,5 baravaridan kam bo'lgan oilalar. Reyestrda uch toifa bor: «davlat ta'minotidagi oila» "
+                "(a'zolari mehnatga layoqatsiz yoki cheklangan), «kambag'al oila» (a'zolari ishlay oladi) va "
+                "«kambag'allik chegarasidagi oila» (daromad 1–1,5 baravar).",
+                "ru": "Семьи, у которых средний доход на одного члена меньше 1,5 минимальных потребительских "
+                "расходов. В реестре три категории: «семья на государственном обеспечении» (члены "
+                "нетрудоспособны или ограниченно трудоспособны), «бедная семья» (члены могут работать) и "
+                "«семья на черте бедности» (доход от 1 до 1,5 минимальных расходов).",
+            },
+            gives={
+                "uz": (
+                    "bolalar nafaqasi yoki moddiy yordam (keyingi kartochkada)",
+                    "«davlat ta'minotidagi oila»ga: 7–10 kVt quyosh paneli uchun 100 BHMgacha subsidiya",
+                    ("«davlat ta'minotidagi oila»ga: 75 BHMgacha oilaviy tadbirkorlik krediti, 4 yilgacha, "
+                    "1 yil imtiyozli davr bilan, foizi davlat byudjetidan qoplanadi"),
+                    "rad javobidan tuman apellyatsiya kengashiga shikoyat qilish huquqi",
+                ),
+                "ru": (
+                    "детское пособие или материальная помощь (см. следующую карточку)",
+                    "«семье на государственном обеспечении»: субсидия до 100 БРВ на солнечную панель 7–10 кВт",
+                    ("«семье на государственном обеспечении»: кредит на семейное предпринимательство до 75 БРВ, "
+                    "до 4 лет, с льготным периодом 1 год, проценты покрывает госбюджет"),
+                    "право обжаловать отказ в районном апелляционном совете",
+                ),
+            },
+            how={
+                "uz": "Mahalladagi ijtimoiy xodimga, «Inson» ijtimoiy xizmatlar markaziga yoki davlat xizmatlari "
+                "markaziga murojaat qiling. Ariza my.gov.uz yoki «Ijtimoiy karta» ilovasi orqali ham beriladi. "
+                "Bir oila oyiga bir marta ariza bera oladi.",
+                "ru": "Обратитесь к социальному работнику махалли, в центр социальных услуг «Inson» или в центр "
+                "госуслуг. Заявление можно подать и через my.gov.uz или приложение «Ijtimoiy karta». "
+                "Одна семья может подать одно заявление в месяц.",
+            },
+            basis={
+                "uz": "Prezidentning 26.12.2025 yildagi PF-258-son farmoni; Vazirlar Mahkamasining 29.01.2026 "
+                "yildagi 35-son qarori",
+                "ru": "Указ Президента № УП-258 от 26.12.2025; постановление Кабмина № 35 от 29.01.2026",
+            },
+            source_url="https://lex.uz/docs/-7952180",
+        ),
+        HelpProgram(
+            title={"uz": "Bolalar nafaqasi va moddiy yordam", "ru": "Детское пособие и материальная помощь"},
+            who={
+                "uz": "«Ijtimoiy reyestr»ga kiritilgan oilalar. Bolasi bor oilaga bolalar nafaqasi, 18 yoshgacha "
+                "bolasi yo'q oila va yolg'iz yashovchiga moddiy yordam beriladi.",
+                "ru": "Семьи, включённые в «Социальный реестр». Семьям с детьми — детское пособие; семьям без "
+                "детей до 18 лет и одиноким — материальная помощь.",
+            },
+            gives={
+                "uz": (
+                    "3 yoshgacha bitta bola uchun — oyiga 386 000 so'm",
+                    "3 yoshdan 18 yoshgacha bitta bola uchun — oyiga 295 000 so'm",
+                    "ikkinchi bola uchun qo'shimcha — 177 000 so'm",
+                    "uchinchi va keyingi har bir bola uchun qo'shimcha — 118 000 so'm",
+                    "moddiy yordam — oyiga 450 000 so'm",
+                    ("«kambag'al oila»ga 6 oyga tayinlanadi, mehnatga layoqatli a'zolar rasmiy ishlashi sharti "
+                    "bilan; shart bajarilmasa to'lov to'xtaydi"),
+                    "«davlat ta'minotidagi oila»ga ish shartisiz, toifada turguncha to'lanadi",
+                    "«kambag'allik chegarasidagi oila»ga 6 oy, daromadga qarab miqdorning 75 yoki 50 foizi",
+                ),
+                "ru": (
+                    "на одного ребёнка до 3 лет — 386 000 сумов в месяц",
+                    "на одного ребёнка от 3 до 18 лет — 295 000 сумов в месяц",
+                    "доплата за второго ребёнка — 177 000 сумов",
+                    "доплата за третьего и каждого следующего ребёнка — 118 000 сумов",
+                    "материальная помощь — 450 000 сумов в месяц",
+                    ("«бедной семье» — на 6 месяцев при условии официальной работы трудоспособных членов; "
+                    "если условие не выполнено, выплата прекращается"),
+                    "«семье на государственном обеспечении» — без условия о работе, пока семья в этой категории",
+                    "«семье на черте бедности» — 6 месяцев, 75% или 50% суммы в зависимости от дохода",
+                ),
+            },
+            how={
+                "uz": "Oila «Ijtimoiy reyestr»ga kiritilgach nafaqa toifaga qarab tayinlanadi. Savol bo'lsa, "
+                "mahalladagi ijtimoiy xodimga yoki «Inson» markaziga murojaat qiling.",
+                "ru": "После включения семьи в «Социальный реестр» пособие назначается по категории. С вопросами "
+                "обращайтесь к социальному работнику махалли или в центр «Inson».",
+            },
+            basis={
+                "uz": "Miqdorlar 01.07.2026 dan, Prezidentning PF-115-son farmoni bo'yicha (gov.uz, "
+                "01.07.2026); to'lash shartlari — PF-258-son farmon",
+                "ru": "Суммы с 01.07.2026 по Указу Президента № УП-115 (gov.uz, 01.07.2026); "
+                "условия выплаты — Указ № УП-258",
+            },
+            source_url="https://gov.uz/oz/bv/news/view/186323",
+        ),
+    ),
+)
+
+
+DISABILITY = HelpGroup(
+    key="disability",
+    title={"uz": "♿ Nogironlik va keksalik", "ru": "♿ Инвалидность и пожилой возраст"},
+    intro={
+        "uz": "Nogironligi bor shaxslar, ularning oilalari va mehnat stajisiz qolgan keksalar uchun yordam.",
+        "ru": "Помощь людям с инвалидностью, их семьям и пожилым людям без трудового стажа.",
+    },
+    programs=(
+        HelpProgram(
+            title={"uz": "Nogironligi bor shaxslar uchun imtiyozlar", "ru": "Льготы для людей с инвалидностью"},
+            who={
+                "uz": "Nogironligi belgilangan shaxslar va nogironligi bor bolalarning ota-onalari (vasiylari).",
+                "ru": "Лица с установленной инвалидностью и родители (опекуны) детей с инвалидностью.",
+            },
+            gives={
+                "uz": (
+                    "protez-ortopediya buyumlari va reabilitatsiya vositalari bepul",
+                    "sanatoriyga bepul yo'llanma",
+                    "I–II guruh va 16 yoshgacha nogironligi bor bolaning ota-onasiga bepul to'xtash joyi",
+                    "soliq imtiyozlari",
+                    "oliy ta'limga qabulda 2 foizlik kvota va bepul kirish testi",
+                    "I–II guruhdagi talabalarga stipendiya",
+                    "I–II guruhga haftasiga 36 soatgacha ish vaqti va 30 kunlik ta'til",
+                    "parvarish qiluvchi vasiyga nafaqa",
+                ),
+                "ru": (
+                    "бесплатные протезно-ортопедические изделия и средства реабилитации",
+                    "бесплатная путёвка в санаторий",
+                    "бесплатная парковка для I–II группы и родителей детей с инвалидностью до 16 лет",
+                    "налоговые льготы",
+                    "квота 2% при поступлении в вуз и бесплатный вступительный тест",
+                    "стипендия студентам I–II группы",
+                    "рабочая неделя до 36 часов и отпуск 30 дней для I–II группы",
+                    "пособие опекуну, осуществляющему уход",
+                ),
+            },
+            how={
+                "uz": "Protez, reabilitatsiya vositasi va sanatoriy uchun Ijtimoiy himoya milliy agentligining "
+                "tumandagi bo'limiga yoki «Inson» markaziga murojaat qiling. Har bir imtiyoz shartlarini "
+                "manba sahifasida tekshiring.",
+                "ru": "За протезами, средствами реабилитации и путёвкой обращайтесь в районное отделение "
+                "Национального агентства социальной защиты или в центр «Inson». Условия каждой льготы "
+                "проверьте на странице источника.",
+            },
+            basis={
+                "uz": "«Nogironligi bo'lgan shaxslarning huquqlari to'g'risida»gi qonun va boshqa hujjatlar "
+                "(gov.uz qo'llanmasi)",
+                "ru": "Закон «О правах лиц с инвалидностью» и другие акты (справочник gov.uz)",
+            },
+            source_url="https://gov.uz/oz/advice/590/document/3125",
+        ),
+        HelpProgram(
+            title={"uz": "Mehnat stajisiz qolganlarga nafaqa", "ru": "Пособия людям без трудового стажа"},
+            who={
+                "uz": "Pensiya olish uchun yetarli mehnat staji bo'lmagan shaxslar.",
+                "ru": "Люди, у которых нет трудового стажа, достаточного для пенсии.",
+            },
+            gives={
+                "uz": (
+                    ("yoshga doir nafaqa: erkaklar 65 yoshdan, ayollar 60 yoshdan, bolaligidan nogironligi bor "
+                    "farzandning onasi 55 yoshdan"),
+                    "I va II guruh nogironligi bo'yicha nafaqa",
+                    "18 yoshgacha nogironligi bor bolani parvarish qilish uchun nafaqa",
+                    "boquvchisini yo'qotganlik nafaqasi (vafotdan keyin 6 oy ichida murojaat qilinadi)",
+                ),
+                "ru": (
+                    ("пособие по возрасту: мужчинам с 65 лет, женщинам с 60 лет, матерям детей с инвалидностью "
+                    "с детства — с 55 лет"),
+                    "пособие по инвалидности I и II группы",
+                    "пособие по уходу за ребёнком с инвалидностью до 18 лет",
+                    "пособие по потере кормильца (обратиться в течение 6 месяцев после смерти)",
+                ),
+            },
+            how={
+                "uz": "Davlat xizmatlari markaziga yoki my.gov.uz orqali ariza bering, uni «Inson» markazi ko'rib "
+                "chiqadi. Manba sahifasida miqdorlar ko'rsatilmagan, ularni «Inson» markazidan aniqlang. Rad "
+                "javobi ustidan sudga shikoyat qilish mumkin.",
+                "ru": "Подайте заявление в центр госуслуг или через my.gov.uz, его рассмотрит центр «Inson». "
+                "На странице источника суммы не указаны, уточните их в центре «Inson». Отказ можно обжаловать "
+                "в суде.",
+            },
+            basis={
+                "uz": "Vazirlar Mahkamasining 23.03.2023 yildagi 119-son qarori",
+                "ru": "Постановление Кабмина № 119 от 23.03.2023",
+            },
+            source_url="https://gov.uz/oz/advice/64/document/1884",
+        ),
+    ),
+)
+
+
+UNEMPLOYED = HelpGroup(
+    key="unemployed",
+    title={"uz": "💼 Ishsizlar uchun", "ru": "💼 Для безработных"},
+    intro={
+        "uz": "Ishini yo'qotganlar va ish qidirayotganlar uchun davlat yordami.",
+        "ru": "Государственная помощь потерявшим работу и ищущим её.",
+    },
+    programs=(
+        HelpProgram(
+            title={"uz": "Ishsizlik nafaqasi", "ru": "Пособие по безработице"},
+            who={
+                "uz": "Mehnat organida ishsiz deb rasman tan olingan shaxslar.",
+                "ru": "Люди, официально признанные безработными в органе по труду.",
+            },
+            gives={
+                "uz": (
+                    ("so'nggi 12 oyda ishini yo'qotganlarga — o'rtacha ish haqining 50 foizi, eng kam ish "
+                    "haqidan kam va respublika o'rtacha ish haqidan ko'p emas"),
+                    "1 yildan ortiq tanaffusdan keyin ish qidirayotganlarga — eng kam ish haqi miqdorida",
+                    "birinchi marta ish qidirayotganlarga — eng kam ish haqining kamida 75 foizi",
+                    "12 oy ichida ko'pi bilan 26 hafta to'lanadi, soliq solinmaydi",
+                    "kasbga o'qish davrida stipendiya",
+                ),
+                "ru": (
+                    ("потерявшим работу за последние 12 месяцев — 50% средней зарплаты, не меньше минимальной "
+                    "и не больше средней по республике"),
+                    "ищущим работу после перерыва более 1 года — в размере минимальной зарплаты",
+                    "впервые ищущим работу — не менее 75% минимальной зарплаты",
+                    "выплачивается не более 26 недель в течение 12 месяцев, налогом не облагается",
+                    "стипендия на время профессионального обучения",
+                ),
+            },
+            how={
+                "uz": "Yashash joyingizdagi tuman (shahar) mehnat organiga murojaat qilib, ishsiz sifatida "
+                "ro'yxatdan o'ting. Nafaqa olayotganda kamida ikki haftada bir marta u yerga kelish kerak.",
+                "ru": "Обратитесь в районный (городской) орган по труду по месту жительства и встаньте на учёт "
+                "как безработный. Пока получаете пособие, нужно приходить туда не реже раза в две недели.",
+            },
+            basis={
+                "uz": "«Aholi bandligi to'g'risida»gi qonun",
+                "ru": "Закон «О занятости населения»",
+            },
+            source_url="https://gov.uz/oz/advice/554/document/2202",
+        ),
+    ),
+)
+
+
+GROUPS: tuple[HelpGroup, ...] = (WOMEN, YOUTH, FAMILIES, DISABILITY, UNEMPLOYED)
