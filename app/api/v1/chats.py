@@ -4,7 +4,7 @@ import logging
 from io import BytesIO
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -26,7 +26,7 @@ class SendMessageRequest(BaseModel):
 @router.get("")
 async def list_dialogs(
     session: Annotated[AsyncSession, Depends(get_db_session)],
-    limit: int = 50,
+    limit: Annotated[int, Query(ge=1, le=500)] = 100,
     lead_status: str | None = None,
 ) -> list[dict[str, Any]]:
     """List dialog threads with latest message snippet and client details, optionally by lead status."""
@@ -37,9 +37,9 @@ async def list_dialogs(
 async def get_user_messages(
     user_id: int,
     session: Annotated[AsyncSession, Depends(get_db_session)],
-    limit: int = 150,
+    limit: Annotated[int, Query(ge=1, le=2000)] = 500,
 ) -> list[dict[str, Any]]:
-    """Fetch chronological message stream for a specific user dialog."""
+    """Fetch the newest messages of a user dialog, oldest first."""
     messages = await ChatService.get_conversation(session=session, user_id=user_id, limit=limit)
     return [
         {

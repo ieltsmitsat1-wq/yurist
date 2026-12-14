@@ -4,6 +4,7 @@ import logging
 
 from aiogram import Dispatcher
 
+from app.bot.bot_instance import bot
 from app.bot.handlers.business.messages import router as business_router
 from app.bot.handlers.public.answer_review import router as answer_review_router
 from app.bot.handlers.public.answer_tuning import router as answer_tuning_router
@@ -17,6 +18,7 @@ from app.bot.handlers.public.consent import router as consent_router
 from app.bot.handlers.public.courts import router as courts_router
 from app.bot.handlers.public.deadlines import router as deadlines_router
 from app.bot.handlers.public.drafting import router as drafting_router
+from app.bot.handlers.public.edited_messages import router as edited_messages_router
 from app.bot.handlers.public.fines import router as fines_router
 from app.bot.handlers.public.group import router as group_router
 from app.bot.handlers.public.helplines import router as helplines_router
@@ -34,6 +36,10 @@ from app.bot.handlers.public.social_help import router as social_help_router
 from app.bot.handlers.public.sos import router as sos_router
 from app.bot.handlers.public.start import router as start_router
 from app.bot.handlers.public.templates import router as templates_router
+from app.bot.middlewares.chat_capture_middleware import (
+    ChatCaptureMiddleware,
+    ChatCaptureRequestMiddleware,
+)
 from app.bot.middlewares.consent_middleware import ConsentMiddleware
 from app.bot.middlewares.db_middleware import DbSessionMiddleware
 from app.bot.middlewares.mandatory_sub_middleware import MandatorySubscriptionMiddleware
@@ -59,6 +65,11 @@ def setup_bot_dispatcher(dp: Dispatcher) -> None:
     # Nothing else runs in a private chat until the current terms of use are accepted
     dp.message.outer_middleware(ConsentMiddleware())
     dp.callback_query.outer_middleware(ConsentMiddleware())
+    # Save every client message / button press and every bot reply for the CRM, once the
+    # terms are accepted (so it sits right after the consent gate, before anything can stop it)
+    dp.message.outer_middleware(ChatCaptureMiddleware())
+    dp.callback_query.outer_middleware(ChatCaptureMiddleware())
+    bot.session.middleware(ChatCaptureRequestMiddleware())
     dp.message.outer_middleware(StateResetMiddleware())
     # After the FSM reset, so a blocked section press still leaves the current multi-step flow
     dp.message.outer_middleware(MenuGateMiddleware())
@@ -69,6 +80,7 @@ def setup_bot_dispatcher(dp: Dispatcher) -> None:
 
     # Routers
     dp.include_router(consent_router)  # terms of use: accept / decline / /rozilik
+    dp.include_router(edited_messages_router)  # client edits -> CRM history
     dp.include_router(start_router)
     dp.include_router(registration_router)
     # Commands and multi-step sections run before the free-text matchers below.
