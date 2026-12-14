@@ -14,6 +14,7 @@ from app.db.models.doc_template import DocTemplate
 from app.db.models.group_chat import BotGroup
 from app.db.models.helpline import Helpline
 from app.db.models.inquiry import Inquiry
+from app.db.models.law_update import LawDigest, LawDigestConfig, LawDigestDelivery, LawUpdateOptOut
 from app.db.models.lawyer_request import LawyerRequest
 from app.db.models.legal_chunk import LegalChunk
 from app.db.models.legal_code_file import LegalCodeFile
@@ -55,6 +56,10 @@ __all__ = [
     "DocTemplate",
     "Helpline",
     "Inquiry",
+    "LawDigest",
+    "LawDigestConfig",
+    "LawDigestDelivery",
+    "LawUpdateOptOut",
     "LawyerDeadline",
     "LawyerRequest",
     "LegalChunk",

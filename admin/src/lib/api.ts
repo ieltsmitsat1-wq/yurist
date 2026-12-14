@@ -835,6 +835,40 @@ export const updateBotMenuSections = (sections: Record<string, boolean>) =>
     body: JSON.stringify({ sections }),
   });
 
+// Weekly Lex.uz law-news digest (off until switched on here)
+export interface LawDigestConfig {
+  enabled: boolean;
+  weekday: number; // 0 = Monday ... 6 = Sunday (Tashkent)
+  hour: number;
+  minute: number;
+  max_items: number;
+  opted_out_users: number;
+  feeds: Record<string, string>;
+}
+
+export interface LawDigest {
+  id: number;
+  week_key: string;
+  language: string;
+  period_start: string | null;
+  period_end: string | null;
+  item_count: number;
+  status: "sending" | "sent" | "empty";
+  sent_count: number;
+  blocked_count: number;
+  failed_count: number;
+  created_at: string | null;
+  finished_at: string | null;
+  text: string;
+}
+
+export const getLawDigestConfig = () => fetchApi<LawDigestConfig>("/law-updates/config");
+export const updateLawDigestConfig = (data: Partial<Omit<LawDigestConfig, "opted_out_users" | "feeds">>) =>
+  fetchApi<LawDigestConfig>("/law-updates/config", { method: "PUT", body: JSON.stringify(data) });
+export const previewLawDigest = (lang: "uz" | "ru") =>
+  fetchApi<{ language: string; item_count: number; text: string }>(`/law-updates/preview?lang=${lang}`);
+export const getLawDigests = () => fetchApi<LawDigest[]>("/law-updates/digests");
+
 export const setTelegramRole =(telegramId: number, role: InstagramRole, name = "") =>
   fetchApi<{ telegram_id: number; role: InstagramRole }>(`/settings/telegram-roles/${telegramId}`, {
     method: "PUT",

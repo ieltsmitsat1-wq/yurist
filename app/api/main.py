@@ -20,6 +20,7 @@ from app.api.v1.doc_templates import router as doc_templates_router
 from app.api.v1.health import router as health_router
 from app.api.v1.helplines import router as helplines_router
 from app.api.v1.instagram import router as instagram_router
+from app.api.v1.law_updates import router as law_updates_router
 from app.api.v1.lawyer_requests import router as lawyer_requests_router
 from app.api.v1.mandatory_channels import router as channels_router
 from app.api.v1.matters import router as matters_router
@@ -39,7 +40,7 @@ from app.core.config import settings
 from app.core.redis import close_redis_client
 from app.core.security import verify_admin_access
 from app.db.session import AsyncSessionLocal
-from app.services import deadline_service, push_service
+from app.services import deadline_service, law_updates, push_service
 from app.services.scheduler_service import RetargetingSchedulerService
 
 logger = logging.getLogger(__name__)
@@ -109,6 +110,15 @@ async def run_daily_push_job() -> None:
         logger.error("Error in daily_push_job: %s", e)
 
 
+async def run_law_digest_job() -> None:
+    """Weekly Lex.uz law-news digest; does nothing until switched on in the admin panel."""
+    try:
+        async with AsyncSessionLocal() as session:
+            await law_updates.run_weekly_digest(session, _send_push)
+    except Exception as e:  # noqa: BLE001
+        logger.error("Error in law_digest_job: %s", e)
+
+
 async def run_deadline_reminders_job() -> None:
     """Lawyer deadline reminders: 3 days before, 1 day before and on the day."""
     try:
@@ -149,6 +159,10 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     # F14 daily quiz / "Bilasizmi?" at 10:00 Tashkent (05:00 UTC); F6.4 lawyer deadline reminders
     scheduler.add_job(run_daily_push_job, "cron", hour=5, minute=0, timezone="UTC", id="daily_push_job")
     scheduler.add_job(run_deadline_reminders_job, "interval", minutes=5, id="deadline_reminders_job")
+    # Weekly law-news digest: checks every 10 minutes whether this week's send time has come
+    scheduler.add_job(
+        run_law_digest_job, "interval", minutes=10, id="law_digest_job", max_instances=1, coalesce=True
+    )
     scheduler.start()
     logger.info("Started background APScheduler")
 
@@ -221,6 +235,7 @@ def create_app() -> FastAPI:
     app.include_router(settings_router, prefix="/api/v1", dependencies=admin_auth)
     app.include_router(push_content_router, prefix="/api/v1", dependencies=admin_auth)
     app.include_router(lawyer_requests_router, prefix="/api/v1", dependencies=admin_auth)
+    app.include_router(law_updates_router, prefix="/api/v1", dependencies=admin_auth)
     app.include_router(quiz_router, prefix="/api/v1", dependencies=admin_auth)
 
     return app

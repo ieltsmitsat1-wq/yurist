@@ -13,7 +13,7 @@ from datetime import UTC, date, datetime, timedelta, timezone
 
 from aiogram.exceptions import TelegramForbiddenError, TelegramRetryAfter
 from aiogram.types import InlineKeyboardMarkup
-from sqlalchemy import exists, func, select
+from sqlalchemy import exists, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.bot.keyboards.push_keyboards import QUIZ_OPTIONS, fact_kb, quiz_answer_kb
@@ -99,6 +99,17 @@ async def mark_blocked(session: AsyncSession, user_id: int, blocked: bool = True
     setting = await get_push_setting(session, user_id)
     if setting.is_blocked != blocked:
         setting.is_blocked = blocked
+        await session.commit()
+
+
+async def clear_blocked(session: AsyncSession, user_id: int) -> None:
+    """The user is back (for example sent /start): scheduled messages may reach them again."""
+    result = await session.execute(
+        update(PushSetting)
+        .where(PushSetting.user_id == user_id, PushSetting.is_blocked.is_(True))
+        .values(is_blocked=False)
+    )
+    if getattr(result, "rowcount", 0):
         await session.commit()
 
 

@@ -18,6 +18,7 @@ from app.bot.keyboards.keyboards import (
 )
 from app.core.config import settings
 from app.db.models.user import User
+from app.services import push_service
 from app.services.access_service import AccessService
 from app.services.referral_service import ReferralService
 from app.services.user_service import UserService
@@ -51,6 +52,9 @@ async def handle_start(message: Message, session: AsyncSession, user: User | Non
         full_name=message.from_user.full_name,
         referred_by_code=referred_by_code,
     )
+
+    # /start after blocking the bot means the user came back: scheduled messages may reach them again
+    await push_service.clear_blocked(session, current_user.id)
 
     # If new user or phone not yet set, offer language choice
     if is_new or not current_user.phone_number:
