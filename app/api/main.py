@@ -10,6 +10,8 @@ from fastapi import Depends, FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.v1.auth import router as auth_router
+from app.api.v1.case_status import page_router as case_status_page_router
+from app.api.v1.case_status import router as case_status_router
 from app.api.v1.chats import router as chats_router
 from app.api.v1.crm import router as crm_router
 from app.api.v1.crm_pro import router as crm_pro_router
@@ -203,6 +205,8 @@ def create_app() -> FastAPI:
     # Telegram Mini App: the page is public, its API checks Telegram's signed initData
     app.include_router(webapp_page_router)
     app.include_router(webapp_router, prefix="/api/v1")
+    app.include_router(case_status_page_router)
+    app.include_router(case_status_router, prefix="/api/v1")
     app.include_router(crm_router, prefix="/api/v1", dependencies=admin_auth)
     app.include_router(matters_router, prefix="/api/v1", dependencies=admin_auth)
     app.include_router(crm_pro_router, prefix="/api/v1", dependencies=admin_auth)

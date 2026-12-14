@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<title>Ishim holati</title>
+<style>
+  :root {
+    --page: var(--tg-theme-secondary-bg-color, #f1f2f6);
+    --card: var(--tg-theme-section-bg-color, var(--tg-theme-bg-color, #ffffff));
+    --text: var(--tg-theme-text-color, #1c1d21);
+    --hint: var(--tg-theme-hint-color, #8a8f98);
+    --accent: var(--tg-theme-button-color, #2f80ed);
+    --accent-text: var(--tg-theme-button-text-color, #ffffff);
+    --link: var(--tg-theme-accent-text-color, var(--tg-theme-link-color, #2f80ed));
+    --danger: var(--tg-theme-destructive-text-color, #e5484d);
+    --ok: #2fb36b;
+    --warn: #e69a1f;
+    --line: color-mix(in srgb, var(--hint) 22%, transparent);
+    --soft: color-mix(in srgb, var(--accent) 12%, transparent);
+    --radius: 16px;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: var(--page); color: var(--text); }
+  body {
+    font: 15px/1.45 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+    padding: 12px 12px calc(28px + env(safe-area-inset-bottom));
+  }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  [hidden] { display: none !important; }
+
+  .hero { display: flex; gap: 12px; align-items: center; padding: 6px 4px 14px; }
+  .hero-icon {
+    flex: none; width: 48px; height: 48px; border-radius: 14px; display: grid; place-items: center;
+    background: linear-gradient(135deg, var(--accent), color-mix(in srgb, var(--accent) 60%, #7b5cff));
+    color: var(--accent-text); font-size: 24px;
+  }
+  .hero h1 { font-size: 19px; line-height: 1.25; margin: 0; }
+  .hero p { margin: 2px 0 0; color: var(--hint); font-size: 14px; }
+
+  .section-title { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--hint); margin: 16px 6px 8px; }
+  .card { background: var(--card); border-radius: var(--radius); padding: 14px; margin-bottom: 10px; }
+  .row { display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; }
+  .row + .row { border-top: 1px solid var(--line); margin-top: 10px; padding-top: 10px; }
+  .title { font-weight: 600; word-break: break-word; }
+  .meta { color: var(--hint); font-size: 13px; margin-top: 2px; word-break: break-word; }
+  .badge {
+    flex: none; font-size: 12px; font-weight: 600; border-radius: 999px; padding: 3px 9px;
+    background: var(--soft); color: var(--link); white-space: nowrap;
+  }
+  .badge.ok { background: color-mix(in srgb, var(--ok) 15%, transparent); color: var(--ok); }
+  .badge.warn { background: color-mix(in srgb, var(--warn) 15%, transparent); color: var(--warn); }
+  .badge.bad { background: color-mix(in srgb, var(--danger) 13%, transparent); color: var(--danger); }
+  .badge.muted { background: var(--line); color: var(--hint); }
+
+  .next {
+    display: flex; gap: 10px; align-items: center; margin-top: 12px; padding: 10px 12px;
+    border-radius: 12px; background: var(--soft);
+  }
+  .next-icon { font-size: 22px; }
+  .next b { display: block; }
+  .next span { color: var(--hint); font-size: 13px; }
+
+  .amount { font-weight: 700; white-space: nowrap; }
+  .link-btn {
+    border: 0; background: none; color: var(--link); font-weight: 600; padding: 4px 0; font-size: 14px;
+  }
+  .link-btn[disabled] { color: var(--hint); cursor: default; }
+
+  .empty { text-align: center; padding: 28px 16px; color: var(--hint); }
+  .empty .big { font-size: 40px; margin-bottom: 6px; }
+  .notice { text-align: center; padding: 40px 16px; color: var(--hint); }
+  .toast {
+    position: fixed; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom)); transform: translateX(-50%);
+    background: var(--text); color: var(--card); border-radius: 12px; padding: 10px 16px; font-size: 14px;
+    max-width: calc(100% - 32px); text-align: center; box-shadow: 0 4px 16px rgba(0,0,0,.2);
+  }
+  .skeleton { height: 76px; border-radius: var(--radius); background: var(--card); opacity: .6; margin-bottom: 10px; }
+</style>
+</head>
+<body>
+<header class="hero">
+  <div class="hero-icon" aria-hidden="true">📂</div>
+  <div>
+    <h1 id="title">Ishim holati</h1>
+    <p id="lead"></p>
+  </div>
+</header>
+
+<main id="content">
+  <div class="skeleton"></div>
+  <div class="skeleton"></div>
+</main>
+
+<div id="toast" class="toast" role="status" hidden></div>
+
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<script src="/webapp/case-status.js"></script>
+</body>
+</html>
