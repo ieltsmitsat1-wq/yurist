@@ -136,7 +136,7 @@ async def test_page_and_script_are_served_with_csp() -> None:
 
 
 @pytest.mark.asyncio
-async def test_both_mini_apps_follow_the_telegram_theme() -> None:
+async def test_both_mini_apps_are_glass_on_the_telegram_theme() -> None:
     async with _client() as client:
         pages = [
             (await client.get(handler.WEBAPP_PATH)).text,
@@ -146,7 +146,8 @@ async def test_both_mini_apps_follow_the_telegram_theme() -> None:
     for page in pages:
         assert "--tg-theme-section-header-text-color" in page
         assert "prefers-color-scheme: dark" in page  # readable outside Telegram's theme too
-        assert "#7b5cff" not in page  # flat header icon, no purple gradient
+        assert "backdrop-filter" in page and "data-scheme=\"dark\"" in page  # glass, light and dark
+        assert "@supports not" in page  # solid cards where blur is not supported
     assert "MainButton" in form_script and "showProgress" in form_script
 
 
