@@ -29,6 +29,7 @@ MENU_SOS = {"uz": "🆘 Favqulodda yordam (SOS)", "ru": "🆘 Экстренна
 MENU_QUIZ = {"uz": "🎓 Huquqiy testlar", "ru": "🎓 Правовые тесты"}
 MENU_REFERRAL = {"uz": "👥 Taklif qilish (+1 savol)", "ru": "👥 Пригласить (+1 вопрос)"}
 MENU_COURTS = {"uz": "⚖️ Sudlar", "ru": "⚖️ Суды"}
+MENU_CODES = {"uz": "📚 Kodekslar", "ru": "📚 Кодексы"}
 MENU_TEMPLATES = {"uz": "📄 Ariza namunalari", "ru": "📄 Образцы заявлений"}
 MENU_SETTINGS = {"uz": "⚙️ Sozlamalar", "ru": "⚙️ Настройки"}
 
@@ -72,6 +73,8 @@ SECTIONS: tuple[MenuSection, ...] = (
     MenuSection("quiz", MENU_QUIZ, ("test", "reyting", "taxallus", "duel", "mock"), default_enabled=False),
     MenuSection("referral", MENU_REFERRAL),
     MenuSection("courts", MENU_COURTS),
+    # Codes from Lex.uz with DOCX files; off until the team has tried the files in the live bot
+    MenuSection("codes", MENU_CODES, ("kodeks", "kodekslar"), default_enabled=False),
     MenuSection("settings", MENU_SETTINGS, default_enabled=False),
 )
 SECTIONS_BY_KEY: dict[str, MenuSection] = {s.key: s for s in SECTIONS}
