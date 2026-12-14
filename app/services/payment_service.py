@@ -15,23 +15,72 @@ from app.db.models.user import User
 
 logger = logging.getLogger(__name__)
 
+# A description that holds this placeholder is the whole service card: the bot shows the
+# title and that text, with the placeholder replaced by the service's price, and adds nothing.
+PRICE_PLACEHOLDER = "{narx}"
+
+CONSULTATION_TITLE_UZ = "⚖ SHAXSIY HUQUQIY KONSULTATSIYA"
+CONSULTATION_TITLE_RU = "⚖ ИНДИВИДУАЛЬНАЯ ЮРИДИЧЕСКАЯ КОНСУЛЬТАЦИЯ"
+CONSULTATION_PRICE = "110 000 so‘m"
+CONSULTATION_CARD_UZ = (
+    "Huquqiy muammongiz bo‘yicha to‘g‘ri yechim topishga yordam beramiz!\n\n"
+    "Siz uchun 21 kunlik individual huquqiy konsultatsiya. "
+    "Barcha maslahatlar onlayn, telefon orqali amalga oshiriladi.\n\n"
+    "Konsultatsiya doirasida:\n"
+    "• Huquqiy tahlil: Vaziyatingiz va mavjud hujjatlaringiz o‘rganiladi.\n"
+    "• Qonuniy yechim: Muammoni hal qilishning maqbul yo‘llari tushuntiriladi.\n"
+    "• Huquqiy xavflar: Ehtimoliy xatolar va ularning oqibatlari haqida ma’lumot beriladi.\n"
+    "• Amaliy tavsiyalar: Keyingi harakatlaringiz bo‘yicha aniq yo‘l-yo‘riq beriladi.\n\n"
+    "📌 Konsultatsiya shartlari:\n"
+    "• Amal qilish muddati — 21 kun.\n"
+    "• Kuniga 1 marotaba murojaat qilish imkoniyati.\n"
+    "• Har bir konsultatsiya — 45 daqiqagacha.\n"
+    "• To‘lov tasdiqlangach, 24 soat ichida konsultatsiya boshlanadi.\n\n"
+    "💰 Xizmat narxi: {narx}\n\n"
+    "🔒 Maxfiylik: Murojaatingiz va taqdim etgan ma’lumotlaringiz maxfiy saqlanadi.\n\n"
+    "Huquqiy masalada taxminlarga emas, qonuniy asoslangan maslahatga tayaning. "
+    "Vaziyatingizni birgalikda ko‘rib chiqib, eng maqbul yechimni aniqlashga yordam beramiz.\n\n"
+    "👇 Konsultatsiyadan foydalanish uchun quyidagi to‘lov yoki bog‘lanish usulini tanlang."
+)
+CONSULTATION_CARD_RU = (
+    "Поможем найти правильное решение вашей правовой проблемы!\n\n"
+    "Индивидуальная правовая консультация на 21 день. "
+    "Все консультации проходят онлайн, по телефону.\n\n"
+    "В рамках консультации:\n"
+    "• Правовой анализ: изучаем вашу ситуацию и имеющиеся документы.\n"
+    "• Законное решение: объясняем оптимальные способы решения проблемы.\n"
+    "• Правовые риски: рассказываем о возможных ошибках и их последствиях.\n"
+    "• Практические рекомендации: даём чёткие указания по дальнейшим действиям.\n\n"
+    "📌 Условия консультации:\n"
+    "• Срок действия — 21 день.\n"
+    "• Одно обращение в день.\n"
+    "• Каждая консультация — до 45 минут.\n"
+    "• Консультация начинается в течение 24 часов после подтверждения оплаты.\n\n"
+    "💰 Стоимость услуги: {narx}\n\n"
+    "🔒 Конфиденциальность: ваше обращение и предоставленные данные хранятся в тайне.\n\n"
+    "В правовых вопросах опирайтесь не на догадки, а на обоснованную законом консультацию. "
+    "Вместе разберём вашу ситуацию и поможем найти лучшее решение.\n\n"
+    "👇 Чтобы воспользоваться консультацией, выберите способ оплаты или связи ниже."
+)
+
+# The consultation card as first seeded. A row still holding exactly this text and price was
+# never edited in the admin panel, so it is safe to bring up to the card above.
+_OLD_CONSULTATION_TITLE_UZ = "📞 Shaxsiy advokat konsultatsiyasi"
+_OLD_CONSULTATION_PRICE = "150 000 so'm"
+_OLD_CONSULTATION_DESC_UZ = (
+    "Advokat bilan 45 daqiqalik yakkama-yakka muloqot (onlayn yoki ofisda).\n"
+    "• Vaziyatingiz va mavjud hujjatlarning chuqur huquqiy tahlili;\n"
+    "• Huquqiy xavf-xatarlarni oldindan aniqlash;\n"
+    "• Muammoni hal qilishning eng samarali va qonuniy yo'llari xaritasi."
+)
+
 DEFAULT_LEGAL_SERVICES: list[dict[str, Any]] = [
     {
-        "title_uz": "📞 Shaxsiy advokat konsultatsiyasi",
-        "title_ru": "📞 Индивидуальная консультация адвоката",
-        "description_uz": (
-            "Advokat bilan 45 daqiqalik yakkama-yakka muloqot (onlayn yoki ofisda).\n"
-            "• Vaziyatingiz va mavjud hujjatlarning chuqur huquqiy tahlili;\n"
-            "• Huquqiy xavf-xatarlarni oldindan aniqlash;\n"
-            "• Muammoni hal qilishning eng samarali va qonuniy yo'llari xaritasi."
-        ),
-        "description_ru": (
-            "45-минутная индивидуальная консультация с опытным адвокатом (онлайн или в офисе).\n"
-            "• Полный правовой анализ вашей ситуации и документов;\n"
-            "• Оценка юридических и финансовых рисков;\n"
-            "• Пошаговый алгоритм защиты ваших интересов."
-        ),
-        "price": "150 000 so'm",
+        "title_uz": CONSULTATION_TITLE_UZ,
+        "title_ru": CONSULTATION_TITLE_RU,
+        "description_uz": CONSULTATION_CARD_UZ,
+        "description_ru": CONSULTATION_CARD_RU,
+        "price": CONSULTATION_PRICE,
         "service_type": "consultation",
     },
     {
@@ -242,6 +291,35 @@ class PaymentService:
         )
         res = await session.execute(stmt)
         return res.scalar_one_or_none()
+
+    @classmethod
+    def is_full_card(cls, description: str | None) -> bool:
+        """True if the description is the whole service card (it holds the price placeholder)."""
+        return bool(description) and PRICE_PLACEHOLDER in (description or "")
+
+    @classmethod
+    async def refresh_unedited_defaults(cls, session: AsyncSession) -> int:
+        """Bring the first-seeded consultation card up to the current one.
+
+        Only a row whose title, description and price are still exactly the old defaults is
+        changed; anything the admin edited is left alone. Returns the number of rows changed.
+        """
+        stmt = select(Service).where(
+            Service.title_uz == _OLD_CONSULTATION_TITLE_UZ,
+            Service.description_uz == _OLD_CONSULTATION_DESC_UZ,
+            Service.price == _OLD_CONSULTATION_PRICE,
+        )
+        rows = list((await session.execute(stmt)).scalars())
+        for service in rows:
+            service.title_uz = CONSULTATION_TITLE_UZ
+            service.title_ru = CONSULTATION_TITLE_RU
+            service.description_uz = CONSULTATION_CARD_UZ
+            service.description_ru = CONSULTATION_CARD_RU
+            service.price = CONSULTATION_PRICE
+        if rows:
+            await session.commit()
+            logger.info("Updated %d default consultation card(s) to the new text and price.", len(rows))
+        return len(rows)
 
     @classmethod
     async def seed_default_services(cls, session: AsyncSession) -> int:

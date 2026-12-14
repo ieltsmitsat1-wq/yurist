@@ -141,6 +141,7 @@ async def init_database() -> None:
 
         # Seed services if empty
         await PaymentService.seed_default_services(session)
+        await PaymentService.refresh_unedited_defaults(session)
 
         # Seed helplines if empty
         from app.services.helpline_service import HelplineService
