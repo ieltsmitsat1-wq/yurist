@@ -22,6 +22,7 @@ MENU_CALC = {"uz": "🧮 Kalkulyatorlar", "ru": "🧮 Калькуляторы"}
 MENU_FINES = {"uz": "🚦 Jarimalar", "ru": "🚦 Штрафы"}
 MENU_SERVICES = {"uz": "💼 Xizmatlar va Narxlar", "ru": "💼 Услуги и Цены"}
 MENU_MY_DOCS = {"uz": "🗂 Mening hujjatlarim", "ru": "🗂 Мои документы"}
+MENU_CASE_STATUS = {"uz": "📂 Ishim holati", "ru": "📂 Статус моего дела"}
 MENU_HELPLINES = {"uz": "📞 Ishonch telefon raqamlari", "ru": "📞 Телефоны доверия"}
 MENU_SOS = {"uz": "🆘 Favqulodda yordam (SOS)", "ru": "🆘 Экстренная помощь (SOS)"}
 MENU_QUIZ = {"uz": "🎓 Huquqiy testlar", "ru": "🎓 Правовые тесты"}
@@ -61,6 +62,8 @@ SECTIONS: tuple[MenuSection, ...] = (
     MenuSection("calc", MENU_CALC, ("kalkulyator",), default_enabled=False),
     MenuSection("services", MENU_SERVICES, ("xizmatlar",)),
     MenuSection("my_docs", MENU_MY_DOCS, ("hujjatlarim",)),
+    # Mini App with the client's own case from the CRM; off until the team has tested it
+    MenuSection("case_status", MENU_CASE_STATUS, ("holat",), default_enabled=False),
     MenuSection("helplines", MENU_HELPLINES),
     MenuSection("sos", MENU_SOS, default_enabled=False),
     MenuSection("quiz", MENU_QUIZ, ("test", "reyting", "taxallus", "duel", "mock"), default_enabled=False),

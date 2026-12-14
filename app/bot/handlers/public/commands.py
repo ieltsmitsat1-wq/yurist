@@ -32,6 +32,7 @@ BOT_COMMANDS: dict[str, list[tuple[str, str]]] = {
         ("hujjat", "Hujjat tayyorlash (DOCX)"),
         ("jarima", "Jarimani tahlil qilish"),
         ("hujjatlarim", "Mening hujjatlarim"),
+        ("holat", "Ishim holati"),
         ("namunalar", "Ariza namunalari (bepul DOCX)"),
         ("murojaat", "Huquqshunosga murojaat"),
         ("test", "Huquqiy testlar"),
@@ -49,6 +50,7 @@ BOT_COMMANDS: dict[str, list[tuple[str, str]]] = {
         ("hujjat", "Составить документ (DOCX)"),
         ("jarima", "Анализ штрафа"),
         ("hujjatlarim", "Мои документы"),
+        ("holat", "Статус моего дела"),
         ("namunalar", "Образцы заявлений (бесплатно, DOCX)"),
         ("murojaat", "Обратиться к юристу"),
         ("test", "Правовые тесты"),
@@ -87,6 +89,7 @@ HELP_LINES: dict[str, list[tuple[str, str]]] = {
         ("templates", "📄 <b>Ariza namunalari</b> — tayyor namunalar DOCX shaklida, bepul (/namunalar)."),
         ("fines", "🚦 <b>Jarimalar</b> — jarima qarorini tahlil qilish va shikoyat (/jarima)."),
         ("my_docs", "🗂 <b>Mening hujjatlarim</b> — yuborgan va olgan fayllaringiz (/hujjatlarim)."),
+        ("case_status", "📂 <b>Ishim holati</b> — ishingiz bosqichi, sud sanasi va to'lovlar (/holat)."),
         ("services", "💼 <b>Xizmatlar</b> — huquqshunos xizmatlari va narxlari (/xizmatlar)."),
     ],
     "ru": [
@@ -96,6 +99,7 @@ HELP_LINES: dict[str, list[tuple[str, str]]] = {
         ("templates", "📄 <b>Образцы заявлений</b> — готовые образцы в DOCX, бесплатно (/namunalar)."),
         ("fines", "🚦 <b>Штрафы</b> — анализ постановления и жалоба (/jarima)."),
         ("my_docs", "🗂 <b>Мои документы</b> — отправленные и полученные файлы (/hujjatlarim)."),
+        ("case_status", "📂 <b>Статус моего дела</b> — этап дела, дата заседания и оплаты (/holat)."),
         ("services", "💼 <b>Услуги</b> — услуги юриста и цены (/xizmatlar)."),
     ],
 }
