@@ -60,8 +60,8 @@ WOMEN = HelpGroup(
                     "ijara haqining 50 foizini qoplash (oylik chegara bilan)",
                     "oliy ta'lim kontraktining 50 foizigacha, 22 mln so'mdan oshmagan qismi",
                     "«Eng yaxshi ijtimoiy loyihalar» granti — 26,4 mln so'mgacha",
-                    "issiqxona, ko'chat va em-xashak, chorva va parrandachilik, uy hunarmandchiligi uskunalari "
-                    "kabi yo'nalishlarda yordam",
+                    ("issiqxona, ko'chat va em-xashak, chorva va parrandachilik, uy hunarmandchiligi uskunalari "
+                    "kabi yo'nalishlarda yordam"),
                 ),
                 "ru": (
                     "лечение без операции — до 22 млн сумов",
@@ -70,8 +70,8 @@ WOMEN = HelpGroup(
                     "компенсация 50% арендной платы (с месячным лимитом)",
                     "до 50% контракта за высшее образование, но не более 22 млн сумов",
                     "грант «Лучшие социальные проекты» — до 26,4 млн сумов",
-                    "помощь по направлениям: теплица, саженцы и корма, животноводство и птицеводство, "
-                    "оборудование для надомного ремесла",
+                    ("помощь по направлениям: теплица, саженцы и корма, животноводство и птицеводство, "
+                    "оборудование для надомного ремесла"),
                 ),
             },
             how={
@@ -104,8 +104,8 @@ WOMEN = HelpGroup(
                 "ru": (
                     "1146 — бесплатный телефон доверия (материальная, моральная, медицинская и психологическая помощь)",
                     "охранный ордер (himoya orderi), который выдают органы внутренних дел",
-                    "бесплатная юридическая консультация, психологическая, социальная и медицинская помощь "
-                    "в специальных центрах",
+                    ("бесплатная юридическая консультация, психологическая, социальная и медицинская помощь "
+                    "в специальных центрах"),
                     "освобождение от госпошлины по искам о возмещении материального и морального вреда",
                 ),
             },
@@ -179,18 +179,18 @@ YOUTH = HelpGroup(
                 "uz": (
                     "kunduzgi kasbiy, bakalavr yoki magistratura kontraktining 50 foizigacha, o'quv yiliga 50 BHMgacha",
                     "A, B, D, DE toifali haydovchilik kursi — bir martalik 8 BHMgacha",
-                    "yosh oilalarga ijara haqining 50 foizi, 12 oygacha: oyiga 2 BHMgacha (Toshkent, Nukus va "
-                    "viloyat markazlarida 3 BHMgacha)",
+                    ("yosh oilalarga ijara haqining 50 foizi, 12 oygacha: oyiga 2 BHMgacha (Toshkent, Nukus va "
+                    "viloyat markazlarida 3 BHMgacha)"),
                     "tadbirkorlik, kasb, IT va chet tili kurslari (14–30 yosh) — oyiga 4 BHMgacha, 6 oygacha",
                     "fan, sport, san'at to'garaklari — oyiga 1 BHMgacha, 6 oygacha",
                 ),
                 "ru": (
                     "до 50% контракта очного профобразования, бакалавриата или магистратуры, до 50 БРВ в учебный год",
                     "курсы вождения категорий A, B, D, DE — единовременно до 8 БРВ",
-                    "молодым семьям 50% арендной платы до 12 месяцев: до 2 БРВ в месяц (в Ташкенте, Нукусе и "
-                    "областных центрах до 3 БРВ)",
-                    "курсы предпринимательства, профессий, IT и иностранных языков (14–30 лет) — до 4 БРВ в месяц, "
-                    "до 6 месяцев",
+                    ("молодым семьям 50% арендной платы до 12 месяцев: до 2 БРВ в месяц (в Ташкенте, Нукусе и "
+                    "областных центрах до 3 БРВ)"),
+                    ("курсы предпринимательства, профессий, IT и иностранных языков (14–30 лет) — до 4 БРВ в месяц, "
+                    "до 6 месяцев"),
                     "кружки по науке, спорту и искусству — до 1 БРВ в месяц, до 6 месяцев",
                 ),
             },
@@ -219,20 +219,20 @@ YOUTH = HelpGroup(
             },
             gives={
                 "uz": (
-                    "«Yangi avlod tadbirkorlari» sertifikati egalariga 500 BHMgacha kredit: foizi Markaziy bank "
-                    "asosiy stavkasining 50 foizi, 6 oy imtiyozli davr, 3 yilgacha (mablag' doirasida)",
-                    "tuman va shaharda kasbiy ustaxona-laboratoriya ochuvchilarga 1 200 BHMgacha foizsiz kredit, "
-                    "6 oy imtiyozli davr, 3 yilgacha",
-                    "2026-yil 1-avgustdan yoshlar boshqaradigan yangi fermer xo'jaliklariga 2 yil bepul "
-                    "buxgalteriya xizmati (a'zolik badali to'langanda)",
+                    ("«Yangi avlod tadbirkorlari» sertifikati egalariga 500 BHMgacha kredit: foizi Markaziy bank "
+                    "asosiy stavkasining 50 foizi, 6 oy imtiyozli davr, 3 yilgacha (mablag' doirasida)"),
+                    ("tuman va shaharda kasbiy ustaxona-laboratoriya ochuvchilarga 1 200 BHMgacha foizsiz kredit, "
+                    "6 oy imtiyozli davr, 3 yilgacha"),
+                    ("2026-yil 1-avgustdan yoshlar boshqaradigan yangi fermer xo'jaliklariga 2 yil bepul "
+                    "buxgalteriya xizmati (a'zolik badali to'langanda)"),
                 ),
                 "ru": (
-                    "держателям сертификата «Предприниматели нового поколения» — кредит до 500 БРВ под 50% основной "
-                    "ставки ЦБ, 6 месяцев льготного периода, до 3 лет (в пределах средств)",
-                    "открывающим профмастерскую-лабораторию в районе или городе — беспроцентный кредит до 1 200 БРВ, "
-                    "6 месяцев льготного периода, до 3 лет",
-                    "с 1 августа 2026 года новым фермерским хозяйствам под руководством молодёжи — 2 года бесплатной "
-                    "бухгалтерии (при уплате членских взносов)",
+                    ("держателям сертификата «Предприниматели нового поколения» — кредит до 500 БРВ под 50% основной "
+                    "ставки ЦБ, 6 месяцев льготного периода, до 3 лет (в пределах средств)"),
+                    ("открывающим профмастерскую-лабораторию в районе или городе — беспроцентный кредит до 1 200 БРВ, "
+                    "6 месяцев льготного периода, до 3 лет"),
+                    ("с 1 августа 2026 года новым фермерским хозяйствам под руководством молодёжи — 2 года бесплатной "
+                    "бухгалтерии (при уплате членских взносов)"),
                 ),
             },
             how={

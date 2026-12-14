@@ -7,6 +7,7 @@ Navigation is one message edited in place, with list indexes in the callback dat
 
 import html
 from contextlib import suppress
+from functools import partial
 
 from aiogram import F, Router
 from aiogram.exceptions import TelegramBadRequest
@@ -16,6 +17,9 @@ from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMar
 from app.bot.menu_sections import MENU_QUESTION, MENU_SOCIAL_HELP
 from app.db.models.user import User
 from app.services import social_help as sh
+
+# Telegram HTML needs only <, > and & escaped; keeping apostrophes readable (o'zbek).
+_esc = partial(html.escape, quote=False)
 
 router = Router(name="social_help_router")
 router.message.filter(F.chat.type == "private")
@@ -68,7 +72,7 @@ def group_view(gi: int, lang: str) -> tuple[str, InlineKeyboardMarkup] | None:
     group = sh.GROUPS[gi]
     rows = [[_btn(p.title[lang], f"sh:p:{gi}:{pi}")] for pi, p in enumerate(group.programs)]
     rows.append([_btn(TEXTS["back"][lang], "sh:home")])
-    text = f"<b>{html.escape(group.title[lang])}</b>\n\n{html.escape(group.intro[lang])}\n\n{TEXTS['pick'][lang]}"
+    text = f"<b>{_esc(group.title[lang])}</b>\n\n{_esc(group.intro[lang])}\n\n{TEXTS['pick'][lang]}"
     return text, InlineKeyboardMarkup(inline_keyboard=rows)
 
 
@@ -78,18 +82,18 @@ def program_view(gi: int, pi: int, lang: str) -> tuple[str, InlineKeyboardMarkup
         return None
     p = sh.GROUPS[gi].programs[pi]
     lines = [
-        f"<b>{html.escape(p.title[lang])}</b>",
+        f"<b>{_esc(p.title[lang])}</b>",
         "",
         TEXTS["who"][lang],
-        html.escape(p.who[lang]),
+        _esc(p.who[lang]),
         "",
         TEXTS["gives"][lang],
-        *(f"• {html.escape(item)}" for item in p.gives[lang]),
+        *(f"• {_esc(item)}" for item in p.gives[lang]),
         "",
         TEXTS["how"][lang],
-        html.escape(p.how[lang]),
+        _esc(p.how[lang]),
         "",
-        f"{TEXTS['basis'][lang]} {html.escape(p.basis[lang])}",
+        f"{TEXTS['basis'][lang]} {_esc(p.basis[lang])}",
         "",
         f"<i>{TEXTS['checked'][lang].format(date=sh.CHECKED_ON)}</i>",
         TEXTS["ask"][lang].format(button=MENU_QUESTION[lang]),

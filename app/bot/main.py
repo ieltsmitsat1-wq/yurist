@@ -19,7 +19,6 @@ from app.bot.handlers.public.drafting import router as drafting_router
 from app.bot.handlers.public.fines import router as fines_router
 from app.bot.handlers.public.group import router as group_router
 from app.bot.handlers.public.helplines import router as helplines_router
-from app.bot.handlers.public.social_help import router as social_help_router
 from app.bot.handlers.public.inquiry import router as inquiry_router
 from app.bot.handlers.public.lawyer_request import router as lawyer_request_router
 from app.bot.handlers.public.lawyer_tools import router as lawyer_tools_router
@@ -30,6 +29,7 @@ from app.bot.handlers.public.quiz_arena import router as quiz_arena_router
 from app.bot.handlers.public.referral import router as referral_router
 from app.bot.handlers.public.registration import router as registration_router
 from app.bot.handlers.public.services import router as services_router
+from app.bot.handlers.public.social_help import router as social_help_router
 from app.bot.handlers.public.sos import router as sos_router
 from app.bot.handlers.public.start import router as start_router
 from app.bot.handlers.public.templates import router as templates_router
