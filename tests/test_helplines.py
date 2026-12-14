@@ -191,8 +191,9 @@ def test_category_message_puts_each_number_in_monospace() -> None:
         [_row("Bosh prokuratura", "1007 / +998 71 232-10-07", "Shikoyat"), _row("A <b>&", "112")],
         "uz",
     )
-    assert "📞 <code>1007</code> · <code>+998 71 232-10-07</code> — <b>Bosh prokuratura</b>" in text
-    assert "<i>Shikoyat</i>" in text
+    assert "☎️ <code>1007</code> · <code>+998 71 232-10-07</code> — <b>Bosh prokuratura</b>" in text
+    assert "└ <i>Shikoyat</i>" in text
+    assert text.startswith("🚨 <b>Favqulodda xizmatlar</b>")
     assert "A &lt;b&gt;&amp;" in text  # admin text is escaped
     assert "nusxa olinadi" in text
 
@@ -241,3 +242,24 @@ async def test_russian_category_click(session: AsyncSession) -> None:
     assert "Женщины, дети, семья" in text
     assert "<code>1246</code>" in text
     assert "скопировать" in text
+
+
+def test_every_catalog_category_has_its_own_emoji() -> None:
+    from app.services.helpline_catalog import CATEGORY_ORDER, DEFAULT_CATEGORY_EMOJI, category_emoji
+
+    for uz, ru in CATEGORY_ORDER:
+        assert category_emoji(uz) != DEFAULT_CATEGORY_EMOJI
+        assert category_emoji(uz) == category_emoji(ru)
+    assert category_emoji("Admin qo'shgan bo'lim") == DEFAULT_CATEGORY_EMOJI
+
+
+def test_menu_text_has_one_emoji_per_quick_number_and_a_hint() -> None:
+    from app.bot.handlers.public.helplines import format_menu
+    from app.services.helpline_catalog import QUICK_EMOJI
+
+    for lang in ("uz", "ru"):
+        text = format_menu(lang)
+        for number, _uz, _ru in QUICK_NUMBERS:
+            assert f"{QUICK_EMOJI[number]} <code>{number}</code>" in text
+    assert "nusxa olinadi" in format_menu("uz")
+    assert "скопировать" in format_menu("ru")

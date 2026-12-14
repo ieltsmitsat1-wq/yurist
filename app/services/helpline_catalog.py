@@ -16,6 +16,27 @@ CAT_STATE = ("Davlat idoralari", "Госорганы")
 CAT_WORK = ("Ish, biznes, iste'mol", "Работа, бизнес, потребители")
 CAT_HEALTH = ("Ta'lim va sog'liq", "Образование и здоровье")
 
+# One calm emoji per category, used in the category heading. Admin-made categories get "📂".
+_CATEGORY_EMOJI_BY_KEY: dict[tuple[str, str], str] = {
+    CAT_EMERGENCY: "🚨",
+    CAT_LAW: "👮",
+    CAT_JUSTICE: "⚖️",
+    CAT_FAMILY: "👨‍👩‍👧",
+    CAT_STATE: "🏛",
+    CAT_WORK: "💼",
+    CAT_HEALTH: "🩺",
+}
+CATEGORY_EMOJI: dict[str, str] = {
+    title: emoji for key, emoji in _CATEGORY_EMOJI_BY_KEY.items() for title in key
+}
+DEFAULT_CATEGORY_EMOJI = "📂"
+
+
+def category_emoji(category_title: str) -> str:
+    """The heading emoji for a category title in either language."""
+    return CATEGORY_EMOJI.get(category_title.strip(), DEFAULT_CATEGORY_EMOJI)
+
+
 CATEGORY_ORDER: list[tuple[str, str]] = [
     CAT_EMERGENCY,
     CAT_LAW,
@@ -195,3 +216,13 @@ QUICK_NUMBERS: list[tuple[str, str, str]] = [
     ("1146", "Zo'ravonlikka uchragan ayollar", "Женщинам, пострадавшим от насилия"),
     ("1000", "Prezident Virtual qabulxonasi", "Виртуальная приёмная Президента"),
 ]
+
+# Emoji shown before each quick number.
+QUICK_EMOJI: dict[str, str] = {
+    "112": "🚨",
+    "102": "👮",
+    "103": "🚑",
+    "1007": "⚖️",
+    "1146": "🛡",
+    "1000": "🏛",
+}

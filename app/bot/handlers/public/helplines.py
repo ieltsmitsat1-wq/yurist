@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.bot.keyboards.keyboards import helplines_categories_reply_kb, main_menu_kb
 from app.db.models.helpline import Helpline
 from app.db.models.user import User
-from app.services.helpline_catalog import QUICK_NUMBERS
+from app.services.helpline_catalog import QUICK_EMOJI, QUICK_NUMBERS, category_emoji
 from app.services.helpline_service import HelplineService, split_phone_numbers
 
 logger = logging.getLogger(__name__)
@@ -21,16 +21,22 @@ router.message.filter(F.chat.type == "private")
 
 _TEXTS: dict[str, dict[str, str]] = {
     "title": {"uz": "📞 <b>Ishonch telefonlari</b>", "ru": "📞 <b>Телефоны доверия</b>"},
-    "quick": {"uz": "<b>Eng kerakli raqamlar:</b>", "ru": "<b>Самые нужные номера:</b>"},
+    "subtitle": {
+        "uz": "<i>Davlat idoralari va yordam xizmatlarining raqamlari</i>",
+        "ru": "<i>Номера госорганов и служб помощи</i>",
+    },
+    "quick": {"uz": "⚡️ <b>Eng kerakli raqamlar</b>", "ru": "⚡️ <b>Самые нужные номера</b>"},
     "pick": {
-        "uz": "Boshqa raqamlar bo'limlarda. Pastdagi tugmalardan birini tanlang 👇",
-        "ru": "Остальные номера по разделам. Выберите кнопку ниже 👇",
+        "uz": "🗂 Boshqa raqamlar bo'limlarda. Kerakli bo'limni pastdan tanlang 👇",
+        "ru": "🗂 Остальные номера по разделам. Выберите раздел ниже 👇",
     },
     "copy_hint": {
-        "uz": "<i>Raqamni bossangiz, nusxa olinadi.</i>",
-        "ru": "<i>Нажмите на номер, чтобы скопировать.</i>",
+        "uz": "ℹ️ <i>Raqamni bossangiz, nusxa olinadi.</i>",
+        "ru": "ℹ️ <i>Нажмите на номер, чтобы скопировать.</i>",
     },
 }
+
+_RULE = "━━━━━━━━━━━━"
 
 
 def _lang(lang: str) -> str:
@@ -48,19 +54,37 @@ def format_quick_numbers(lang: str) -> str:
     lines = [_TEXTS["quick"][_lang(lang)]]
     for number, label_uz, label_ru in QUICK_NUMBERS:
         label = label_uz if lang == "uz" else label_ru
-        lines.append(f"<code>{number}</code> — {html.escape(label, quote=False)}")
+        emoji = QUICK_EMOJI.get(number, "☎️")
+        lines.append(f"{emoji} <code>{number}</code> — {html.escape(label, quote=False)}")
     return "\n".join(lines)
 
 
+def format_menu(lang: str) -> str:
+    """The first message of the section: title, quick numbers and a pointer to the buttons."""
+    lang = _lang(lang)
+    return "\n".join(
+        [
+            _TEXTS["title"][lang],
+            _TEXTS["subtitle"][lang],
+            _RULE,
+            format_quick_numbers(lang),
+            "",
+            _TEXTS["copy_hint"][lang],
+            _TEXTS["pick"][lang],
+        ]
+    )
+
+
 def format_helplines(category_title: str, helplines: list[Helpline], lang: str) -> str:
-    """One entry per organization: name with its numbers on one line, a short note below."""
-    lines = [f"📂 <b>{html.escape(category_title, quote=False)}</b>", ""]
+    """One entry per organization: number and name on one line, a short note below it."""
+    emoji = category_emoji(category_title)
+    lines = [f"{emoji} <b>{html.escape(category_title, quote=False)}</b>", _RULE]
     for h in helplines:
         org_name = h.organization_uz if lang == "uz" else h.organization_ru
         desc = h.description_uz if lang == "uz" else h.description_ru
-        lines.append(f"📞 {_numbers(h.phone_number)} — <b>{html.escape(org_name, quote=False)}</b>")
+        lines.append(f"☎️ {_numbers(h.phone_number)} — <b>{html.escape(org_name, quote=False)}</b>")
         if desc:
-            lines.append(f"<i>{html.escape(desc, quote=False)}</i>")
+            lines.append(f"└ <i>{html.escape(desc, quote=False)}</i>")
         lines.append("")
     lines.append(_TEXTS["copy_hint"][_lang(lang)])
     return "\n".join(lines)
@@ -89,9 +113,7 @@ async def handle_helplines_menu(
         await message.answer(text, reply_markup=main_menu_kb(lang))
         return
 
-    text = "\n\n".join(
-        [_TEXTS["title"][_lang(lang)], format_quick_numbers(lang), _TEXTS["pick"][_lang(lang)]]
-    )
+    text = format_menu(lang)
 
     kb = helplines_categories_reply_kb(categories, lang)
     await message.answer(text, reply_markup=kb)
