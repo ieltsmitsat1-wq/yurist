@@ -71,8 +71,36 @@ def test_parse_skips_incomplete_rows_and_keeps_first_duplicate() -> None:
         ("Tergovda qatnashish — Toshkent", "150$"),
         ("Tergovda qatnashish — Namangan", "200$"),
     ]
-    assert rows[1].description == "Qiyin holat uchun narx: 100$"
-    assert rows[0].description is None
+    assert not hasattr(rows[1], "hard_price")  # the hard-case column is ignored
+
+
+async def test_sync_never_shows_hard_case_price(session: AsyncSession) -> None:
+    # A row mirrored before the change still carries the old hard-case text.
+    stale = Service(
+        title_uz="Tergovda qatnashish — Toshkent",
+        title_ru="Tergovda qatnashish — Toshkent",
+        price="150$",
+        service_type=services_sheet.SHEET_SERVICE_TYPE,
+        description_uz="Qiyin holat uchun narx: 100$",
+        description_ru="Цена для сложного случая: 100$",
+    )
+    session.add(stale)
+    await session.commit()
+
+    with patch("app.services.services_sheet._download", AsyncMock(return_value=CSV)):
+        await services_sheet.sync_catalog(session)
+    for s in (await session.execute(select(Service))).scalars():
+        assert s.description_uz is None
+        assert s.description_ru is None
+    await session.refresh(stale)
+    assert stale.is_active is True and stale.price == "150$"
+
+    from app.bot.handlers.business.messages import format_services_catalog_text
+
+    services = list((await session.execute(select(Service))).scalars())
+    for lang in ("uz", "ru"):
+        text = format_services_catalog_text(services, lang).lower()
+        assert "qiyin" not in text and "сложн" not in text and "100$" not in text
 
 
 async def _active(session: AsyncSession) -> dict[str, str]:

@@ -21,7 +21,7 @@ from app.db.models.service import Service
 from app.db.models.user import User
 from app.services import services_sheet
 from app.services.consultation_offer import resolve_cta_service
-from app.services.payment_service import PaymentService
+from app.services.payment_service import PRICE_PLACEHOLDER, PaymentService
 from app.services.referral_service import ReferralService
 from app.services.user_profile import match_region, remember_region
 from app.services.user_service import UserService
@@ -116,7 +116,13 @@ async def catalog_kb(session: AsyncSession, lang: str) -> InlineKeyboardMarkup:
 
 
 def format_service_details_text(service_title: str, service_desc: str | None, price_fmt: str, lang: str) -> str:
-    """Format structured legal service card with deliverables and pricing."""
+    """Format structured legal service card with deliverables and pricing.
+
+    A description holding the price placeholder is the whole card: only the title is added.
+    """
+    if PaymentService.is_full_card(service_desc):
+        card = (service_desc or "").replace(PRICE_PLACEHOLDER, price_fmt)
+        return f"<b>{service_title}</b>\n\n{card}"
     if lang == "uz":
         return (
             f"💼 <b>{service_title}</b>\n\n"

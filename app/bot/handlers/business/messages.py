@@ -270,6 +270,8 @@ def format_services_catalog_text(services: Sequence[Service], lang: str = "uz") 
             price_fmt = PaymentService.format_service_price(s.price)
             title = s.title_ru or s.title_uz
             desc = (s.description_ru or s.description_uz or "").strip()
+            if PaymentService.is_full_card(desc):
+                desc = ""  # a full card repeats the price; the list shows title and price only
             lines.append(f"<b>{idx}. {title}</b>\n💵 Стоимость: <b>{price_fmt}</b>")
             if desc:
                 lines.append(f"ℹ️ <i>{desc}</i>")
@@ -286,6 +288,8 @@ def format_services_catalog_text(services: Sequence[Service], lang: str = "uz") 
         price_fmt = PaymentService.format_service_price(s.price)
         title = s.title_uz
         desc = (s.description_uz or "").strip()
+        if PaymentService.is_full_card(desc):
+            desc = ""  # a full card repeats the price; the list shows title and price only
         lines.append(f"<b>{idx}. {title}</b>\n💵 Narxi: <b>{price_fmt}</b>")
         if desc:
             lines.append(f"ℹ️ <i>{desc}</i>")
