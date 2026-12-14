@@ -1,8 +1,8 @@
 """Catalogue for the «🤝 Ijtimoiy yordam» section: state help for women, youth, low-income families,
 people with disabilities, the elderly and the unemployed.
 
-Every entry is written from an official page (lex.uz or gov.uz) and keeps its link, so clients
-can check the details themselves. Amounts are copied as the source states them; those set in
+Every entry is written from official pages (lex.uz or gov.uz) and lists each of them as a source,
+so clients can check every detail themselves. Amounts are copied as the source states them; those set in
 BHM (bazaviy hisoblash miqdori) stay in BHM because its value changes over time.
 
 To update: edit the entries below and move ``CHECKED_ON`` to the day the sources were re-read.
@@ -14,6 +14,14 @@ CHECKED_ON = "14.12.2026"
 
 
 @dataclass(frozen=True)
+class Source:
+    """An official page a card's facts come from, with what was taken from it."""
+
+    label: dict[str, str]
+    url: str
+
+
+@dataclass(frozen=True)
 class HelpProgram:
     """One help option: who can get it, what it gives, how to apply and the official source."""
 
@@ -21,8 +29,7 @@ class HelpProgram:
     who: dict[str, str]
     gives: dict[str, tuple[str, ...]]
     how: dict[str, str]
-    basis: dict[str, str]
-    source_url: str
+    sources: tuple[Source, ...]
 
 
 @dataclass(frozen=True)
@@ -33,6 +40,7 @@ class HelpGroup:
     title: dict[str, str]
     intro: dict[str, str]
     programs: tuple[HelpProgram, ...]
+    sources: tuple[Source, ...] = ()
 
 
 WOMEN = HelpGroup(
@@ -81,13 +89,20 @@ WOMEN = HelpGroup(
                 "ru": "Обратитесь в «махаллинскую семёрку» (mahalla yettiligi) своей махалли или в центр "
                 "социальных услуг «Inson». Списки также составляются ежегодно в январе при обходе домов.",
             },
-            basis={
-                "uz": "VMning 31.03.2022 yildagi 145-son qarori (2026-yil 12-maydagi 239-son qaror bilan "
-                "o'zgartirilgan). Summalar Oila va xotin-qizlar qo'mitasining 05.11.2026 dagi xabaridan.",
-                "ru": "Постановление КМ № 145 от 31.03.2022 (с изменениями от 12.05.2026 № 239). Суммы — из "
-                "сообщения Комитета по делам семьи и женщин от 05.11.2026.",
-            },
-            source_url="https://gov.uz/oz/wcu/news/view/243643",
+            sources=(
+                Source(
+                    {"uz": "VMning 31.03.2022 yildagi 145-son qarori — «Ayollar daftari» tartibi, kimga va qanday murojaat", "ru": "Постановление КМ № 145 от 31.03.2022 — порядок «Тетради женщин», кому и как обращаться"},
+                    "https://lex.uz/acts/-5932671",
+                ),
+                Source(
+                    {"uz": "VMning 12.05.2026 yildagi 239-son qarori — 145-son qarorga o'zgartishlar", "ru": "Постановление КМ № 239 от 12.05.2026 — изменения в постановление № 145"},
+                    "https://lex.uz/docs/8189870",
+                ),
+                Source(
+                    {"uz": "Xotin-qizlar qo'mitasi, 05.11.2026 — yordam miqdorlari va yo'nalishlari", "ru": "Комитет по делам женщин, 05.11.2026 — суммы и направления помощи"},
+                    "https://gov.uz/oz/wcu/news/view/243643",
+                ),
+            ),
         ),
         HelpProgram(
             title={"uz": "Tazyiq va zo'ravonlikdan himoya", "ru": "Защита от притеснения и насилия"},
@@ -116,11 +131,16 @@ WOMEN = HelpGroup(
                 "ru": "Если опасность сейчас — звоните 102. За охранным ордером обратитесь в органы внутренних "
                 "дел. За консультацией — 1146.",
             },
-            basis={
-                "uz": "«Xotin-qizlarni tazyiq va zo'ravonlikdan himoya qilish to'g'risida»gi Qonun.",
-                "ru": "Закон «О защите женщин от притеснения и насилия».",
-            },
-            source_url="https://gov.uz/oz/advice/589/document/2348",
+            sources=(
+                Source(
+                    {"uz": "O'RQ-561-son Qonun (02.09.2019) — himoya orderi va himoya choralari", "ru": "Закон № ЗРУ-561 от 02.09.2019 — охранный ордер и меры защиты"},
+                    "https://lex.uz/docs/-4494709",
+                ),
+                Source(
+                    {"uz": "gov.uz qo'llanmasi — 1146 ishonch telefoni, bepul yordam, davlat boji", "ru": "Справочник gov.uz — телефон 1146, бесплатная помощь, госпошлина"},
+                    "https://gov.uz/oz/advice/589/document/2348",
+                ),
+            ),
         ),
         HelpProgram(
             title={
@@ -149,11 +169,16 @@ WOMEN = HelpGroup(
                 "ru": "На официальной странице адрес и телефон центра не указаны. Для направления позвоните "
                 "на телефон доверия 1146 или обратитесь в махаллю.",
             },
-            basis={
-                "uz": "Prezidentning 19.05.2021 yildagi PQ-5116-son qarori.",
-                "ru": "Постановление Президента ПП-5116 от 19.05.2021.",
-            },
-            source_url="https://gov.uz/oz/advice/589/document/2386",
+            sources=(
+                Source(
+                    {"uz": "PQ-5116-son qaror (19.05.2021) — reabilitatsiya markazlari tashkil etilgan", "ru": "Постановление № ПП-5116 от 19.05.2021 — создание центров реабилитации"},
+                    "https://lex.uz/docs/-5426644",
+                ),
+                Source(
+                    {"uz": "gov.uz qo'llanmasi — markaz kimga va qanday yordam beradi", "ru": "Справочник gov.uz — кому и как помогает центр"},
+                    "https://gov.uz/oz/advice/589/document/2386",
+                ),
+            ),
         ),
     ),
 )
@@ -204,11 +229,12 @@ YOUTH = HelpGroup(
                 "платформе молодёжи (до 18 лет — через родителя или опекуна). Условия: непрерывная учёба, хорошая "
                 "успеваемость, волонтёрство и др.; при невыполнении помощь уменьшают или приостанавливают.",
             },
-            basis={
-                "uz": "Prezidentning 20.11.2025 yildagi PF-222-son farmoni.",
-                "ru": "Указ Президента УП-222 от 20.11.2025.",
-            },
-            source_url="https://lex.uz/docs/7850416",
+            sources=(
+                Source(
+                    {"uz": "PF-222-son farmon (20.11.2025) — barcha yordam turlari, miqdorlar va murojaat tartibi", "ru": "Указ № УП-222 от 20.11.2025 — все виды помощи, суммы и порядок обращения"},
+                    "https://lex.uz/docs/7850416",
+                ),
+            ),
         ),
         HelpProgram(
             title={"uz": "Yosh tadbirkorlarga kredit va imtiyozlar", "ru": "Кредиты и льготы молодым предпринимателям"},
@@ -242,11 +268,12 @@ YOUTH = HelpGroup(
                 "ru": "Обратитесь в районное подразделение Агентства по делам молодёжи или к молодёжному лидеру "
                 "махалли. Вопросы — по телефону доверия 1093.",
             },
-            basis={
-                "uz": "Prezidentning 20.04.2026 yildagi PQ-148-son qarori.",
-                "ru": "Постановление Президента ПП-148 от 20.04.2026.",
-            },
-            source_url="https://lex.uz/docs/-8154679",
+            sources=(
+                Source(
+                    {"uz": "PQ-148-son qaror (20.04.2026) — kreditlar va buxgalteriya xizmati", "ru": "Постановление № ПП-148 от 20.04.2026 — кредиты и бухгалтерские услуги"},
+                    "https://lex.uz/docs/-8154679",
+                ),
+            ),
         ),
         HelpProgram(
             title={"uz": "Yoshlar ishlari agentligi ishonch telefoni", "ru": "Телефон доверия Агентства по делам молодёжи"},
@@ -262,8 +289,12 @@ YOUTH = HelpGroup(
                 "uz": "1093 raqamiga qo'ng'iroq qiling yoki agentlikning rasmiy sahifasi orqali murojaat yuboring.",
                 "ru": "Позвоните на 1093 или отправьте обращение через официальную страницу агентства.",
             },
-            basis={"uz": "Yoshlar ishlari agentligining rasmiy sahifasi.", "ru": "Официальная страница Агентства."},
-            source_url="https://gov.uz/oz/yoshlar",
+            sources=(
+                Source(
+                    {"uz": "Yoshlar ishlari agentligining gov.uz sahifasi — 1093 raqami", "ru": "Страница Агентства по делам молодёжи на gov.uz — номер 1093"},
+                    "https://gov.uz/oz/yoshlar",
+                ),
+            ),
         ),
     ),
 )
@@ -277,6 +308,12 @@ FAMILIES = HelpGroup(
         "ru": "С 1 февраля 2026 года помощь малообеспеченным семьям оказывается через единый «Социальный "
         "реестр». Сначала семью включают в реестр, затем по нему назначают пособия и другую помощь.",
     },
+    sources=(
+        Source(
+            {"uz": "PF-258-son farmon (26.12.2025)", "ru": "Указ № УП-258 от 26.12.2025"},
+            "https://lex.uz/docs/-7952180",
+        ),
+    ),
     programs=(
         HelpProgram(
             title={"uz": "«Ijtimoiy reyestr»ga kirish", "ru": "Включение в «Социальный реестр»"},
@@ -314,20 +351,24 @@ FAMILIES = HelpGroup(
                 "госуслуг. Заявление можно подать и через my.gov.uz или приложение «Ijtimoiy karta». "
                 "Одна семья может подать одно заявление в месяц.",
             },
-            basis={
-                "uz": "Prezidentning 26.12.2025 yildagi PF-258-son farmoni; Vazirlar Mahkamasining 29.01.2026 "
-                "yildagi 35-son qarori",
-                "ru": "Указ Президента № УП-258 от 26.12.2025; постановление Кабмина № 35 от 29.01.2026",
-            },
-            source_url="https://lex.uz/docs/-7952180",
+            sources=(
+                Source(
+                    {"uz": "PF-258-son farmon (26.12.2025) — reyestr toifalari va «davlat ta'minotidagi oila» uchun yordam", "ru": "Указ № УП-258 от 26.12.2025 — категории реестра и помощь «семье на государственном обеспечении»"},
+                    "https://lex.uz/docs/-7952180",
+                ),
+                Source(
+                    {"uz": "VMning 29.01.2026 yildagi 35-son qarori — ariza berish tartibi va muddatlari", "ru": "Постановление КМ № 35 от 29.01.2026 — порядок и сроки подачи заявления"},
+                    "https://lex.uz/docs/-8027513",
+                ),
+            ),
         ),
         HelpProgram(
             title={"uz": "Bolalar nafaqasi va moddiy yordam", "ru": "Детское пособие и материальная помощь"},
             who={
-                "uz": "«Ijtimoiy reyestr»ga kiritilgan oilalar. Bolasi bor oilaga bolalar nafaqasi, 18 yoshgacha "
-                "bolasi yo'q oila va yolg'iz yashovchiga moddiy yordam beriladi.",
-                "ru": "Семьи, включённые в «Социальный реестр». Семьям с детьми — детское пособие; семьям без "
-                "детей до 18 лет и одиноким — материальная помощь.",
+                "uz": "«Ijtimoiy reyestr»ga kiritilgan oilalar. Oilaga bolalar nafaqasi yoki moddiy yordam "
+                "tayinlanadi.",
+                "ru": "Семьи, включённые в «Социальный реестр». Семье назначается детское пособие или "
+                "материальная помощь.",
             },
             gives={
                 "uz": (
@@ -359,13 +400,16 @@ FAMILIES = HelpGroup(
                 "ru": "После включения семьи в «Социальный реестр» пособие назначается по категории. С вопросами "
                 "обращайтесь к социальному работнику махалли или в центр «Inson».",
             },
-            basis={
-                "uz": "Miqdorlar 01.07.2026 dan, Prezidentning PF-115-son farmoni bo'yicha (gov.uz, "
-                "01.07.2026); to'lash shartlari — PF-258-son farmon",
-                "ru": "Суммы с 01.07.2026 по Указу Президента № УП-115 (gov.uz, 01.07.2026); "
-                "условия выплаты — Указ № УП-258",
-            },
-            source_url="https://gov.uz/oz/bv/news/view/186323",
+            sources=(
+                Source(
+                    {"uz": "PF-115-son farmon (23.06.2026) — 01.07.2026 dan nafaqa va moddiy yordam miqdorlari", "ru": "Указ № УП-115 от 23.06.2026 — суммы пособия и материальной помощи с 01.07.2026"},
+                    "https://lex.uz/docs/-8283656",
+                ),
+                Source(
+                    {"uz": "PF-258-son farmon (26.12.2025) — toifalar bo'yicha to'lash muddati va shartlari", "ru": "Указ № УП-258 от 26.12.2025 — сроки и условия выплаты по категориям"},
+                    "https://lex.uz/docs/-7952180",
+                ),
+            ),
         ),
     ),
 )
@@ -415,12 +459,16 @@ DISABILITY = HelpGroup(
                 "Национального агентства социальной защиты или в центр «Inson». Условия каждой льготы "
                 "проверьте на странице источника.",
             },
-            basis={
-                "uz": "«Nogironligi bo'lgan shaxslarning huquqlari to'g'risida»gi qonun va boshqa hujjatlar "
-                "(gov.uz qo'llanmasi)",
-                "ru": "Закон «О правах лиц с инвалидностью» и другие акты (справочник gov.uz)",
-            },
-            source_url="https://gov.uz/oz/advice/590/document/3125",
+            sources=(
+                Source(
+                    {"uz": "O'RQ-641-son Qonun (15.10.2020) — nogironligi bo'lgan shaxslarning huquqlari", "ru": "Закон № ЗРУ-641 от 15.10.2020 — права лиц с инвалидностью"},
+                    "https://lex.uz/docs/-5049511",
+                ),
+                Source(
+                    {"uz": "gov.uz qo'llanmasi — imtiyozlar ro'yxati", "ru": "Справочник gov.uz — перечень льгот"},
+                    "https://gov.uz/oz/advice/590/document/3125",
+                ),
+            ),
         ),
         HelpProgram(
             title={"uz": "Mehnat stajisiz qolganlarga nafaqa", "ru": "Пособия людям без трудового стажа"},
@@ -452,11 +500,16 @@ DISABILITY = HelpGroup(
                 "На странице источника суммы не указаны, уточните их в центре «Inson». Отказ можно обжаловать "
                 "в суде.",
             },
-            basis={
-                "uz": "Vazirlar Mahkamasining 23.03.2023 yildagi 119-son qarori",
-                "ru": "Постановление Кабмина № 119 от 23.03.2023",
-            },
-            source_url="https://gov.uz/oz/advice/64/document/1884",
+            sources=(
+                Source(
+                    {"uz": "VMning 23.03.2023 yildagi 119-son qarori — nafaqa turlari va tayinlash tartibi", "ru": "Постановление КМ № 119 от 23.03.2023 — виды пособий и порядок назначения"},
+                    "https://lex.uz/docs/6411319",
+                ),
+                Source(
+                    {"uz": "gov.uz qo'llanmasi — yosh chegaralari, murojaat va shikoyat", "ru": "Справочник gov.uz — возрастные пороги, обращение и обжалование"},
+                    "https://gov.uz/oz/advice/64/document/1884",
+                ),
+            ),
         ),
     ),
 )
@@ -500,11 +553,16 @@ UNEMPLOYED = HelpGroup(
                 "ru": "Обратитесь в районный (городской) орган по труду по месту жительства и встаньте на учёт "
                 "как безработный. Пока получаете пособие, нужно приходить туда не реже раза в две недели.",
             },
-            basis={
-                "uz": "«Aholi bandligi to'g'risida»gi qonun",
-                "ru": "Закон «О занятости населения»",
-            },
-            source_url="https://gov.uz/oz/advice/554/document/2202",
+            sources=(
+                Source(
+                    {"uz": "O'RQ-642-son «Aholi bandligi to'g'risida»gi Qonun (20.10.2020), 51–58-moddalar", "ru": "Закон № ЗРУ-642 «О занятости населения» от 20.10.2020, статьи 51–58"},
+                    "https://lex.uz/docs/5055690",
+                ),
+                Source(
+                    {"uz": "gov.uz qo'llanmasi — miqdorlar, muddat va ro'yxatdan o'tish", "ru": "Справочник gov.uz — суммы, сроки и постановка на учёт"},
+                    "https://gov.uz/oz/advice/554/document/2202",
+                ),
+            ),
         ),
     ),
 )
