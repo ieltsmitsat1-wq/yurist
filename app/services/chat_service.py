@@ -2,6 +2,7 @@
 
 import logging
 from collections.abc import Sequence
+from datetime import UTC, datetime
 from typing import Any
 
 from aiogram import Bot
@@ -11,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.db.models.chat_message import ChatMessage
 from app.db.models.inquiry import Inquiry
 from app.db.models.user import User
+from app.services import chat_capture
 
 logger = logging.getLogger(__name__)
 
@@ -76,7 +78,22 @@ class ChatService:
         is_business: bool = False,
         media_url: str | None = None,
     ) -> ChatMessage:
-        """Persist a message in the chat history ledger."""
+        """Persist a message in the chat history ledger.
+
+        Inside a bot update the message may already be saved by ``chat_capture`` (the client's
+        message before routing, the bot's reply when it was sent): then that row is reused.
+        """
+        claimed = await chat_capture.claim_logged_message(
+            session,
+            telegram_id=telegram_id,
+            sender_type=sender_type,
+            text=text,
+            message_type=message_type,
+            telegram_message_id=telegram_message_id,
+            media_url=media_url,
+        )
+        if claimed is not None:
+            return claimed
         msg = ChatMessage(
             user_id=user_id,
             telegram_id=telegram_id,
@@ -86,10 +103,12 @@ class ChatService:
             media_url=media_url,
             telegram_message_id=telegram_message_id,
             is_business=is_business,
+            created_at=datetime.now(UTC),
         )
         session.add(msg)
         await session.commit()
         await session.refresh(msg)
+        chat_capture.remember_handler_row(telegram_id, sender_type, text, msg.id)
         logger.debug(
             "Logged chat message #%d for user #%d (%s): %s",
             msg.id,
@@ -129,17 +148,21 @@ class ChatService:
         cls,
         session: AsyncSession,
         user_id: int,
-        limit: int = 150,
+        limit: int = 500,
     ) -> Sequence[ChatMessage]:
-        """Fetch chronological message stream for a specific user."""
+        """Fetch the newest ``limit`` messages of a user, oldest first.
+
+        Sorting ascending before the limit returned the *oldest* messages, so a long dialog
+        stopped showing anything new in the CRM.
+        """
         stmt = (
             select(ChatMessage)
             .where(ChatMessage.user_id == user_id)
-            .order_by(ChatMessage.created_at.asc())
+            .order_by(ChatMessage.created_at.desc(), ChatMessage.id.desc())
             .limit(limit)
         )
         res = await session.execute(stmt)
-        return res.scalars().all()
+        return list(reversed(res.scalars().all()))
 
     @classmethod
     async def get_recent_history_context(
@@ -212,8 +235,25 @@ class ChatService:
         lead_status: str | None = None,
     ) -> list[dict[str, Any]]:
         """List all active dialog threads ordered by latest activity."""
-        # 1. Fetch users ordered by their latest message or inquiry
-        stmt_users = select(User).order_by(User.created_at.desc()).limit(limit)
+        # 1. Users ordered by their latest message (not by sign-up date: an old client who
+        #    writes today must be at the top, not missing past the limit)
+        last_activity = (
+            select(
+                ChatMessage.user_id.label("user_id"),
+                func.max(ChatMessage.created_at).label("last_at"),
+            )
+            .group_by(ChatMessage.user_id)
+            .subquery()
+        )
+        stmt_users = (
+            select(User)
+            .outerjoin(last_activity, last_activity.c.user_id == User.id)
+            .order_by(
+                func.coalesce(last_activity.c.last_at, User.created_at).desc(),
+                User.id.desc(),
+            )
+            .limit(limit)
+        )
         if lead_status:
             stmt_users = stmt_users.where(User.lead_status == lead_status)
         res_users = await session.execute(stmt_users)
@@ -225,7 +265,7 @@ class ChatService:
             stmt_last_msg = (
                 select(ChatMessage)
                 .where(ChatMessage.user_id == u.id)
-                .order_by(ChatMessage.created_at.desc())
+                .order_by(ChatMessage.created_at.desc(), ChatMessage.id.desc())
                 .limit(1)
             )
             res_msg = await session.execute(stmt_last_msg)

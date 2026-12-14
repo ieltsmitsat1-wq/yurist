@@ -358,15 +358,23 @@ export default function ChatsPage() {
       (a, b) =>
         new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime()
     );
+  // Every client photo is now saved, so a receipt is the photo the payment flow marked as one
+  const isReceiptText = (text?: string | null) =>
+    Boolean(
+      text?.toLowerCase().includes("to'lov cheki") || text?.toLowerCase().includes("to‘lov cheki")
+    );
   const receiptSubmitted = messages.some(
-    (message) =>
-      message.message_type === "photo" ||
-      message.text?.toLowerCase().includes("to'lov cheki") ||
-      message.text?.toLowerCase().includes("to‘lov cheki")
+    (message) => message.sender_type === "user" && isReceiptText(message.text)
   );
   const latestReceiptMessage = [...messages]
     .reverse()
-    .find((message) => message.message_type === "photo" && message.media_url);
+    .find(
+      (message) =>
+        message.message_type === "photo" &&
+        message.media_url &&
+        message.sender_type === "user" &&
+        isReceiptText(message.text)
+    );
   const filteredDialogs = dialogs.filter((dialog) => {
     const matchesSearch =
       !searchQuery ||
@@ -600,6 +608,15 @@ export default function ChatsPage() {
                           <div className={`mb-1 text-[9px] font-semibold ${isLawyer ? "text-indigo-100" : "text-slate-400"}`}>
                             {isLawyer ? "Huquqshunos" : isBot ? "Bot / AI" : "Mijoz"}
                           </div>
+                          {m.message_type === "photo" && receiptUrls[m.id] && (
+                            <a href={receiptUrls[m.id]} target="_blank" rel="noreferrer" className="mb-1.5 block">
+                              <img
+                                src={receiptUrls[m.id]}
+                                alt="Rasm"
+                                className="max-h-56 rounded-lg object-contain"
+                              />
+                            </a>
+                          )}
                           <div className="whitespace-pre-wrap text-[13px] leading-[1.55]">{m.text}</div>
                           <div className={`mt-1 text-right text-[9px] ${isLawyer ? "text-indigo-100" : "text-slate-400"}`}>
                             {m.created_at ? format(new Date(m.created_at), "HH:mm") : ""}
