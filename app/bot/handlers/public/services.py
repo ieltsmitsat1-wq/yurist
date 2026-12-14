@@ -145,6 +145,10 @@ def is_services_menu_text_trigger(message: Message) -> bool:
     if not message.text:
         return False
     t = message.text.strip().lower()
+    # "📂 ..." reply buttons open a section (helpline groups, «📂 Ishim holati»),
+    # never a price question: «📂 Favqulodda xizmatlar» must not open the price list.
+    if t.startswith("📂"):
+        return False
     from app.bot.handlers.business.messages import (
         is_general_services_inquiry,
         is_name_inquiry,
