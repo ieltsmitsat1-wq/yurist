@@ -4,6 +4,7 @@ import asyncio
 import html
 import logging
 import re
+from collections.abc import Sequence
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 from typing import Any
@@ -20,6 +21,8 @@ from app.core.config import settings
 from app.db.models.user import User
 from app.db.session import AsyncSessionLocal
 from app.services.access_service import AccessService
+from app.services.ai import law_sources
+from app.services.ai.law_sources import LawSource
 from app.services.chat_service import ChatService
 from app.services.inquiry_debouncer import BufferedMessage, inquiry_debouncer
 from app.services.inquiry_service import InquiryService
@@ -64,17 +67,28 @@ async def _send_safe_response(
     message: Message,
     text: str,
     reply_markup: Any = None,
+    sources: Sequence[LawSource] = (),
+    lang: str = "uz",
 ) -> None:
-    """Send legal response safely handling length limits and markdown/HTML formatting."""
+    """Send legal response safely handling length limits and markdown/HTML formatting.
+
+    ``sources`` (articles with Lex.uz links) go under the answer, in the last message.
+    """
     # Convert markdown bold **text** to <b>text</b>
     cleaned = re.sub(r"\*\*(.*?)\*\*", r"<b>\1</b>", text)
+    footer_html = law_sources.render_html(sources, lang)
+    footer_plain = law_sources.render_plain(sources, lang)
 
     max_len = 3900
-    if len(cleaned) <= max_len:
+    if len(cleaned) + len(footer_html) + 2 <= max_len:
         try:
-            await message.answer(cleaned, reply_markup=reply_markup, parse_mode="HTML")
+            await message.answer(
+                _with_footer(cleaned, footer_html), reply_markup=reply_markup, parse_mode="HTML"
+            )
         except Exception:  # noqa: BLE001
-            await message.answer(text, reply_markup=reply_markup, parse_mode=None)
+            await message.answer(
+                _with_footer(text, footer_plain), reply_markup=reply_markup, parse_mode=None
+            )
         return
 
     # Split into paragraphs if longer
@@ -90,12 +104,25 @@ async def _send_safe_response(
     if current:
         chunks.append(current.strip())
 
-    for idx, chunk in enumerate(chunks):
-        kb = reply_markup if idx == len(chunks) - 1 else None
+    # The sources block rides on the last part, or gets a message of its own when it does not fit
+    pairs: list[tuple[str, str]] = [(chunk, chunk) for chunk in chunks]
+    if footer_html:
+        if pairs and len(pairs[-1][0]) + len(footer_html) + 2 <= max_len:
+            last = pairs[-1][0]
+            pairs[-1] = (_with_footer(last, footer_html), _with_footer(last, footer_plain))
+        else:
+            pairs.append((footer_html, footer_plain))
+
+    for idx, (chunk_html, chunk_plain) in enumerate(pairs):
+        kb = reply_markup if idx == len(pairs) - 1 else None
         try:
-            await message.answer(chunk, reply_markup=kb, parse_mode="HTML")
+            await message.answer(chunk_html, reply_markup=kb, parse_mode="HTML")
         except Exception:  # noqa: BLE001
-            await message.answer(chunk, reply_markup=kb, parse_mode=None)
+            await message.answer(chunk_plain, reply_markup=kb, parse_mode=None)
+
+
+def _with_footer(text: str, footer: str) -> str:
+    return f"{text}\n\n{footer}" if footer else text
 
 
 async def _notify_admin_high_risk(
@@ -461,7 +488,9 @@ async def process_aggregated_inquiry(
             )
             if analysis.is_legal_case:
                 reply_kb = with_review_button(reply_kb, _inquiry.id, lang)
-            await _send_safe_response(last_message, analysis.response_text, reply_kb)
+            await _send_safe_response(
+                last_message, analysis.response_text, reply_kb, sources=analysis.sources, lang=lang
+            )
             await ChatService.log_message(
                 session=session,
                 user_id=fresh_user.id,
@@ -592,7 +621,7 @@ async def handle_voice_inquiry(
         if inquiry.stt_transcript:
             response_text = f'{t("voice_transcript_prefix", lang, transcript=inquiry.stt_transcript[:100])}\n\n{response_text}'
 
-        await _send_safe_response(message, response_text, reply_kb)
+        await _send_safe_response(message, response_text, reply_kb, sources=analysis.sources, lang=lang)
 
         # Log voice message and bot reply
         await ChatService.log_message(

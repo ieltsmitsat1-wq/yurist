@@ -2,7 +2,7 @@ import asyncio
 import json
 import logging
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 from google import genai
@@ -10,6 +10,7 @@ from google.genai import types
 from openai.types.chat import ChatCompletionMessageParam
 
 from app.core.config import settings
+from app.services.ai.law_sources import LawSource
 from app.services.ai.pii_masker import PIIVault
 from app.services.ai.prompts import PromptManager
 from app.services.ai.reply_guard import INJECTION_GUARD
@@ -27,6 +28,8 @@ class LegalAnalysisResult:
     upsell_offer: str
     cta_type: str  # none, consultation, audit, court, claim, business
     is_legal_case: bool = True
+    # Articles (with Lex.uz links) to show under the answer; filled by the caller after the search
+    sources: list[LawSource] = field(default_factory=list)
 
 
 def _unmask_result(result: LegalAnalysisResult, vault: PIIVault) -> LegalAnalysisResult:

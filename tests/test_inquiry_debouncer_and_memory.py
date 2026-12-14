@@ -225,7 +225,7 @@ async def test_inquiry_service_fetches_and_passes_history():
     )
 
     mock_rag = MagicMock()
-    mock_rag.search_relevant_laws = AsyncMock(return_value="Qonun moddasi")
+    mock_rag.search_with_sources = AsyncMock(return_value=("Qonun moddasi", []))
 
     inquiry_service = InquiryService(llm_service=mock_llm, rag_service=mock_rag)
 

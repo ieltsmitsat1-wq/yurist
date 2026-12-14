@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.db.models.group_chat import BotGroup
 from app.db.models.inquiry import Inquiry
 from app.db.models.user import User
+from app.services.ai.law_sources import pick_sources
 from app.services.ai.llm_client import LegalAnalysisResult
 from app.services.inquiry_service import InquiryService
 from app.services.user_service import UserService
@@ -39,12 +40,13 @@ def extract_question(text: str, bot_username: str, replied_to_bot: bool = False)
     return " ".join(question.split())[:QUESTION_MAX_CHARS]
 
 
-def format_answer(text: str) -> str:
-    """Model markdown bold to HTML, cut to one Telegram message."""
+def format_answer(text: str, footer: str = "") -> str:
+    """Model markdown bold to HTML, cut to one Telegram message; ``footer`` (sources) is kept whole."""
     cleaned = re.sub(r"\*\*(.*?)\*\*", r"<b>\1</b>", text)
-    if len(cleaned) > ANSWER_MAX_CHARS:
-        cleaned = cleaned[: ANSWER_MAX_CHARS - 1].rsplit("\n", 1)[0] + "…"
-    return cleaned
+    room = ANSWER_MAX_CHARS - (len(footer) + 2 if footer else 0)
+    if len(cleaned) > room:
+        cleaned = cleaned[: room - 1].rsplit("\n", 1)[0] + "…"
+    return f"{cleaned}\n\n{footer}" if footer else cleaned
 
 
 # ---------------------------------------------------------------- groups
@@ -111,7 +113,7 @@ async def answer_question(
     session: AsyncSession, user: User, question: str, service: InquiryService
 ) -> LegalAnalysisResult:
     """RAG + LLM answer without private history; counts a question like a private one and logs an Inquiry."""
-    rag_context = await service.rag.search_relevant_laws(question, session=session, limit=3)
+    rag_context, sources = await service.rag.search_with_sources(question, session=session, limit=3)
     examples = await service.get_approved_response_examples(session, question, user.language)
     analysis = await service.llm.analyze_legal_inquiry(
         question=question,
@@ -122,6 +124,7 @@ async def answer_question(
     )
     if analysis.is_legal_case:
         await UserService.decrement_question(session, user)
+        analysis.sources = pick_sources(analysis.response_text, sources)
     session.add(
         Inquiry(
             user_id=user.id,
