@@ -1,5 +1,6 @@
 """Public helpline handlers with reply button catalogs and navigation."""
 
+import html
 import logging
 
 from aiogram import F, Router
@@ -10,12 +11,59 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.bot.keyboards.keyboards import helplines_categories_reply_kb, main_menu_kb
 from app.db.models.helpline import Helpline
 from app.db.models.user import User
-from app.services.helpline_service import HelplineService
+from app.services.helpline_catalog import QUICK_NUMBERS
+from app.services.helpline_service import HelplineService, split_phone_numbers
 
 logger = logging.getLogger(__name__)
 
 router = Router(name="helplines_router")
 router.message.filter(F.chat.type == "private")
+
+_TEXTS: dict[str, dict[str, str]] = {
+    "title": {"uz": "📞 <b>Ishonch telefonlari</b>", "ru": "📞 <b>Телефоны доверия</b>"},
+    "quick": {"uz": "<b>Eng kerakli raqamlar:</b>", "ru": "<b>Самые нужные номера:</b>"},
+    "pick": {
+        "uz": "Boshqa raqamlar bo'limlarda. Pastdagi tugmalardan birini tanlang 👇",
+        "ru": "Остальные номера по разделам. Выберите кнопку ниже 👇",
+    },
+    "copy_hint": {
+        "uz": "<i>Raqamni bossangiz, nusxa olinadi.</i>",
+        "ru": "<i>Нажмите на номер, чтобы скопировать.</i>",
+    },
+}
+
+
+def _lang(lang: str) -> str:
+    return "uz" if lang == "uz" else "ru"
+
+
+def _numbers(phone_number: str) -> str:
+    """Each number in monospace, so one tap copies it."""
+    parts = split_phone_numbers(phone_number) or [phone_number]
+    return " · ".join(f"<code>{html.escape(part, quote=False)}</code>" for part in parts)
+
+
+def format_quick_numbers(lang: str) -> str:
+    """The short list of the most needed numbers shown with the categories."""
+    lines = [_TEXTS["quick"][_lang(lang)]]
+    for number, label_uz, label_ru in QUICK_NUMBERS:
+        label = label_uz if lang == "uz" else label_ru
+        lines.append(f"<code>{number}</code> — {html.escape(label, quote=False)}")
+    return "\n".join(lines)
+
+
+def format_helplines(category_title: str, helplines: list[Helpline], lang: str) -> str:
+    """One entry per organization: name with its numbers on one line, a short note below."""
+    lines = [f"📂 <b>{html.escape(category_title, quote=False)}</b>", ""]
+    for h in helplines:
+        org_name = h.organization_uz if lang == "uz" else h.organization_ru
+        desc = h.description_uz if lang == "uz" else h.description_ru
+        lines.append(f"📞 {_numbers(h.phone_number)} — <b>{html.escape(org_name, quote=False)}</b>")
+        if desc:
+            lines.append(f"<i>{html.escape(desc, quote=False)}</i>")
+        lines.append("")
+    lines.append(_TEXTS["copy_hint"][_lang(lang)])
+    return "\n".join(lines)
 
 
 @router.message(F.text.in_(["📞 Ishonch telefon raqamlari", "📞 Телефоны доверия"]))
@@ -41,12 +89,8 @@ async def handle_helplines_menu(
         await message.answer(text, reply_markup=main_menu_kb(lang))
         return
 
-    text = (
-        "📞 <b>Ishonch telefonlari katalogi</b>\n\n"
-        "O'zbekistondagi davlat organlari, sudlar va favqulodda xizmatlarning rasmiy ishonch telefonlari bilan tanishish uchun quyidagi bo'limlardan birini tanlang:"
-        if lang == "uz"
-        else "📞 <b>Справочник телефонов доверия</b>\n\n"
-        "Для просмотра официальных телефонов доверия государственных органов, судов и экстренных служб выберите нужный раздел:"
+    text = "\n\n".join(
+        [_TEXTS["title"][_lang(lang)], format_quick_numbers(lang), _TEXTS["pick"][_lang(lang)]]
     )
 
     kb = helplines_categories_reply_kb(categories, lang)
@@ -111,20 +155,6 @@ async def handle_helpline_category_click(
 
     cat_title = helplines[0].category_uz if lang == "uz" else helplines[0].category_ru
 
-    text = f"📂 <b>{cat_title}</b>\n\n"
-    for h in helplines:
-        org_name = h.organization_uz if lang == "uz" else h.organization_ru
-        desc_val = h.description_uz if lang == "uz" else h.description_ru
-        desc = f"\n   ℹ️ <i>{desc_val}</i>" if desc_val else ""
-        text += (
-            f"🔹 <b>{org_name}</b>\n"
-            f"   📞 <code>{h.phone_number}</code>{desc}\n\n"
-        )
-
-    text += (
-        "<i>Boshqa bo'limni ko'rish uchun quyidagi tugmalardan birini bosing yoki asosiy menyuga qayting:</i>"
-        if lang == "uz"
-        else "<i>Чтобы посмотреть другой раздел, нажмите кнопку ниже или вернитесь в главное меню:</i>"
-    )
+    text = format_helplines(cat_title, helplines, lang)
 
     await message.answer(text, reply_markup=reply_kb)

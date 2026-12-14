@@ -511,7 +511,7 @@ async def test_helplines_reply_button_handlers():
         await handle_helplines_menu(msg1, session, user)
         assert msg1.answer.called
         text1 = msg1.answer.call_args[0][0]
-        assert "Ishonch telefonlari katalogi" in text1
+        assert "Ishonch telefonlari" in text1
         kb1 = msg1.answer.call_args[1]["reply_markup"]
         assert any("📂 Sud tizimi" in btn.text for row in kb1.keyboard for btn in row)
         assert any("🔙 Asosiy menyuga qaytish" in btn.text for row in kb1.keyboard for btn in row)
