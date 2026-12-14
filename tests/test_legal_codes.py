@@ -8,13 +8,16 @@ from unittest.mock import AsyncMock, MagicMock
 import httpx
 import pytest
 from aiogram.types import Message
-from pypdf import PdfReader
+from fastapi import HTTPException, UploadFile
+from pypdf import PdfReader, PdfWriter
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
+from app.api.v1 import legal_codes as api
 from app.bot import menu_sections
 from app.bot.handlers.public import codes as h
 from app.db.base import Base
 from app.db.models.legal_code_file import LegalCodeFile
+from app.db.models.legal_code_upload import LegalCodeUpload
 from app.services import legal_codes as lc
 from app.services.ai.law_sources import is_lex_url
 from app.services.docx_builder import docx_paragraphs
@@ -234,7 +237,11 @@ async def session() -> AsyncIterator[AsyncSession]:
     engine = create_async_engine("sqlite+aiosqlite:///:memory:", echo=False)
     async with engine.begin() as conn:
         await conn.run_sync(
-            Base.metadata.create_all, tables=[Base.metadata.tables[LegalCodeFile.__tablename__]]
+            Base.metadata.create_all,
+            tables=[
+                Base.metadata.tables[LegalCodeFile.__tablename__],
+                Base.metadata.tables[LegalCodeUpload.__tablename__],
+            ],
         )
     factory = async_sessionmaker(bind=engine, class_=AsyncSession, expire_on_commit=False)
     async with factory() as s:
@@ -386,3 +393,99 @@ async def test_callbacks(session: AsyncSession, monkeypatch: pytest.MonkeyPatch)
         await h.cb_codes(callback, session, None)
         assert callback.answer.await_args.kwargs.get("show_alert") is True
     assert send.await_count == 2
+
+
+# --- The team's own PDFs ---------------------------------------------------------------------
+
+
+def _pdf(pages: int = 2) -> bytes:
+    writer = PdfWriter()
+    for _ in range(pages):
+        writer.add_blank_page(width=595, height=842)
+    out = io.BytesIO()
+    writer.write(out)
+    return out.getvalue()
+
+
+def test_check_pdf_counts_pages_and_rejects_broken_files() -> None:
+    data = _pdf(3)
+    assert lc.check_pdf(data) == 3
+    with pytest.raises(ValueError, match="PDF emas"):
+        lc.check_pdf(b"PK\x03\x04 docx")
+    with pytest.raises(ValueError, match="o'qib bo'lmadi"):
+        lc.check_pdf(data[: len(data) // 3])  # cut off mid-upload
+
+
+def _upload(data: bytes, name: str = "Jinoyat kodeksi.pdf") -> UploadFile:
+    return UploadFile(file=io.BytesIO(data), filename=name)
+
+
+async def test_api_upload_list_replace_and_delete(session: AsyncSession) -> None:
+    out = await api.upload_pdf("jk", lc.LAT, _upload(_pdf()), session)
+    assert out.file_name == "Jinoyat kodeksi.pdf" and out.file_size > 0
+
+    codes = await api.list_codes(session)
+    assert len(codes) == len(lc.CODES)
+    jk = codes[0]
+    assert [e.variant for e in jk.editions] == [lc.LAT, lc.CYR, lc.RU]
+    assert jk.editions[0].upload is not None
+    assert jk.editions[1].upload is None and jk.editions[2].upload is None
+
+    # A new file replaces the old one and forgets its Telegram file_id.
+    row = await lc.CodeUploads.get(session, "jk", lc.LAT)
+    assert row is not None
+    await lc.CodeUploads.remember_file_id(session, row, "old-id")
+    await api.upload_pdf("jk", lc.LAT, _upload(_pdf(5), "yangi.pdf"), session)
+    row = await lc.CodeUploads.get(session, "jk", lc.LAT)
+    assert row is not None and row.file_name == "yangi.pdf" and row.tg_file_id is None
+    assert len(await lc.CodeUploads.all(session)) == 1
+
+    assert await api.delete_pdf("jk", lc.LAT, session) == {"ok": True}
+    assert await lc.CodeUploads.get(session, "jk", lc.LAT) is None
+    with pytest.raises(HTTPException) as err:
+        await api.delete_pdf("jk", lc.LAT, session)
+    assert err.value.status_code == 404
+
+
+async def test_api_upload_rejects_bad_requests(
+    session: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def status(key: str, variant: str, file: UploadFile) -> int:
+        with pytest.raises(HTTPException) as err:
+            await api.upload_pdf(key, variant, file, session)
+        return err.value.status_code
+
+    assert await status("nope", lc.LAT, _upload(_pdf())) == 404
+    assert await status("jk", "de", _upload(_pdf())) == 404
+    assert await status("jk", lc.LAT, _upload(_pdf(), "kodeks.docx")) == 400
+    assert await status("jk", lc.LAT, _upload(b"not a pdf at all")) == 400
+    monkeypatch.setattr(lc, "MAX_UPLOAD_BYTES", 100)
+    assert await status("jk", lc.LAT, _upload(_pdf())) == 413
+    assert await lc.CodeUploads.all(session) == []
+
+
+async def test_send_code_file_prefers_the_uploaded_pdf(
+    session: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    data = _pdf()
+    await lc.CodeUploads.save(session, "jk", lc.RU, "УК.pdf", data)
+    build = AsyncMock()
+    monkeypatch.setattr(lc, "build_code_file", build)
+    message = _message()
+
+    await h.send_code_file(message, session, 0, lc.RU, "ru", lc.PDF)
+    build.assert_not_awaited()
+    first = message.answer_document.await_args_list[0]
+    assert first.args[0].filename == "УК.pdf" and first.args[0].data == data
+    row = await lc.CodeUploads.get(session, "jk", lc.RU)
+    assert row is not None and row.tg_file_id == "tg-file-id"
+
+    # The second time it goes by Telegram file_id, with no bytes read.
+    await h.send_code_file(message, session, 0, lc.RU, "ru", lc.PDF)
+    assert message.answer_document.await_args_list[1].args[0] == "tg-file-id"
+
+    # DOCX and other editions still come from Lex.uz.
+    build.return_value = _built(datetime.now(UTC))
+    await h.send_code_file(message, session, 0, lc.RU, "ru")
+    await h.send_code_file(message, session, 0, lc.LAT, "uz", lc.PDF)
+    assert build.await_count == 2

@@ -21,6 +21,7 @@ from app.api.v1.health import router as health_router
 from app.api.v1.helplines import router as helplines_router
 from app.api.v1.instagram import router as instagram_router
 from app.api.v1.lawyer_requests import router as lawyer_requests_router
+from app.api.v1.legal_codes import router as legal_codes_router
 from app.api.v1.mandatory_channels import router as channels_router
 from app.api.v1.matters import router as matters_router
 from app.api.v1.push_content import router as push_content_router
@@ -214,6 +215,7 @@ def create_app() -> FastAPI:
     app.include_router(services_router, prefix="/api/v1", dependencies=admin_auth)
     app.include_router(helplines_router, prefix="/api/v1", dependencies=admin_auth)
     app.include_router(doc_templates_router, prefix="/api/v1", dependencies=admin_auth)
+    app.include_router(legal_codes_router, prefix="/api/v1", dependencies=admin_auth)
     app.include_router(channels_router, prefix="/api/v1", dependencies=admin_auth)
     app.include_router(transactions_router, prefix="/api/v1", dependencies=admin_auth)
     app.include_router(chats_router, prefix="/api/v1", dependencies=admin_auth)

@@ -26,10 +26,12 @@ from docx.enum.text import WD_ALIGN_PARAGRAPH
 from docx.shared import Pt
 from fpdf import FPDF
 from lxml import html as lxml_html
+from pypdf import PdfReader
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.models.legal_code_file import LegalCodeFile
+from app.db.models.legal_code_upload import LegalCodeUpload
 from app.services.ai.lexuz_parser import BLOCK_XPATH, block_text
 from app.services.docx_builder import safe_filename
 from app.utils.translit import cyr_to_lat
@@ -571,3 +573,80 @@ _locks: dict[tuple[str, str], asyncio.Lock] = {}
 def build_lock(code_key: str, variant: str) -> asyncio.Lock:
     """One build at a time per code and edition, so a rush of taps fetches Lex.uz once."""
     return _locks.setdefault((code_key, variant), asyncio.Lock())
+
+
+# --- The team's own PDF files ---------------------------------------------------------------
+
+MAX_UPLOAD_BYTES = MAX_FILE_BYTES
+
+
+def code_by_key(key: str) -> LegalCode | None:
+    return next((code for code in CODES if code.key == key), None)
+
+
+def check_pdf(data: bytes) -> int:
+    """Page count of an uploaded PDF; ValueError when it is not a whole, readable PDF."""
+    if not data.startswith(b"%PDF"):
+        raise ValueError("Fayl PDF emas")
+    try:
+        pages = len(PdfReader(io.BytesIO(data)).pages)
+    except Exception as exc:  # pypdf raises many kinds of errors on a broken file
+        raise ValueError("PDF faylni o'qib bo'lmadi, u to'liq yuklanmagan bo'lishi mumkin") from exc
+    if pages == 0:
+        raise ValueError("PDF faylda sahifa yo'q")
+    return pages
+
+
+class CodeUploads:
+    """The team's PDFs: at most one per code and edition."""
+
+    @staticmethod
+    async def get(session: AsyncSession, code_key: str, variant: str) -> LegalCodeUpload | None:
+        result = await session.execute(
+            select(LegalCodeUpload).where(
+                LegalCodeUpload.code_key == code_key, LegalCodeUpload.variant == variant
+            )
+        )
+        return result.scalar_one_or_none()
+
+    @staticmethod
+    async def data(session: AsyncSession, row: LegalCodeUpload) -> bytes:
+        """The file itself, which is not loaded with the row."""
+        result = await session.execute(
+            select(LegalCodeUpload.file_data).where(LegalCodeUpload.id == row.id)
+        )
+        return bytes(result.scalar_one())
+
+    @staticmethod
+    async def remember_file_id(session: AsyncSession, row: LegalCodeUpload, file_id: str) -> None:
+        row.tg_file_id = file_id
+        await session.commit()
+
+    @staticmethod
+    async def all(session: AsyncSession) -> list[LegalCodeUpload]:
+        return list((await session.execute(select(LegalCodeUpload))).scalars())
+
+    @staticmethod
+    async def save(
+        session: AsyncSession, code_key: str, variant: str, file_name: str, data: bytes
+    ) -> LegalCodeUpload:
+        row = await CodeUploads.get(session, code_key, variant)
+        if row is None:
+            row = LegalCodeUpload(code_key=code_key, variant=variant)
+            session.add(row)
+        row.file_name = file_name
+        row.file_size = len(data)
+        row.file_data = data
+        row.tg_file_id = None  # a new file must be uploaded to Telegram again
+        row.uploaded_at = datetime.now(UTC)
+        await session.commit()
+        return row
+
+    @staticmethod
+    async def delete(session: AsyncSession, code_key: str, variant: str) -> bool:
+        row = await CodeUploads.get(session, code_key, variant)
+        if row is None:
+            return False
+        await session.delete(row)
+        await session.commit()
+        return True

@@ -23,6 +23,7 @@ from aiogram.types import (
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.bot.menu_sections import MENU_CODES
+from app.db.models.legal_code_upload import LegalCodeUpload
 from app.db.models.user import User
 from app.services import legal_codes as lc
 
@@ -74,6 +75,7 @@ TEXTS: dict[str, dict[str, str]] = {
         "uz": "📕 {title}\nLex.uz, {date} holatiga.",
         "ru": "📕 {title}\nLex.uz, по состоянию на {date}.",
     },
+    "caption_own": {"uz": "📕 {title}", "ru": "📕 {title}"},
     "failed": {
         "uz": (
             "Lex.uz hozir javob bermadi, fayl tayyorlab bo'lmadi. Kodeksni Lex.uz'da o'qishingiz "
@@ -147,6 +149,30 @@ def _read_kb(code: lc.LegalCode, lang: str) -> InlineKeyboardMarkup:
     )
 
 
+async def send_uploaded_pdf(
+    message: Message,
+    session: AsyncSession,
+    code: lc.LegalCode,
+    row: LegalCodeUpload,
+    variant: str,
+    lang: str,
+) -> None:
+    """Send the team's own PDF: by its Telegram file_id once it has been sent before."""
+    caption = TEXTS["caption_own"][lang].format(title=code.file_title(variant))
+    if row.tg_file_id:
+        with suppress(TelegramBadRequest):  # a file_id Telegram no longer knows: send the bytes
+            await message.answer_document(row.tg_file_id, caption=caption)
+            return
+    with suppress(TelegramBadRequest):
+        await message.bot.send_chat_action(message.chat.id, ChatAction.UPLOAD_DOCUMENT)  # type: ignore[union-attr]
+    data = await lc.CodeUploads.data(session, row)
+    sent = await message.answer_document(
+        BufferedInputFile(data, filename=row.file_name), caption=caption
+    )
+    if sent.document is not None:
+        await lc.CodeUploads.remember_file_id(session, row, sent.document.file_id)
+
+
 async def send_code_file(
     message: Message,
     session: AsyncSession,
@@ -155,8 +181,14 @@ async def send_code_file(
     lang: str,
     fmt: str = lc.DOCX,
 ) -> None:
-    """Send the code's file: the cached copy while fresh, otherwise a new one from Lex.uz."""
+    """Send the code's file: the team's own PDF if there is one, else the cached copy while
+    fresh, otherwise a new one from Lex.uz."""
     code = lc.CODES[index]
+    if fmt == lc.PDF:
+        own = await lc.CodeUploads.get(session, code.key, variant)
+        if own is not None:
+            await send_uploaded_pdf(message, session, code, own, variant, lang)
+            return
     key = lc.cache_variant(variant, fmt)
     cached = await lc.CodeFileCache.get(session, code.key, key)
     if cached is not None and lc.CodeFileCache.is_fresh(cached):

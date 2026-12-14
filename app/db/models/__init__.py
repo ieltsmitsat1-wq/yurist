@@ -17,6 +17,7 @@ from app.db.models.inquiry import Inquiry
 from app.db.models.lawyer_request import LawyerRequest
 from app.db.models.legal_chunk import LegalChunk
 from app.db.models.legal_code_file import LegalCodeFile
+from app.db.models.legal_code_upload import LegalCodeUpload
 from app.db.models.mandatory_channel import MandatoryChannel
 from app.db.models.org_settings import OrgSettings
 from app.db.models.push import DailyQuestion, DailyQuizAnswer, PushDelivery, PushSetting
@@ -59,6 +60,7 @@ __all__ = [
     "LawyerRequest",
     "LegalChunk",
     "LegalCodeFile",
+    "LegalCodeUpload",
     "MandatoryChannel",
     "OrgSettings",
     "PushDelivery",
