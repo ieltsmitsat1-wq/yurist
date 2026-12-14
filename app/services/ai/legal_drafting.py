@@ -6,7 +6,7 @@ import re
 from dataclasses import dataclass, field
 
 from app.services.ai.llm_client import LLMService
-from app.services.ai.pii_masker import PIIMasker
+from app.services.ai.pii_masker import PIIMasker, PIIVault
 
 logger = logging.getLogger(__name__)
 
@@ -199,7 +199,7 @@ class LegalDraftingService:
         """Plan the document; ``templates`` (id -> title) lets the model pick a matching sample."""
         lang = _lang(language)
         fallback = "Ariza" if lang == "uz" else "Заявление"
-        prompt = f"<client_request>\n{PIIMasker.redact_financial(request)}\n</client_request>"
+        prompt = f"<client_request>\n{PIIMasker.redact(request)}\n</client_request>"
         system = _PLAN_SYSTEM[lang]
         if templates:
             listing = "\n".join(f"{tid}: {title}" for tid, title in templates.items())
@@ -218,10 +218,11 @@ class LegalDraftingService:
         sample: str = "",
     ) -> DraftedDocument:
         lang = _lang(language)
+        vault = PIIVault()
         parts = [
             f"Hujjat turi / Тип документа: {plan.doc_type}",
-            f"<client_request>\n{PIIMasker.redact_financial(request)}\n</client_request>",
-            f"<client_answers>\n{answers or '-'}\n</client_answers>",
+            f"<client_request>\n{vault.mask(request)}\n</client_request>",
+            f"<client_answers>\n{vault.mask(answers) or '-'}\n</client_answers>",
         ]
         if sample:
             parts += [_SAMPLE_RULE, f"<sample>\n{sample}\n</sample>"]
@@ -232,24 +233,29 @@ class LegalDraftingService:
             system_instruction=_DRAFT_SYSTEM[lang],
             temperature=0.25,
         )
-        return parse_draft(raw, plan.title)
+        draft = parse_draft(raw, plan.title)
+        return DraftedDocument(title=vault.unmask(draft.title), body=vault.unmask(draft.body))
 
     async def fill_template(
         self, paragraphs: list[str], request: str, answers: str, legal_context: str = ""
     ) -> dict[int, str]:
         """Which paragraphs of an uploaded sample to rewrite with the client's data ("" removes one)."""
-        numbered = "\n".join(f"{i}: {text}" for i, text in enumerate(paragraphs) if text.strip())
+        vault = PIIVault()
+        numbered = "\n".join(
+            f"{i}: {vault.mask(text)}" for i, text in enumerate(paragraphs) if text.strip()
+        )
         parts = [
             f"<sample>\n{numbered}\n</sample>",
-            f"<client_request>\n{PIIMasker.redact_financial(request)}\n</client_request>",
-            f"<client_answers>\n{answers or '-'}\n</client_answers>",
+            f"<client_request>\n{vault.mask(request)}\n</client_request>",
+            f"<client_answers>\n{vault.mask(answers) or '-'}\n</client_answers>",
         ]
         if legal_context:
             parts.append(f"<legal_context>\n{legal_context}\n</legal_context>")
         raw = await self.llm.generate_plain(
             prompt="\n\n".join(parts), system_instruction=_FILL_SYSTEM, temperature=0.2
         )
-        return parse_edits(raw, len(paragraphs))
+        edits = parse_edits(raw, len(paragraphs))
+        return {index: vault.unmask(text) for index, text in edits.items()}
 
     async def read_fine_image(self, image_bytes: bytes, mime_type: str, language: str) -> str:
         return await self.llm.read_image(
@@ -258,10 +264,11 @@ class LegalDraftingService:
 
     async def analyze_fine(self, fine_text: str, language: str, legal_context: str = "") -> str:
         lang = _lang(language)
-        prompt = f"<fine_text>\n{PIIMasker.redact_financial(fine_text)}\n</fine_text>"
+        vault = PIIVault()
+        prompt = f"<fine_text>\n{vault.mask(fine_text)}\n</fine_text>"
         if legal_context:
             prompt += f"\n\n<legal_context>\n{legal_context}\n</legal_context>"
         raw = await self.llm.generate_plain(
             prompt=prompt, system_instruction=_FINE_ANALYSIS_SYSTEM[lang], temperature=0.2
         )
-        return raw.strip()
+        return vault.unmask(raw.strip())

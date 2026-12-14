@@ -204,8 +204,10 @@ async def test_text_phone_submission_success():
         await handle_text_phone_submission(message, session, bot, user=unverified_user)
         assert message.answer.called
         call_text = message.answer.call_args[0][0]
-        assert "Telefon raqamingiz muvaffaqiyatli tasdiqlandi" in call_text
+        # A typed number is accepted but not called verified, and earns no referral bonus
+        assert "Telefon raqamingiz qabul qilindi" in call_text
         assert "+998907778899" in call_text
+        ReferralService.process_referral_reward.assert_not_awaited()
     finally:
         UserService.update_phone = orig_update_phone
         ReferralService.process_referral_reward = orig_reward

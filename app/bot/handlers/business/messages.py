@@ -18,6 +18,7 @@ from app.services import services_sheet
 from app.services.ai.llm_client import LLMService
 from app.services.ai.personal_inquiry import is_name_inquiry, is_personal_identity_inquiry
 from app.services.ai.rag import RAGService
+from app.services.ai.reply_guard import strip_commitments
 from app.services.chat_service import ChatService
 from app.services.group_notification_service import GroupNotificationService
 from app.services.org_settings_service import OrgSettingsService
@@ -980,7 +981,20 @@ async def handle_business_message(
                 conversation_history=history_context,
             )
 
-            await message.answer(text=analysis.response_text)
+            # The reply goes out from the lawyer's own account: prices come only from the
+            # catalog, and no outcome is promised in the lawyer's name.
+            reply_text, removed = strip_commitments(analysis.response_text)
+            if removed:
+                logger.warning(
+                    "Removed %d price or guarantee sentence(s) from AI business reply in chat %d",
+                    len(removed),
+                    chat_id,
+                )
+            if not reply_text:
+                logger.info("AI business reply was empty after the guard; left to the lawyer")
+                return
+
+            await message.answer(text=reply_text)
             logger.info("Sent AI business response on behalf of lawyer in chat %d", chat_id)
 
             await ChatService.log_message(
@@ -988,7 +1002,7 @@ async def handle_business_message(
                 user_id=client_user.id,
                 telegram_id=bot.id,
                 sender_type="bot",
-                text=analysis.response_text,
+                text=reply_text,
                 is_business=True,
             )
 

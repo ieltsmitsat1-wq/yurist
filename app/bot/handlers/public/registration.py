@@ -26,8 +26,15 @@ async def _complete_registration(
     session: AsyncSession,
     bot: Bot,
     phone: str,
+    verified: bool,
 ) -> None:
-    """Save phone number, process referral reward, and send welcome onboarding message."""
+    """Save phone number, process referral reward, and send welcome onboarding message.
+
+    ``verified`` is True only for a contact shared with Telegram's own button
+    (``contact.user_id`` equals the sender). A typed number, or a contact card without a
+    user id, is saved but stays unverified: it earns the referrer no bonus, and the CRM
+    chat log marks it, so nobody can farm free questions with made-up numbers.
+    """
     if not message.from_user:
         return
 
@@ -37,8 +44,15 @@ async def _complete_registration(
 
     lang = updated_user.language
 
-    # Check and trigger referral reward if referred by friend
-    reward_data = await ReferralService.process_referral_reward(session, updated_user)
+    # Check and trigger referral reward if referred by friend (verified numbers only)
+    reward_data = (
+        await ReferralService.process_referral_reward(session, updated_user) if verified else None
+    )
+    if not verified and updated_user.referred_by_id:
+        logger.info(
+            "Referral bonus withheld for user %d: phone number was not verified by Telegram",
+            updated_user.id,
+        )
     if reward_data:
         referrer_telegram_id, referrer_lang = reward_data
         try:
@@ -60,15 +74,25 @@ async def _complete_registration(
         user_id=updated_user.id,
         telegram_id=updated_user.telegram_id,
         sender_type="user",
-        text=f"📱 Telefon raqami: {phone}",
+        text=(
+            f"📱 Telefon raqami: {phone}"
+            if verified
+            else f"📱 Telefon raqami (tasdiqlanmagan, qo'lda kiritilgan): {phone}"
+        ),
         message_type="contact" if message.contact else "text",
         telegram_message_id=message.message_id,
     )
 
     # Send welcome and main menu directly (replaces request_contact keyboard automatically)
+    saved_uz = (
+        "Telefon raqamingiz muvaffaqiyatli tasdiqlandi"
+        if verified
+        else "Telefon raqamingiz qabul qilindi"
+    )
+    saved_ru = "Ваш номер успешно подтвержден" if verified else "Ваш номер принят"
     if lang == "uz":
         welcome_text = (
-            f"✅ <b>Telefon raqamingiz muvaffaqiyatli tasdiqlandi:</b> <code>{html.escape(updated_user.phone_number or phone, quote=False)}</code>\n\n"
+            f"✅ <b>{saved_uz}:</b> <code>{html.escape(updated_user.phone_number or phone, quote=False)}</code>\n\n"
             f"🎁 Sizga dastlabki <b>{updated_user.free_questions_left} ta bepul yuridik tahlil</b> taqdim etildi.\n\n"
             "💬 <b>Endi savolingizni yo'llashingiz mumkin!</b>\n"
             "Marhamat, o'zingizni qiynayotgan huquqiy masalani matn ko'rinishida yozing yoki ovozli xabar (voice memo) yuboring.\n\n"
@@ -76,7 +100,7 @@ async def _complete_registration(
         )
     else:
         welcome_text = (
-            f"✅ <b>Ваш номер успешно подтвержден:</b> <code>{html.escape(updated_user.phone_number or phone, quote=False)}</code>\n\n"
+            f"✅ <b>{saved_ru}:</b> <code>{html.escape(updated_user.phone_number or phone, quote=False)}</code>\n\n"
             f"🎁 Вам начислено <b>{updated_user.free_questions_left} бесплатных юридических консультации</b>.\n\n"
             "💬 <b>Теперь вы можете отправить ваш вопрос!</b>\n"
             "Опишите вашу ситуацию текстом или отправьте голосовое сообщение.\n\n"
@@ -121,7 +145,10 @@ async def handle_contact_submission(
     raw_phone = message.contact.phone_number
     phone = UserService.normalize_phone_number(raw_phone) or f"+{raw_phone.lstrip('+')}"
 
-    await _complete_registration(message, session, bot, phone)
+    # Only Telegram's own "share my contact" button fills user_id with the sender's id;
+    # a forwarded or hand-made contact card has none and proves nothing.
+    verified = message.contact.user_id == message.from_user.id
+    await _complete_registration(message, session, bot, phone, verified=verified)
 
 
 @router.message(F.text, lambda msg, user=None: not user or not user.phone_number)
@@ -143,7 +170,7 @@ async def handle_text_phone_submission(
     lang = user.language if user else "uz"
 
     if normalized_phone:
-        await _complete_registration(message, session, bot, normalized_phone)
+        await _complete_registration(message, session, bot, normalized_phone, verified=False)
         return
 
     # If message is not a valid phone number, kindly guide them

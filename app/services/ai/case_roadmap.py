@@ -4,7 +4,7 @@ from dataclasses import dataclass, field
 
 from app.services.ai.legal_drafting import _extract_json, _lang
 from app.services.ai.llm_client import LLMService
-from app.services.ai.pii_masker import PIIMasker
+from app.services.ai.pii_masker import PIIVault
 
 MAX_ITEMS = 6
 
@@ -89,8 +89,9 @@ class CaseRoadmapService:
         self, problem: str, language: str, court_types: list[str], legal_context: str = ""
     ) -> CaseRoadmap:
         lang = _lang(language)
+        vault = PIIVault()
         parts = [
-            f"<client_problem>\n{PIIMasker.redact_financial(problem)}\n</client_problem>",
+            f"<client_problem>\n{vault.mask(problem)}\n</client_problem>",
             "<court_types>\n" + "\n".join(court_types) + "\n</court_types>",
         ]
         if legal_context:
@@ -98,4 +99,10 @@ class CaseRoadmapService:
         raw = await self.llm.generate_plain(
             prompt="\n\n".join(parts), system_instruction=_SYSTEM[lang], temperature=0.2
         )
-        return parse_roadmap(raw, court_types, "Mening ishim" if lang == "uz" else "Моё дело")
+        roadmap = parse_roadmap(raw, court_types, "Mening ishim" if lang == "uz" else "Моё дело")
+        roadmap.title = vault.unmask(roadmap.title)
+        roadmap.steps = [vault.unmask(step) for step in roadmap.steps]
+        roadmap.documents = [vault.unmask(doc) for doc in roadmap.documents]
+        roadmap.deadline = vault.unmask(roadmap.deadline)
+        roadmap.draft_request = vault.unmask(roadmap.draft_request)
+        return roadmap
