@@ -19,6 +19,7 @@ from app.bot.handlers.public.drafting import router as drafting_router
 from app.bot.handlers.public.fines import router as fines_router
 from app.bot.handlers.public.group import router as group_router
 from app.bot.handlers.public.helplines import router as helplines_router
+from app.bot.handlers.public.social_help import router as social_help_router
 from app.bot.handlers.public.inquiry import router as inquiry_router
 from app.bot.handlers.public.lawyer_request import router as lawyer_request_router
 from app.bot.handlers.public.lawyer_tools import router as lawyer_tools_router
@@ -88,6 +89,7 @@ def setup_bot_dispatcher(dp: Dispatcher) -> None:
     dp.include_router(referral_router)
     dp.include_router(sos_router)
     dp.include_router(helplines_router)
+    dp.include_router(social_help_router)  # «🤝 Ijtimoiy yordam»: help for women, girls and youth
     dp.include_router(audit_router)
     dp.include_router(push_router)
     dp.include_router(deadlines_router)
