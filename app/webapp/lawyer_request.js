@@ -29,6 +29,7 @@
       file_too_large: "Fayl juda katta: {name}",
       file_type: "Bu turdagi faylni yuborib bo'lmaydi: {name}",
       phone_required: "Avval botda telefon raqamingizni yuboring, so'ng formani qayta oching.",
+      consent_required: "Avval botda foydalanish shartlarini qabul qiling, so'ng formani qayta oching.",
       too_many_requests: "Juda tez-tez urinildi. Birozdan so'ng qayta urinib ko'ring.",
       expired: "Forma eskirgan. Botdagi tugma orqali qayta oching.",
       failed: "Yuborishda xatolik yuz berdi. Birozdan so'ng qayta urinib ko'ring.",
@@ -80,6 +81,7 @@
       file_too_large: "Файл слишком большой: {name}",
       file_type: "Такой файл отправить нельзя: {name}",
       phone_required: "Сначала отправьте номер телефона в боте, затем откройте форму снова.",
+      consent_required: "Сначала примите условия использования в боте, затем откройте форму снова.",
       too_many_requests: "Слишком много попыток подряд. Попробуйте чуть позже.",
       expired: "Форма устарела. Откройте её снова кнопкой в боте.",
       failed: "Не удалось отправить. Попробуйте чуть позже.",
@@ -321,7 +323,7 @@
 
   function errorText(detail) {
     if (detail === "summary_required") { return t("need_summary"); }
-    if (["phone_required", "too_many_requests", "too_many_files"].indexOf(detail) !== -1) { return t(detail); }
+    if (["phone_required", "consent_required", "too_many_requests", "too_many_files"].indexOf(detail) !== -1) { return t(detail); }
     if (detail === "Expired init data" || detail === "Invalid init data") { return t("expired"); }
     return t("failed");
   }
@@ -511,6 +513,7 @@
     if (!res.ok) { notice(errorText(res.data.detail)); return; }
     lang = res.data.lang === "ru" ? "ru" : "uz";
     if (!res.data.has_phone) { notice(t("phone_required")); return; }
+    if (res.data.has_consent === false) { notice(t("consent_required")); return; }
     renderForm(res.data.region);
   }).catch(function () { notice(t("failed")); });
 })();

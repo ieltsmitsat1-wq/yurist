@@ -12,6 +12,7 @@ from app.bot.handlers.public.calculators import router as calculators_router
 from app.bot.handlers.public.case_roadmap import router as case_roadmap_router
 from app.bot.handlers.public.case_status import router as case_status_router
 from app.bot.handlers.public.commands import router as commands_router
+from app.bot.handlers.public.consent import router as consent_router
 from app.bot.handlers.public.courts import router as courts_router
 from app.bot.handlers.public.deadlines import router as deadlines_router
 from app.bot.handlers.public.drafting import router as drafting_router
@@ -31,6 +32,7 @@ from app.bot.handlers.public.services import router as services_router
 from app.bot.handlers.public.sos import router as sos_router
 from app.bot.handlers.public.start import router as start_router
 from app.bot.handlers.public.templates import router as templates_router
+from app.bot.middlewares.consent_middleware import ConsentMiddleware
 from app.bot.middlewares.db_middleware import DbSessionMiddleware
 from app.bot.middlewares.mandatory_sub_middleware import MandatorySubscriptionMiddleware
 from app.bot.middlewares.menu_gate_middleware import MenuGateMiddleware
@@ -52,6 +54,9 @@ def setup_bot_dispatcher(dp: Dispatcher) -> None:
     # Middlewares
     dp.update.outer_middleware(DbSessionMiddleware())
     dp.update.outer_middleware(UserContextMiddleware())
+    # Nothing else runs in a private chat until the current terms of use are accepted
+    dp.message.outer_middleware(ConsentMiddleware())
+    dp.callback_query.outer_middleware(ConsentMiddleware())
     dp.message.outer_middleware(StateResetMiddleware())
     # After the FSM reset, so a blocked section press still leaves the current multi-step flow
     dp.message.outer_middleware(MenuGateMiddleware())
@@ -61,6 +66,7 @@ def setup_bot_dispatcher(dp: Dispatcher) -> None:
     dp.callback_query.middleware(MandatorySubscriptionMiddleware())
 
     # Routers
+    dp.include_router(consent_router)  # terms of use: accept / decline / /rozilik
     dp.include_router(start_router)
     dp.include_router(registration_router)
     # Commands and multi-step sections run before the free-text matchers below.

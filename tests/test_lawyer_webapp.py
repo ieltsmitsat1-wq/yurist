@@ -39,6 +39,9 @@ from app.db.session import get_db_session
 from app.services import lawyer_payment, tolovapi
 from app.services.lawyer_request_service import decode_attachments
 
+# These tests are about other features; the terms-of-use gate has its own tests.
+pytestmark = pytest.mark.usefixtures("consent_given")
+
 CLIENT_TG_ID = 7001
 
 
@@ -224,7 +227,12 @@ async def test_session_returns_language_and_saved_region(
     async with _client() as client:
         res = await client.post("/api/v1/webapp/lawyer-request/session", data={"init_data": make_init_data()})
     assert res.status_code == 200
-    assert res.json() == {"lang": "ru", "region": lr.REGIONS["uz"].index("Namangan"), "has_phone": True}
+    assert res.json() == {
+        "lang": "ru",
+        "region": lr.REGIONS["uz"].index("Namangan"),
+        "has_phone": True,
+        "has_consent": True,
+    }
 
 
 @pytest.mark.asyncio

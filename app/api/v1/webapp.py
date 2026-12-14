@@ -27,6 +27,7 @@ from app.db.models.transaction import Transaction
 from app.db.models.user import User
 from app.db.session import get_db_session
 from app.services import lawyer_payment, tolovapi
+from app.services.consent_service import ConsentService
 from app.services.user_profile import match_region, remember_region
 
 logger = logging.getLogger(__name__)
@@ -152,14 +153,17 @@ def verify_init_data(init_data: str, request: Request, now: float | None = None)
     return data
 
 
-async def _client(session: AsyncSession, data: WebAppInitData) -> User:
-    """The bot's user behind the initData; 403 until they have shared a phone number in the bot."""
+async def _client(session: AsyncSession, data: WebAppInitData, *, require_consent: bool = True) -> User:
+    """The bot's user behind the initData; 403 until they have shared a phone number in the bot
+    and accepted the current terms of use."""
     assert data.user is not None
     user = (
         await session.execute(select(User).where(User.telegram_id == data.user.id))
     ).scalar_one_or_none()
     if user is None or not user.phone_number:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "phone_required")
+    if require_consent and not await ConsentService.has_accepted(session, user):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "consent_required")
     return user
 
 
@@ -177,6 +181,7 @@ async def form_session(
         "lang": "ru" if user and user.language == "ru" else "uz",
         "region": match_region(user.region, lr.REGIONS["uz"]) if user else None,
         "has_phone": bool(user and user.phone_number),
+        "has_consent": bool(user and await ConsentService.has_accepted(session, user)),
     }
 
 
@@ -267,10 +272,10 @@ async def submit_form(
 
 
 async def _payment_transaction(
-    session: AsyncSession, request: Request, init_data: str, request_id: int
+    session: AsyncSession, request: Request, init_data: str, request_id: int, *, require_consent: bool = True
 ) -> Transaction:
     data = verify_init_data(init_data, request)
-    user = await _client(session, data)
+    user = await _client(session, data, require_consent=require_consent)
     tx = await lawyer_payment.find_transaction(session, user, request_id)
     if tx is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "no_payment")
@@ -308,6 +313,8 @@ async def payment_status(
     session: SessionDep,
     init_data: Annotated[str, Form(max_length=4096)],
 ) -> dict[str, Any]:
-    """Where the payment stands; the server, not the page, asks TolovAPI."""
-    tx = await _payment_transaction(session, request, init_data, request_id)
+    """Where the payment stands; the server, not the page, asks TolovAPI.
+
+    Open without current consent, so a payment already made is never left unconfirmed."""
+    tx = await _payment_transaction(session, request, init_data, request_id, require_consent=False)
     return lawyer_payment.payment_view(tx)
