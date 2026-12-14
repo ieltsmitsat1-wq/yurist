@@ -1,13 +1,26 @@
 """Terms-of-use consent screen, /rozilik (status and withdrawal) and their buttons."""
 
 import html
+import io
 import logging
+import re
+from functools import lru_cache
 
 from aiogram import F, Router
 from aiogram.exceptions import TelegramAPIError
 from aiogram.filters import Command
-from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, Message
+from aiogram.types import (
+    BufferedInputFile,
+    CallbackQuery,
+    InlineKeyboardButton,
+    InlineKeyboardMarkup,
+    InputMediaDocument,
+    Message,
+)
 from aiogram.types import User as TelegramUser
+from docx import Document
+from docx.enum.text import WD_ALIGN_PARAGRAPH
+from docx.shared import Pt
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.bot import consent_texts as ct
@@ -21,7 +34,7 @@ router = Router(name="consent_router")
 router.message.filter(F.chat.type == "private")
 
 CALLBACK_PREFIX = "consent:"
-_TELEGRAM_LIMIT = 4000
+_TAG = re.compile(r"<[^>]+>")
 
 START_GREETING = "Assalomu alaykum! Muloqot tilini tanlang:\n\nЗдравствуйте! Выберите язык общения:"
 
@@ -45,7 +58,6 @@ def prompt_kb(lang: str) -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(
         inline_keyboard=[
             [InlineKeyboardButton(text=b["accept"], callback_data=f"consent:accept:{TERMS_VERSION}")],
-            [InlineKeyboardButton(text=b["full"], callback_data=f"consent:full:{lang}")],
             [
                 InlineKeyboardButton(text=b["decline"], callback_data="consent:decline"),
                 InlineKeyboardButton(text=b["other_lang"], callback_data=f"consent:lang:{_other(lang)}"),
@@ -84,32 +96,49 @@ def _withdraw_kb(lang: str) -> InlineKeyboardMarkup:
     )
 
 
-def split_for_telegram(text: str, limit: int = _TELEGRAM_LIMIT) -> list[str]:
-    """Cut a long HTML text into messages at paragraph breaks, so no tag is split."""
-    parts: list[str] = []
-    current = ""
-    for paragraph in text.split("\n\n"):
-        candidate = f"{current}\n\n{paragraph}" if current else paragraph
-        if len(candidate) > limit and current:
-            parts.append(current)
-            current = paragraph
-        else:
-            current = candidate
-    if current:
-        parts.append(current)
-    return parts
+def _plain(text: str) -> str:
+    return html.unescape(_TAG.sub("", text)).strip()
+
+
+@lru_cache(maxsize=len(ct.LANGS))
+def terms_docx(lang: str) -> bytes:
+    """The full terms as a DOCX: section headings in bold, version line at the end."""
+    doc = Document()
+    style = doc.styles["Normal"]
+    style.font.name = "Times New Roman"  # type: ignore[attr-defined]
+    style.font.size = Pt(12)  # type: ignore[attr-defined]
+
+    title = doc.add_paragraph()
+    title.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    run = title.add_run(ct.DOC_TITLE[lang])
+    run.bold = True
+    run.font.size = Pt(14)
+
+    blocks = ct.FULL_TERMS[lang].split("\n\n")[1:]  # the first block is the chat title
+    for block in blocks:
+        for line in block.splitlines():
+            text = _plain(line)
+            if not text:
+                continue
+            paragraph = doc.add_paragraph()
+            is_heading = line.startswith("<b>") and line.rstrip().endswith("</b>")
+            paragraph.add_run(text).bold = is_heading
+
+    ending = doc.add_paragraph()
+    ending.add_run(ct.DOC_VERSION_LINE[lang].format(version=TERMS_VERSION)).italic = True
+
+    buffer = io.BytesIO()
+    doc.save(buffer)
+    return buffer.getvalue()
+
+
+def terms_file(lang: str) -> BufferedInputFile:
+    return BufferedInputFile(terms_docx(lang), filename=ct.DOC_FILENAME[lang])
 
 
 async def send_consent_prompt(message: Message, lang: str) -> None:
-    """Show the short terms notice with the accept / read / decline buttons."""
-    await message.answer(ct.PROMPT[lang], reply_markup=prompt_kb(lang), disable_web_page_preview=True)
-
-
-async def _send_full_terms(message: Message, lang: str, reply_markup: InlineKeyboardMarkup | None) -> None:
-    chunks = split_for_telegram(ct.FULL_TERMS[lang])
-    for i, chunk in enumerate(chunks):
-        last = i == len(chunks) - 1
-        await message.answer(chunk, reply_markup=reply_markup if last else None, disable_web_page_preview=True)
+    """The terms file with a short caption and the accept / decline / language buttons."""
+    await message.answer_document(terms_file(lang), caption=ct.PROMPT[lang], reply_markup=prompt_kb(lang))
 
 
 async def _continue_onboarding(message: Message, user: User) -> None:
@@ -170,21 +199,22 @@ async def handle_decline(callback: CallbackQuery, session: AsyncSession, user: U
 
 @router.callback_query(F.data.startswith("consent:full:"))
 async def handle_full_terms(callback: CallbackQuery) -> None:
+    """Buttons on terms screens sent before the file version: answer with the file."""
     lang = (callback.data or "").removeprefix("consent:full:")
     lang = lang if lang in ct.LANGS else "uz"
     await callback.answer()
     if isinstance(callback.message, Message):
-        await _send_full_terms(callback.message, lang, _answer_kb(lang))
+        await callback.message.answer_document(terms_file(lang), reply_markup=_answer_kb(lang))
 
 
 @router.callback_query(F.data.startswith("consent:read:"))
 async def handle_read_terms(callback: CallbackQuery) -> None:
-    """Full text from /rozilik, for someone who already accepted: no accept buttons."""
+    """Terms file from /rozilik, for someone who already accepted: no accept buttons."""
     lang = (callback.data or "").removeprefix("consent:read:")
     lang = lang if lang in ct.LANGS else "uz"
     await callback.answer()
     if isinstance(callback.message, Message):
-        await _send_full_terms(callback.message, lang, None)
+        await callback.message.answer_document(terms_file(lang))
 
 
 @router.callback_query(F.data.startswith("consent:lang:"))
@@ -192,13 +222,16 @@ async def handle_switch_language(callback: CallbackQuery) -> None:
     lang = (callback.data or "").removeprefix("consent:lang:")
     lang = lang if lang in ct.LANGS else "uz"
     await callback.answer()
-    if isinstance(callback.message, Message):
-        try:
-            await callback.message.edit_text(
-                ct.PROMPT[lang], reply_markup=prompt_kb(lang), disable_web_page_preview=True
-            )
-        except TelegramAPIError as e:
-            logger.debug("Could not switch consent language: %s", e)
+    if not isinstance(callback.message, Message):
+        return
+    try:
+        await callback.message.edit_media(
+            InputMediaDocument(media=terms_file(lang), caption=ct.PROMPT[lang]),
+            reply_markup=prompt_kb(lang),
+        )
+    except TelegramAPIError as e:
+        logger.debug("Could not switch consent language in place, sending anew: %s", e)
+        await send_consent_prompt(callback.message, lang)
 
 
 @router.message(Command("rozilik"))

@@ -7,44 +7,35 @@ asked to accept the new version on their next message.
 
 LANGS: tuple[str, ...] = ("uz", "ru")
 
-# Short notice with the buttons. Kept well under Telegram's 4096-character limit.
+# Short caption sent with the terms file and the buttons (Telegram caps captions at 1024 characters).
+# The full text goes out only as a DOCX file, never as chat messages.
 PROMPT: dict[str, str] = {
     "uz": (
-        "📜 <b>Foydalanish shartlari va shaxsiy ma'lumotlarga rozilik</b>\n\n"
-        "Botdan foydalanish uchun quyidagilarga roziligingiz kerak:\n\n"
-        "• Bot ismingiz, Telegram ID'ingiz, telefon raqamingiz, tanlagan tilingiz va hududingizni, "
-        "yozgan va ovozli xabarlaringizni hamda yuborgan hujjat va rasmlaringizni saqlaydi va "
-        "qayta ishlaydi.\n"
-        "• Maqsad: savolingizga huquqiy ma'lumot berish, hujjat tayyorlash, huquqshunos bilan "
-        "bog'lash, xizmat va to'lovlarni bajarish.\n"
-        "• Savollaringiz javob tayyorlash uchun sun'iy intellekt xizmatlariga (Google, OpenAI, "
-        "Anthropic) yuboriladi; pasport, JShShIR, telefon va karta raqamlari ulardan oldin "
-        "yashiriladi. To'lovlar to'lov xizmati orqali o'tadi. Ba'zi xizmatlar serverlari "
-        "O'zbekistondan tashqarida joylashgan.\n"
-        "• Bot javoblari umumiy huquqiy ma'lumot bo'lib, advokat maslahati o'rnini bosmaydi.\n"
-        "• Roziligingizni istalgan vaqtda /rozilik buyrug'i orqali qaytarib olishingiz mumkin.\n\n"
-        "To'liq matnni «📄 To'liq shartlar» tugmasi orqali o'qing. "
+        "📜 <b>Foydalanish shartlari</b>\n\n"
+        "Botdan foydalanish uchun foydalanish shartlari va shaxsiy ma'lumotlarni qayta ishlashga "
+        "roziligingiz kerak. To'liq matn ilova qilingan faylda.\n\n"
         "«✅ Roziman» tugmasini bosib, shartlarni qabul qilasiz. "
         "Rozi bo'lmasangiz, botdan foydalana olmaysiz."
     ),
     "ru": (
-        "📜 <b>Условия использования и согласие на обработку персональных данных</b>\n\n"
-        "Чтобы пользоваться ботом, нужно ваше согласие:\n\n"
-        "• Бот хранит и обрабатывает ваше имя, Telegram ID, номер телефона, выбранный язык и регион, "
-        "ваши текстовые и голосовые сообщения, а также отправленные документы и фото.\n"
-        "• Цель: дать правовую информацию по вашему вопросу, подготовить документ, связать с "
-        "юристом, оказать услуги и провести оплату.\n"
-        "• Для подготовки ответа вопросы передаются сервисам искусственного интеллекта (Google, "
-        "OpenAI, Anthropic); номера паспорта, ПИНФЛ, телефона и карт перед этим скрываются. "
-        "Оплата проходит через платёжный сервис. Серверы некоторых сервисов находятся за "
-        "пределами Узбекистана.\n"
-        "• Ответы бота носят общий справочный характер и не заменяют консультацию адвоката.\n"
-        "• Согласие можно отозвать в любой момент командой /rozilik.\n\n"
-        "Полный текст откройте кнопкой «📄 Полный текст». "
+        "📜 <b>Условия использования</b>\n\n"
+        "Чтобы пользоваться ботом, нужно ваше согласие с условиями использования и на обработку "
+        "персональных данных. Полный текст в приложенном файле.\n\n"
         "Нажимая «✅ Согласен», вы принимаете условия. "
         "Без согласия пользоваться ботом нельзя."
     ),
 }
+
+# Title and file name of the DOCX; the body is FULL_TERMS without its first (title) paragraph.
+DOC_TITLE: dict[str, str] = {
+    "uz": "«Yurist» Telegram boti: foydalanish shartlari va shaxsiy ma'lumotlarni qayta ishlashga rozilik",
+    "ru": "Telegram-бот «Yurist»: условия использования и согласие на обработку персональных данных",
+}
+DOC_FILENAME: dict[str, str] = {
+    "uz": "Yurist_foydalanish_shartlari.docx",
+    "ru": "Yurist_usloviya_ispolzovaniya.docx",
+}
+DOC_VERSION_LINE: dict[str, str] = {"uz": "Tahrir: {version}", "ru": "Редакция: {version}"}
 
 FULL_TERMS: dict[str, str] = {
     "uz": (
@@ -215,7 +206,7 @@ MESSAGES: dict[str, dict[str, str]] = {
         "stale_alert": "Shartlar yangilangan. Iltimos, yangi tahrirni o'qing.",
         "status": (
             "📜 Siz foydalanish shartlarini (tahrir: {version}) {date} da qabul qilgansiz.\n\n"
-            "To'liq matn: «📄 To'liq shartlar». Roziligingizni qaytarib olsangiz, bot siz uchun "
+            "To'liq matn: «📄 To'liq shartlar» tugmasi faylni yuboradi. Roziligingizni qaytarib olsangiz, bot siz uchun "
             "ishlamay qoladi."
         ),
         "withdraw_confirm": (
@@ -236,7 +227,7 @@ MESSAGES: dict[str, dict[str, str]] = {
         "stale_alert": "Условия обновились. Пожалуйста, прочитайте новую редакцию.",
         "status": (
             "📜 Вы приняли условия использования (редакция: {version}) {date}.\n\n"
-            "Полный текст: «📄 Полный текст». Если отозвать согласие, бот перестанет для вас работать."
+            "Кнопка «📄 Полный текст» пришлёт файл. Если отозвать согласие, бот перестанет для вас работать."
         ),
         "withdraw_confirm": (
             "Отозвать согласие? После этого бот перестанет для вас работать, а данные будут "

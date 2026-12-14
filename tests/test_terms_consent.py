@@ -1,5 +1,6 @@
 """Terms of use: consent log, the private-chat gate, the buttons, groups and Mini Apps."""
 
+import io
 import time
 from collections.abc import AsyncGenerator
 from datetime import UTC, datetime
@@ -11,6 +12,7 @@ import pytest
 from aiogram.types import CallbackQuery, Chat, Message, SuccessfulPayment
 from aiogram.types import User as TgUser
 from aiogram.utils.web_app import WebAppInitData, WebAppUser
+from docx import Document
 from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
@@ -76,7 +78,7 @@ def _callback(data: str, user_id: int = 11, chat_type: str = "private") -> Callb
 async def _run_gate(event: Message | CallbackQuery, data: dict[str, Any]) -> tuple[AsyncMock, AsyncMock, AsyncMock]:
     handler = AsyncMock(return_value="handled")
     with (
-        patch.object(Message, "answer", new_callable=AsyncMock) as answer,
+        patch.object(Message, "answer_document", new_callable=AsyncMock) as answer,
         patch.object(CallbackQuery, "answer", new_callable=AsyncMock) as cb_answer,
     ):
         await ConsentMiddleware()(handler, event, data)
@@ -135,17 +137,25 @@ def test_accepted_at_is_shown_in_tashkent_time() -> None:
 
 @pytest.mark.parametrize("lang", ["uz", "ru"])
 def test_texts_fit_telegram(lang: str) -> None:
-    assert len(ct.PROMPT[lang]) < 4096
-    chunks = consent_handlers.split_for_telegram(ct.FULL_TERMS[lang])
-    assert all(len(c) <= 4096 for c in chunks)
-    assert "\n\n".join(chunks) == ct.FULL_TERMS[lang]
+    # The prompt is a document caption, which Telegram limits to 1024 characters.
+    assert len(ct.PROMPT[lang]) < 1024
+    assert ct.DOC_FILENAME[lang].endswith(".docx")
     assert set(ct.BUTTONS[lang]) == set(ct.BUTTONS["uz"])
     assert set(ct.MESSAGES[lang]) == set(ct.MESSAGES["uz"])
 
 
-def test_split_never_cuts_inside_a_paragraph() -> None:
-    text = "\n\n".join(["a" * 30, "b" * 30, "c" * 30])
-    assert consent_handlers.split_for_telegram(text, limit=70) == ["a" * 30 + "\n\n" + "b" * 30, "c" * 30]
+@pytest.mark.parametrize("lang", ["uz", "ru"])
+def test_terms_docx_holds_the_whole_text(lang: str) -> None:
+    doc = Document(io.BytesIO(consent_handlers.terms_docx(lang)))
+    paragraphs = [p for p in doc.paragraphs if p.text]
+    text = "\n".join(p.text for p in paragraphs)
+    assert paragraphs[0].text == ct.DOC_TITLE[lang]
+    assert "<b>" not in text and "</b>" not in text
+    assert TERMS_VERSION in paragraphs[-1].text
+    headings = [line for line in ct.FULL_TERMS[lang].splitlines() if line.startswith("<b>") and line.endswith("</b>")]
+    bold = {p.text for p in paragraphs if p.runs and p.runs[0].bold}
+    for heading in headings[1:]:  # the first heading is the chat title, replaced by DOC_TITLE
+        assert heading.removeprefix("<b>").removesuffix("</b>") in bold
 
 
 def test_consent_language_follows_choice_then_telegram() -> None:
@@ -161,7 +171,9 @@ def test_accept_button_carries_the_current_version() -> None:
     kb = consent_handlers.prompt_kb("uz")
     datas = [b.callback_data for row in kb.inline_keyboard for b in row]
     assert f"consent:accept:{TERMS_VERSION}" in datas
-    assert "consent:decline" in datas and "consent:full:uz" in datas and "consent:lang:ru" in datas
+    assert "consent:decline" in datas and "consent:lang:ru" in datas
+    # The full text comes as the file the prompt is attached to, so there is no separate button.
+    assert not any(d and d.startswith("consent:full:") for d in datas)
 
 
 # ---------------------------------------------------------------- private-chat gate
@@ -173,7 +185,8 @@ async def test_gate_shows_terms_instead_of_any_handler(session: AsyncSession) ->
         handler, answer, _ = await _run_gate(_message(text), {"session": session, "user": user})
         handler.assert_not_awaited()
         assert answer.await_args is not None
-        assert answer.await_args.args[0] == ct.PROMPT["uz"]
+        assert answer.await_args.kwargs["caption"] == ct.PROMPT["uz"]
+        assert answer.await_args.args[0].filename == ct.DOC_FILENAME["uz"]
 
 
 async def test_gate_lets_accepted_users_through(session: AsyncSession) -> None:
@@ -238,6 +251,8 @@ def _cb_mock(data: str, tg: int = 11) -> MagicMock:
     message.answer = AsyncMock()
     message.edit_reply_markup = AsyncMock()
     message.edit_text = AsyncMock()
+    message.answer_document = AsyncMock()
+    message.edit_media = AsyncMock()
     callback = MagicMock()
     callback.data = data
     callback.from_user = TgUser(id=tg, is_bot=False, first_name="Ali", language_code="uz")
@@ -278,8 +293,8 @@ async def test_stale_accept_button_records_nothing(session: AsyncSession) -> Non
     await consent_handlers.handle_accept(cb, session, user)
     assert (await session.execute(select(UserConsent))).scalars().all() == []
     assert cb.answer.await_args is not None and cb.answer.await_args.kwargs.get("show_alert") is True
-    assert cb.message.answer.await_args is not None
-    assert cb.message.answer.await_args.args[0] == ct.PROMPT["uz"]
+    assert cb.message.answer_document.await_args is not None
+    assert cb.message.answer_document.await_args.kwargs["caption"] == ct.PROMPT["uz"]
 
 
 async def test_decline_records_and_removes_the_menu(session: AsyncSession) -> None:
@@ -293,13 +308,33 @@ async def test_decline_records_and_removes_the_menu(session: AsyncSession) -> No
     assert cb.message.answer.await_args.kwargs["reply_markup"].remove_keyboard is True
 
 
-async def test_full_terms_end_with_the_answer_buttons() -> None:
+async def test_old_full_terms_button_sends_the_file_with_answer_buttons() -> None:
     cb = _cb_mock("consent:full:ru")
     await consent_handlers.handle_full_terms(cb)
-    calls = cb.message.answer.await_args_list
-    assert "".join(c.args[0] for c in calls).startswith("📄")
-    assert calls[-1].kwargs["reply_markup"] is not None
-    assert all(c.kwargs["reply_markup"] is None for c in calls[:-1])
+    cb.message.answer.assert_not_awaited()
+    call = cb.message.answer_document.await_args
+    assert call is not None
+    assert call.args[0].filename == ct.DOC_FILENAME["ru"]
+    assert call.kwargs["reply_markup"] is not None
+
+
+async def test_rozilik_read_button_sends_the_file_without_buttons() -> None:
+    cb = _cb_mock("consent:read:uz")
+    await consent_handlers.handle_read_terms(cb)
+    cb.message.answer.assert_not_awaited()
+    call = cb.message.answer_document.await_args
+    assert call is not None and call.args[0].filename == ct.DOC_FILENAME["uz"]
+    assert "reply_markup" not in call.kwargs
+
+
+async def test_language_button_swaps_the_file_and_caption() -> None:
+    cb = _cb_mock("consent:lang:ru")
+    await consent_handlers.handle_switch_language(cb)
+    call = cb.message.edit_media.await_args
+    assert call is not None
+    media = call.args[0]
+    assert media.caption == ct.PROMPT["ru"] and media.media.filename == ct.DOC_FILENAME["ru"]
+    assert call.kwargs["reply_markup"] is not None
 
 
 async def test_rozilik_shows_status_and_withdrawal_stops_the_bot(session: AsyncSession) -> None:
