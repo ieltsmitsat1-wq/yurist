@@ -34,18 +34,18 @@ TEXTS: dict[str, dict[str, str]] = {
     "who": {"uz": "👤 <b>Kimga:</b>", "ru": "👤 <b>Кому:</b>"},
     "gives": {"uz": "🎁 <b>Nima beriladi:</b>", "ru": "🎁 <b>Что даётся:</b>"},
     "how": {"uz": "📝 <b>Qanday murojaat qilinadi:</b>", "ru": "📝 <b>Как обратиться:</b>"},
-    "basis": {"uz": "📜 <b>Asos:</b>", "ru": "📜 <b>Основание:</b>"},
     "checked": {
-        "uz": "🔎 Ma'lumot rasmiy manbadan {date} holatiga ko'ra olingan. Shartlar o'zgarishi mumkin — "
+        "uz": "🔎 Ma'lumot rasmiy manbalardan {date} holatiga ko'ra olingan. Shartlar o'zgarishi mumkin — "
         "murojaatdan oldin rasmiy sahifani tekshiring.",
-        "ru": "🔎 Данные взяты из официального источника на {date}. Условия могут меняться — перед "
+        "ru": "🔎 Данные взяты из официальных источников на {date}. Условия могут меняться — перед "
         "обращением проверьте официальную страницу.",
     },
     "ask": {
         "uz": "💬 Savolingiz bo'lsa, «{button}» bo'limida yozing.",
         "ru": "💬 Если есть вопрос, напишите в разделе «{button}».",
     },
-    "source": {"uz": "🌐 Rasmiy manba", "ru": "🌐 Официальный источник"},
+    "sources": {"uz": "📎 <b>Manbalar:</b>", "ru": "📎 <b>Источники:</b>"},
+    "source_btn": {"uz": "🌐 {n}-manba", "ru": "🌐 Источник {n}"},
     "back": {"uz": "🔙 Orqaga", "ru": "🔙 Назад"},
     "stale": {"uz": "Ro'yxat yangilandi, qaytadan tanlang.", "ru": "Список обновился, выберите заново."},
 }
@@ -57,6 +57,28 @@ def _lang(user: User | None) -> str:
 
 def _btn(text: str, data: str) -> InlineKeyboardButton:
     return InlineKeyboardButton(text=text, callback_data=data)
+
+
+def _source_lines(sources: tuple[sh.Source, ...], lang: str) -> list[str]:
+    """Numbered, clickable list of a screen's official sources."""
+    if not sources:
+        return []
+    return [
+        TEXTS["sources"][lang],
+        *(
+            f'{n}. <a href="{html.escape(s.url)}">{_esc(s.label[lang])}</a>'
+            for n, s in enumerate(sources, start=1)
+        ),
+    ]
+
+
+def _source_buttons(sources: tuple[sh.Source, ...], lang: str) -> list[list[InlineKeyboardButton]]:
+    """One URL button per source, two to a row."""
+    buttons = [
+        InlineKeyboardButton(text=TEXTS["source_btn"][lang].format(n=n), url=s.url)
+        for n, s in enumerate(sources, start=1)
+    ]
+    return [buttons[i : i + 2] for i in range(0, len(buttons), 2)]
 
 
 def home_view(lang: str) -> tuple[str, InlineKeyboardMarkup]:
@@ -72,12 +94,16 @@ def group_view(gi: int, lang: str) -> tuple[str, InlineKeyboardMarkup] | None:
     group = sh.GROUPS[gi]
     rows = [[_btn(p.title[lang], f"sh:p:{gi}:{pi}")] for pi, p in enumerate(group.programs)]
     rows.append([_btn(TEXTS["back"][lang], "sh:home")])
-    text = f"<b>{_esc(group.title[lang])}</b>\n\n{_esc(group.intro[lang])}\n\n{TEXTS['pick'][lang]}"
+    parts = [f"<b>{_esc(group.title[lang])}</b>", "", _esc(group.intro[lang])]
+    if group.sources:
+        parts += ["", *_source_lines(group.sources, lang)]
+    parts += ["", TEXTS["pick"][lang]]
+    text = "\n".join(parts)
     return text, InlineKeyboardMarkup(inline_keyboard=rows)
 
 
 def program_view(gi: int, pi: int, lang: str) -> tuple[str, InlineKeyboardMarkup] | None:
-    """One program's card with its official link, or None for unknown indexes."""
+    """One program's card with all its official sources, or None for unknown indexes."""
     if not 0 <= gi < len(sh.GROUPS) or not 0 <= pi < len(sh.GROUPS[gi].programs):
         return None
     p = sh.GROUPS[gi].programs[pi]
@@ -93,15 +119,12 @@ def program_view(gi: int, pi: int, lang: str) -> tuple[str, InlineKeyboardMarkup
         TEXTS["how"][lang],
         _esc(p.how[lang]),
         "",
-        f"{TEXTS['basis'][lang]} {_esc(p.basis[lang])}",
+        *_source_lines(p.sources, lang),
         "",
         f"<i>{TEXTS['checked'][lang].format(date=sh.CHECKED_ON)}</i>",
         TEXTS["ask"][lang].format(button=MENU_QUESTION[lang]),
     ]
-    rows = [
-        [InlineKeyboardButton(text=TEXTS["source"][lang], url=p.source_url)],
-        [_btn(TEXTS["back"][lang], f"sh:g:{gi}")],
-    ]
+    rows = [*_source_buttons(p.sources, lang), [_btn(TEXTS["back"][lang], f"sh:g:{gi}")]]
     return "\n".join(lines), InlineKeyboardMarkup(inline_keyboard=rows)
 
 

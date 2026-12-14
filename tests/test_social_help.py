@@ -45,10 +45,14 @@ def test_every_program_is_complete_in_both_languages() -> None:
             assert group.title[lang] and group.intro[lang]
         for p in group.programs:
             for lang in LANGS:
-                assert p.title[lang] and p.who[lang] and p.how[lang] and p.basis[lang]
+                assert p.title[lang] and p.who[lang] and p.how[lang]
                 assert p.gives[lang] and all(p.gives[lang])
             assert len(p.gives["uz"]) == len(p.gives["ru"]), p.title["uz"]
-            assert p.source_url.startswith(("https://lex.uz/", "https://gov.uz/")), p.source_url
+            assert p.sources, p.title["uz"]
+        for src in (*group.sources, *(s for p in group.programs for s in p.sources)):
+            assert src.url.startswith(("https://lex.uz/", "https://gov.uz/")), src.url
+            for lang in LANGS:
+                assert src.label[lang], src.url
 
 
 def test_every_screen_fits_telegram_limits() -> None:
@@ -70,8 +74,33 @@ def test_program_card_has_source_link_date_and_back_button() -> None:
     assert "1146" in text and "102" in text
     assert sh.CHECKED_ON in text
     assert "💬 Yuridik savol berish" in text
-    assert kb.inline_keyboard[0][0].url == "https://gov.uz/oz/advice/589/document/2348"
+    # every source is listed as a link in the text and has its own button
+    assert "📎 <b>Manbalar:</b>" in text
+    assert '1. <a href="https://lex.uz/docs/-4494709">' in text
+    assert '2. <a href="https://gov.uz/oz/advice/589/document/2348">' in text
+    assert [b.url for b in kb.inline_keyboard[0]] == [
+        "https://lex.uz/docs/-4494709",
+        "https://gov.uz/oz/advice/589/document/2348",
+    ]
     assert kb.inline_keyboard[-1][0].callback_data == "sh:g:0"
+
+
+def test_every_card_lists_all_its_sources() -> None:
+    for gi, group in enumerate(sh.GROUPS):
+        for pi, p in enumerate(group.programs):
+            text, kb = h.program_view(gi, pi, "uz") or ("", None)
+            assert kb is not None
+            urls = [b.url for row in kb.inline_keyboard for b in row if b.url]
+            assert urls == [s.url for s in p.sources]
+            for n, src in enumerate(p.sources, start=1):
+                assert f'{n}. <a href="{src.url}">' in text
+
+
+def test_group_with_sources_shows_them() -> None:
+    gi = [g.key for g in sh.GROUPS].index("families")
+    text, _ = h.group_view(gi, "ru") or ("", None)
+    assert "📎 <b>Источники:</b>" in text
+    assert '<a href="https://lex.uz/docs/-7952180">' in text
 
 
 def test_program_card_escapes_html() -> None:
