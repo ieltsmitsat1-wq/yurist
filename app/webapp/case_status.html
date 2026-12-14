@@ -87,6 +87,57 @@
     max-width: calc(100% - 32px); text-align: center; box-shadow: 0 4px 16px rgba(0,0,0,.2);
   }
   .skeleton { height: 76px; border-radius: var(--radius); background: var(--card); opacity: .6; margin-bottom: 10px; }
+
+  /* Glassmorphism: frosted, see-through cards over soft color glows. The colors still come
+     from the user's Telegram theme, so it works in light and dark mode. */
+  :root {
+    --glass: color-mix(in srgb, var(--card) 58%, transparent);
+    --glass-strong: color-mix(in srgb, var(--card) 80%, transparent);
+    --glass-field: color-mix(in srgb, var(--page) 55%, transparent);
+    --glass-edge: color-mix(in srgb, var(--text) 10%, transparent);
+    --glass-shine: rgba(255, 255, 255, .45);
+    --glass-shadow: 0 8px 28px rgba(15, 20, 40, .10);
+    --glass-blur: saturate(160%) blur(18px);
+    --glow-1: color-mix(in srgb, var(--accent) 42%, transparent);
+    --glow-2: color-mix(in srgb, #2ec5b6 34%, transparent);
+    --glow-3: color-mix(in srgb, #b46bff 30%, transparent);
+  }
+  [data-scheme="dark"] {
+    --glass: color-mix(in srgb, var(--card) 52%, transparent);
+    --glass-edge: color-mix(in srgb, var(--text) 12%, transparent);
+    --glass-shine: rgba(255, 255, 255, .08);
+    --glass-shadow: 0 10px 30px rgba(0, 0, 0, .35);
+    --glow-1: color-mix(in srgb, var(--accent) 34%, transparent);
+    --glow-2: color-mix(in srgb, #2ec5b6 24%, transparent);
+    --glow-3: color-mix(in srgb, #b46bff 24%, transparent);
+  }
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    :root, [data-scheme="dark"] { --glass: var(--card); --glass-strong: var(--card); --glass-field: var(--page); }
+  }
+  body { background: transparent; }
+  body::before {
+    content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+    background:
+      radial-gradient(45% 32% at 10% 4%, var(--glow-1), transparent 70%),
+      radial-gradient(40% 30% at 95% 24%, var(--glow-3), transparent 70%),
+      radial-gradient(50% 34% at 28% 92%, var(--glow-2), transparent 70%);
+  }
+  .card, .skeleton {
+    background: var(--glass); border: 1px solid var(--glass-edge); border-radius: 18px;
+    -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+    box-shadow: inset 0 1px 0 var(--glass-shine), var(--glass-shadow);
+  }
+  .hero-icon {
+    background: var(--glass-strong); color: var(--accent); border: 1px solid var(--glass-edge);
+    -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+    box-shadow: inset 0 1px 0 var(--glass-shine), var(--glass-shadow);
+  }
+  .toast {
+    background: var(--glass-strong); color: var(--text); border: 1px solid var(--glass-edge);
+    -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+  }
+  .next { background: color-mix(in srgb, var(--accent) 14%, transparent); border: 1px solid color-mix(in srgb, var(--accent) 22%, transparent); }
+  .skeleton { opacity: 1; }
 </style>
 </head>
 <body>

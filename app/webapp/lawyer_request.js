@@ -481,6 +481,11 @@
 
   if (tg) {
     tg.ready();
+    var applyScheme = function () {
+      document.documentElement.setAttribute("data-scheme", tg.colorScheme === "dark" ? "dark" : "light");
+    };
+    applyScheme();
+    if (tg.onEvent) { tg.onEvent("themeChanged", applyScheme); }
     tg.expand();
     if (tg.setHeaderColor) { try { tg.setHeaderColor("secondary_bg_color"); } catch (e) { /* old client */ } }
     if (tg.setBackgroundColor) { try { tg.setBackgroundColor("secondary_bg_color"); } catch (e) { /* old client */ } }
