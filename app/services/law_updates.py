@@ -454,7 +454,12 @@ async def due_recipients(session: AsyncSession, digest: LawDigest, after_id: int
     to the terms of use is "accepted", who did not turn the digest off, did not block the bot and
     have no outcome recorded for this digest yet."""
     newest = aliased(UserConsent)
-    newest_id = select(func.max(newest.id)).where(newest.user_id == User.id).scalar_subquery()
+    newest_id = (
+        select(func.max(newest.id))
+        .where(newest.user_id == UserConsent.user_id)
+        .correlate(UserConsent)
+        .scalar_subquery()
+    )
     accepted = exists().where(
         UserConsent.user_id == User.id,
         UserConsent.id == newest_id,
