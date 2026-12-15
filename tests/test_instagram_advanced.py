@@ -174,7 +174,7 @@ async def test_window_watcher_sends_warning(async_session: AsyncSession) -> None
 
 @pytest.mark.asyncio
 async def test_instagram_manual_send_tries_configured_endpoints() -> None:
-    """Use Page/IG account fallbacks when the generic /me Instagram send endpoint fails."""
+    """Try the configured Page first, then fall back to the IG business account (then /me)."""
     service = InstagramAutomationService()
     redis = MockRedis()
 
@@ -195,7 +195,9 @@ async def test_instagram_manual_send_tries_configured_endpoints() -> None:
 
     assert success is True
     assert mock_send.await_count == 2
-    assert "/page_123/messages" in mock_send.await_args_list[1].kwargs["endpoint"]
+    endpoints = [call.kwargs["endpoint"] for call in mock_send.await_args_list]
+    assert "/page_123/messages" in endpoints[0]
+    assert "/ig_456/messages" in endpoints[1]
 
 
 @pytest.mark.asyncio
