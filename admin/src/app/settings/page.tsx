@@ -18,10 +18,11 @@ import {
   type OrgSettings,
 } from "@/lib/api";
 import BotMenuSettings from "@/components/bot-menu-settings";
+import LawDigestSettings from "@/components/law-digest-settings";
 import CredentialsSettings from "@/components/credentials-settings";
 
 type RoleFilter = "all" | "lawyer" | "group" | "admin";
-type SettingsSection = "organization" | "bot" | "menu" | "access" | "prompts" | "credentials";
+type SettingsSection = "organization" | "bot" | "menu" | "law" | "access" | "prompts" | "credentials";
 
 export default function SettingsPage() {
   const [activeSection, setActiveSection] = useState<SettingsSection>("organization");
@@ -423,6 +424,17 @@ export default function SettingsPage() {
             }`}
           >
             <span>📋</span> Bot menyulari
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveSection("law")}
+            className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold transition-all cursor-pointer ${
+              activeSection === "law"
+                ? "bg-indigo-600 text-white shadow-sm"
+                : "bg-white text-slate-600 hover:bg-slate-100 border border-slate-200"
+            }`}
+          >
+            <span>📜</span> Qonun yangiliklari
           </button>
           <button
             type="button"
@@ -1066,6 +1078,8 @@ export default function SettingsPage() {
       )}
 
       {activeSection === "menu" && <BotMenuSettings />}
+
+      {activeSection === "law" && <LawDigestSettings />}
 
       {activeSection === "credentials" && <CredentialsSettings />}
 
