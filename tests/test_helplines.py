@@ -148,7 +148,7 @@ async def test_refresh_replaces_untouched_old_rows_only(session: AsyncSession) -
     assert {c[0] for c in categories[len(CATEGORY_ORDER):]} == {"Sud tizimi", "Mahalliy"}
 
     # It runs once: a second start changes nothing, even after the admin deletes a number.
-    await session.delete(next(r for r in rows if r.phone_number == "1530"))
+    await session.delete(next(r for r in rows if r.organization_uz == "Mudofaa vazirligi"))
     await session.commit()
     assert await HelplineService.refresh_unedited_defaults(session) == 0
     assert len(await _all(session)) == len(DEFAULT_HELPLINES) + 1
@@ -383,3 +383,92 @@ async def test_every_helpline_section_button_reaches_the_helplines_handler(lang:
             if found:
                 break
         assert found == "app.bot.handlers.public.helplines.handle_helpline_category_click", (text, found)
+
+
+# --- sections by type (15.12.2026) -----------------------------------------------------------
+
+
+def _section_of(org_uz: str) -> str:
+    found = [i["category_uz"] for i in DEFAULT_HELPLINES if i["organization_uz"] == org_uz]
+    assert len(found) == 1, org_uz
+    return str(found[0])
+
+
+def test_each_body_sits_in_the_section_of_its_type() -> None:
+    from app.services.helpline_catalog import (
+        CAT_AGENCY,
+        CAT_EMERGENCY,
+        CAT_HEALTH,
+        CAT_JUSTICE,
+        CAT_LAW,
+        CAT_MINISTRY,
+        CAT_REGION,
+    )
+
+    # The enforcement bureau is a law-enforcement body, not a court.
+    assert _section_of("Majburiy ijro byurosi") == CAT_LAW[0]
+    assert {i["category_uz"] for i in DEFAULT_HELPLINES if i["organization_uz"].startswith("Oliy sud")} == {
+        CAT_JUSTICE[0]
+    }
+    assert all(
+        i["organization_uz"].startswith("Oliy sud")
+        for i in DEFAULT_HELPLINES
+        if i["category_uz"] == CAT_JUSTICE[0]
+    )
+    assert _section_of("Mudofaa vazirligi") == CAT_MINISTRY[0]
+    assert _section_of("Ichki ishlar vazirligi") == CAT_LAW[0]
+    assert _section_of("Favqulodda vaziyatlar vazirligi") == CAT_EMERGENCY[0]
+    assert _section_of("Yoshlar ishlari agentligi") == CAT_AGENCY[0]
+    # Ministries section holds ministries only; committees and agencies hold no ministry.
+    for item in DEFAULT_HELPLINES:
+        if item["category_uz"] == CAT_MINISTRY[0]:
+            assert item["organization_uz"].endswith("vazirligi"), item["organization_uz"]
+        if item["category_uz"] in {CAT_AGENCY[0], CAT_REGION[0]}:
+            assert "vazirligi" not in item["organization_uz"], item["organization_uz"]
+    # All 20 ministries listed on gov.uz are in the bot, each in exactly one section.
+    ministries = [i["organization_uz"] for i in DEFAULT_HELPLINES if i["organization_uz"].endswith("vazirligi")]
+    assert len(ministries) == len(set(ministries)) == 20
+    assert {_section_of(m) for m in ministries} == {CAT_MINISTRY[0], CAT_LAW[0], CAT_EMERGENCY[0], CAT_HEALTH[0]}
+
+
+def test_every_region_has_its_hokimlik() -> None:
+    from app.services.helpline_catalog import CAT_REGION
+
+    regions = [i for i in DEFAULT_HELPLINES if i["category_uz"] == CAT_REGION[0]]
+    assert len(regions) == 14  # 12 regions, Tashkent city, Karakalpakstan
+
+
+@pytest.mark.parametrize("lang", ["uz", "ru"])
+def test_every_section_message_fits_one_telegram_message(lang: str) -> None:
+    for uz, ru in CATEGORY_ORDER:
+        rows = [Helpline(**item) for item in DEFAULT_HELPLINES if item["category_uz"] == uz]
+        text = format_helplines(uz if lang == "uz" else ru, rows, lang)
+        assert len(text) < 4096, (uz, len(text))
+
+
+def test_long_section_is_split_between_entries() -> None:
+    from app.bot.handlers.public.helplines import split_for_telegram
+
+    entry = "☎️ <code>1000</code> — <b>Tashkilot</b>\n└ <i>Izoh</i>"
+    text = "\n\n".join([entry] * 200)
+    parts = split_for_telegram(text)
+    assert len(parts) > 1
+    assert all(len(p) <= 4000 for p in parts)
+    assert "\n\n".join(parts) == text
+    assert split_for_telegram("qisqa") == ["qisqa"]
+
+
+async def test_refresh_moves_the_seven_section_catalog_to_the_new_sections(session: AsyncSession) -> None:
+    from app.services.helpline_catalog_history import CATALOG_2026_12_14_SECTIONS
+
+    session.add_all([_row_from(f) for f in sorted(CATALOG_2026_12_14_SECTIONS)])
+    await session.commit()
+    assert await HelplineService.refresh_unedited_defaults(session) > 0
+    result = await _all(session)
+    pairs = [(r.organization_uz, r.phone_number) for r in result]
+    for item in DEFAULT_HELPLINES:
+        assert pairs.count((item["organization_uz"], item["phone_number"])) == 1
+    assert len(result) == len(DEFAULT_HELPLINES)
+    mib = [r for r in result if r.organization_uz == "Majburiy ijro byurosi"]
+    assert [r.category_uz for r in mib] == ["Huquqni muhofaza qilish organlari"]
+    assert await HelplineService.refresh_unedited_defaults(session) == 0

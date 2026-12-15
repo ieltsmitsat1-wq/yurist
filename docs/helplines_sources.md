@@ -1,6 +1,6 @@
 # Ishonch telefonlari: manbalar
 
-Bot ko'rsatadigan har bir raqam quyidagi sahifada o'qilgan. Tekshirilgan sana: **14.12.2026**.
+Bot ko'rsatadigan har bir raqam quyidagi sahifada o'qilgan. Tekshirilgan sana: **14.12.2026**, qo'shimchalar **15.12.2026**.
 Raqam qo'shsangiz yoki o'zgartirsangiz, shu jadvalga manbasini ham yozing
 (kod: `app/services/helpline_catalog.py`).
 
@@ -91,3 +91,74 @@ Bular avvalgi ro'yxatda bor edi, lekin rasmiy sahifada topilmadi (yoki boshqa ra
 | 101 | Yong'in xizmati | Rasmiy sahifada topilmadi; 112 orqali chaqiriladi |
 | Toshkent shahar sudlari (3 ta) | | Sudlar katalogida tasdiqlanmadi; sudlar alohida bo'limda |
 | +998 71 239-01-00, 239-01-36 | Konstitutsiyaviy sud, Oliy sud OAV boshqarmasi | Topilmadi |
+
+## 15.12.2026 da qo'shilgan raqamlar
+
+Vazirliklar ro'yxati gov.uz dagi rasmiy ro'yxatdan olindi (20 ta vazirlik): https://gov.uz/oz/all_ministry/1.
+Umumiy ishonch telefonlari ro'yxatidagi raqamlar bir nechta organning o'z sahifasi bilan solishtirildi (Samarqand hokimligi, Texnik tartibga solish agentligi, Agrosanoat inspeksiyasi, O'zarxiv, Tog'-kon vazirligi): mos keldi.
+
+| Raqam | Tashkilot | Manba | Turi |
+|---|---|---|---|
+| +998 71 231-43-04, +998 71 231-33-46 | Ichki ishlar vazirligi (qo'shimcha) | https://gov.uz/oz/advice/502/document/2263 | Rasmiy |
+| +998 71 239-02-13, +998 71 239-02-74 | Oliy sud (qo'shimcha; asosiy raqam sud.uz dagi 207-97-37) | https://gov.uz/oz/advice/502/document/2263 | Rasmiy |
+| +998 71 239-84-86 | Vazirlar Mahkamasi (qo'shimcha) | https://gov.uz/oz/advice/502/document/2263 | Rasmiy |
+| +998 71 207-04-43 | Adliya vazirligi (qo'shimcha) | https://gov.uz/oz/advice/502/document/2263 | Rasmiy |
+| +998 71 203-01-30 | Kambag'allikni qisqartirish va bandlik vazirligi (qo'shimcha) | https://gov.uz/oz/advice/502/document/2263 | Rasmiy |
+| +998 71 203-50-50 | Iqtisodiyot va moliya vazirligi (ro'yxatda ichki raqam 01-115 bilan) | https://gov.uz/oz/advice/502/document/2263 | Rasmiy |
+| +998 71 239-46-35 | Tashqi ishlar vazirligi (qo'shimcha) | https://gov.uz/oz/advice/502/document/2263 | Rasmiy |
+| +998 71 269-81-50, +998 71 269-81-77 | Mudofaa vazirligi (qo'shimcha) | https://gov.uz/oz/advice/502/document/2263 | Rasmiy |
+| +998 71 238-41-07 | Raqamli texnologiyalar vazirligi (qo'shimcha) | https://gov.uz/oz/advice/502/document/2263 | Rasmiy |
+| +998 71 238-51-90 | Investitsiyalar, sanoat va savdo vazirligi (qo'shimcha) | https://gov.uz/oz/advice/502/document/2263 | Rasmiy |
+| +998 71 210-11-04 | Qurilish va uy-joy kommunal xo'jaligi vazirligi (qo'shimcha) | https://gov.uz/oz/advice/502/document/2263 | Rasmiy |
+| +998 71 231-81-18 | Energetika vazirligi (qo'shimcha) | https://gov.uz/oz/advice/502/document/2263 | Rasmiy |
+| +998 71 202-22-55 | Transport vazirligi (qo'shimcha) | https://gov.uz/oz/advice/502/document/2263 | Rasmiy |
+| +998 71 206-70-30, +998 71 206-72-30 | Qishloq xo'jaligi vazirligi (qo'shimcha) | https://gov.uz/oz/advice/502/document/2263 | Rasmiy |
+| +998 71 202-47-48 | Suv xo'jaligi vazirligi (qo'shimcha) | https://gov.uz/oz/advice/502/document/2263 | Rasmiy |
+| +998 71 231-05-96 | Tog'-kon sanoati va geologiya vazirligi | https://gov.uz/oz/mingeo/pages/murojaatlar-bilan-ishlash; https://gov.uz/oz/advice/502/document/2263 | Rasmiy |
+| +998 55 502-33-75 | Madaniyat vazirligi | https://gov.uz/oz/madaniyat/pages/fuqaro-murojaati (umumiy ro'yxatda bu raqam xato qatorda, "ekologiya vaziri" yonida turibdi) | Rasmiy |
+| +998 55 520-90-07 | Sport vazirligi (qo'shimcha) | https://gov.uz/oz/advice/502/document/2263 | Rasmiy |
+| +998 71 202-32-82 | Soliq qo'mitasi (qo'shimcha) | https://gov.uz/oz/advice/502/document/2263 | Rasmiy |
+| +998 71 203-80-00 | Statistika qo'mitasi (qo'shimcha) | https://gov.uz/oz/advice/502/document/2263 | Rasmiy |
+| +998 71 202-69-65 | O'zkomnazorat (qo'shimcha) | https://gov.uz/oz/advice/502/document/2263 | Rasmiy |
+| +998 71 259-21-37 | Davlat aktivlarini boshqarish agentligi (qo'shimcha) | https://gov.uz/oz/advice/502/document/2263 | Rasmiy |
+| +998 71 205-06-00, +998 71 200-00-88 | Turizm qo'mitasi (qo'shimcha) | https://gov.uz/oz/advice/502/document/2263 | Rasmiy |
+| +998 71 208-10-19, +998 71 208-10-15 | Elektr energiyasi, neft mahsulotlari va gazdan foydalanishni nazorat qilish inspeksiyasi | https://gov.uz/oz/advice/502/document/2263 | Rasmiy |
+| +998 71 234-51-39 | Ichimlik suvidan foydalanishni nazorat qilish inspeksiyasi | https://gov.uz/oz/advice/502/document/2263 | Rasmiy |
+| +998 71 244-23-53 | Sanoat, konchilik va kommunal-maishiy sektorda bexatar ishlarni nazorat qilish inspeksiyasi | https://gov.uz/oz/advice/502/document/2263 | Rasmiy |
+| +998 71 203-02-39 | Sanoat, radiatsiya va yadro xavfsizligi qo'mitasi | https://gov.uz/oz/advice/502/document/2263 | Rasmiy |
+| +998 71 202-11-01, +998 71 202-00-11 | Texnik jihatdan tartibga solish agentligi | https://gov.uz/oz/standart/pages/ishonch-telefoni-reglament (202-11-01); https://gov.uz/oz/advice/502/document/2263 | Rasmiy |
+| +998 71 202-12-47, +998 71 202-12-48 | Agrosanoat majmui ustidan nazorat qilish inspeksiyasi | https://gov.uz/oz/agroinspeksiya/pages/ishonch-telefoni-reglamenti (202-12-48); https://gov.uz/oz/advice/502/document/2263 | Rasmiy |
+| +998 71 202-12-00 | Veterinariya va chorvachilikni rivojlantirish qo'mitasi | https://gov.uz/oz/advice/502/document/2263 | Rasmiy |
+| +998 71 202-10-00, +998 71 202-84-84 | O'simliklar karantini va himoyasi agentligi | https://gov.uz/oz/advice/502/document/2263 | Rasmiy |
+| +998 71 238-75-51 | Davlat zaxiralarini boshqarish qo'mitasi | https://gov.uz/oz/advice/502/document/2263 | Rasmiy |
+| +998 55 503-01-50 | "O'zarxiv" agentligi | https://gov.uz/oz/archive/pages/o-zarxiv-agentligining-idoraviy-aloqa-markazi-ishonch-telefoni-55-503-01-50-5-ga-kelib-tushgan-qo-ng-iroqlar-bo-yicha-ma-lumot; https://gov.uz/oz/advice/502/document/2263 | Rasmiy |
+| +998 71 277-81-44 | Kinematografiya agentligi | https://gov.uz/oz/advice/502/document/2263 | Rasmiy |
+| +998 71 203-15-19 | Sog'liqni saqlash vazirligi (qo'shimcha) | https://gov.uz/oz/advice/502/document/2263 | Rasmiy |
+| 1006 | Ta'lim va ilm-fan vazirligi (hozirgi nomi) | https://gov.uz/oz/edu | Rasmiy |
+| +998 61 222-26-14 | Qoraqalpog'iston Respublikasi Vazirlar Kengashi | https://gov.uz/oz/advice/502/document/2263 | Rasmiy |
+| +998 71 210-03-36, +998 71 210-03-34 | Toshkent shahar hokimligi | https://gov.uz/oz/advice/502/document/2263 | Rasmiy |
+| +998 74 225-80-00, +998 74 223-30-31 | Andijon viloyati hokimligi | https://gov.uz/oz/advice/502/document/2263 | Rasmiy |
+| +998 65 222-22-22 | Buxoro viloyati hokimligi | https://gov.uz/oz/advice/502/document/2263 | Rasmiy |
+| +998 72 226-00-11 | Jizzax viloyati hokimligi | https://gov.uz/oz/advice/502/document/2263 | Rasmiy |
+| +998 75 221-07-60 | Qashqadaryo viloyati hokimligi | https://gov.uz/oz/advice/502/document/2263 | Rasmiy |
+| +998 79 220-10-20 | Navoiy viloyati hokimligi (ro'yxatda qavs ichida 1066) | https://gov.uz/oz/advice/502/document/2263 | Rasmiy |
+| 1056 | Namangan viloyati hokimligi | https://gov.uz/oz/advice/502/document/2263 | Rasmiy |
+| 1177, +998 66 230-47-77 | Samarqand viloyati hokimligi | https://gov.uz/oz/samarqand/feedback; https://gov.uz/oz/advice/502/document/2263 | Rasmiy |
+| 1088, +998 76 224-02-89, +998 76 224-12-05 | Surxondaryo viloyati hokimligi | https://gov.uz/oz/advice/502/document/2263 | Rasmiy |
+| +998 67 225-29-82 | Sirdaryo viloyati hokimligi | https://gov.uz/oz/advice/502/document/2263 | Rasmiy |
+| +998 71 232-80-73, +998 71 232-80-58 | Toshkent viloyati hokimligi | https://gov.uz/oz/advice/502/document/2263 | Rasmiy |
+| +998 73 244-05-23 | Farg'ona viloyati hokimligi | https://gov.uz/oz/advice/502/document/2263 | Rasmiy |
+| +998 62 223-00-54, +998 62 223-00-87 | Xorazm viloyati hokimligi | https://gov.uz/oz/advice/502/document/2263 | Rasmiy |
+
+### Qo'shilmagan raqamlar (15.12.2026)
+
+| Raqam | Tashkilot | Sabab |
+|---|---|---|
+| (71) 203-31-71 | Bojxona qo'mitasi (umumiy ro'yxatda) | Bu Iqtisodiyot va moliya vazirligining raqami, ro'yxatda xato takrorlangan |
+| (71) 2Z5-19-14 | Bilim va malakalarni baholash agentligi | Ro'yxatda raqam buzilgan (harf bor) |
+| 1357 | Mudofaa vazirligi | 03.11.2025 dan yangi call-markaz 1530 |
+| (55) 502-33-77 | Madaniyat vazirligi | Sahifada devonxona raqami, ishonch telefoni emas |
+| (71) 231-05-44 | Tog'-kon sanoati va geologiya vazirligi | Vazirlikning o'z sahifasida faqat 231-05-96 |
+| (71) 200-07-22 | Namangan viloyati hokimligi | Toshkent kodi bilan; tekshirib bo'lmadi |
+| 1157 | Madaniyat va turizm vazirligi (umumiy ro'yxatda) | 1157 Ekologiya qo'mitasining raqami; Madaniyat vazirligi o'z sahifasida 55 502-33-75 |
+| — | Konstitutsiyaviy sud, Sudyalar oliy kengashi, Biznes-ombudsman, Bolalar ombudsmani | Rasmiy sahifada ishonch telefoni topilmadi |
