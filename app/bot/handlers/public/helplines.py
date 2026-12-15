@@ -75,6 +75,31 @@ def format_menu(lang: str) -> str:
     )
 
 
+TELEGRAM_TEXT_LIMIT = 4000  # Telegram allows 4096 characters; keep room for safety
+
+
+def split_for_telegram(text: str, limit: int = TELEGRAM_TEXT_LIMIT) -> list[str]:
+    """Split a long section into messages at blank lines, so no entry is cut in half."""
+    if len(text) <= limit:
+        return [text]
+    parts: list[str] = []
+    current = ""
+    for block in text.split("\n\n"):
+        candidate = f"{current}\n\n{block}" if current else block
+        if len(candidate) <= limit:
+            current = candidate
+            continue
+        if current:
+            parts.append(current)
+        while len(block) > limit:  # a single entry longer than the limit (admin text)
+            parts.append(block[:limit])
+            block = block[limit:]
+        current = block
+    if current:
+        parts.append(current)
+    return parts
+
+
 def format_helplines(category_title: str, helplines: list[Helpline], lang: str) -> str:
     """One entry per organization: number and name on one line, a short note below it."""
     emoji = category_emoji(category_title)
@@ -179,4 +204,7 @@ async def handle_helpline_category_click(
 
     text = format_helplines(cat_title, helplines, lang)
 
-    await message.answer(text, reply_markup=reply_kb)
+    parts = split_for_telegram(text)
+    for part in parts[:-1]:
+        await message.answer(part)
+    await message.answer(parts[-1], reply_markup=reply_kb)
