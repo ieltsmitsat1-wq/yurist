@@ -652,6 +652,40 @@ export function bulkUploadDocTemplates(
   return postForm(`/doc-templates/bulk`, body);
 }
 
+// Legal codes («📚 Kodekslar»): the team's own PDF per edition; without one the bot builds a PDF from Lex.uz.
+
+export interface LegalCodeUpload {
+  file_name: string;
+  file_size: number;
+  uploaded_at: string;
+}
+
+export interface LegalCodeEdition {
+  variant: "lat" | "cyr" | "ru";
+  title: string;
+  page_url: string;
+  upload: LegalCodeUpload | null;
+}
+
+export interface LegalCode {
+  key: string;
+  title_uz: string;
+  title_ru: string;
+  editions: LegalCodeEdition[];
+}
+
+export const getLegalCodes = () => fetchApi<LegalCode[]>("/legal-codes");
+
+export function uploadLegalCodePdf(key: string, variant: string, file: File): Promise<LegalCodeUpload> {
+  const body = new FormData();
+  body.append("file", file);
+  return postForm<LegalCodeUpload>(`/legal-codes/${key}/${variant}/pdf`, body);
+}
+
+export const deleteLegalCodePdf = async (key: string, variant: string): Promise<void> => {
+  await fetchApi<{ ok: boolean }>(`/legal-codes/${key}/${variant}/pdf`, { method: "DELETE" });
+};
+
 // Mandatory Subscription Channels & Groups
 export interface MandatoryChannel {
   id: number;
