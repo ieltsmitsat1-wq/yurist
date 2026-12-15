@@ -176,6 +176,45 @@ def test_long_text_breaks_into_numbered_pages() -> None:
     assert reader.pages[1].extract_text().strip().endswith("2")
 
 
+def test_pdf_looks_like_a_book() -> None:
+    blocks = [
+        lc.TextBlock(lc.HEADING, "UMUMIY QISM"),
+        lc.TextBlock(lc.HEADING, "1-bob. Asosiy qoidalar"),
+        lc.TextBlock(lc.ARTICLE, "1-modda. Kodeksning vazifalari"),
+        lc.TextBlock(lc.TEXT, "Matn " * 400),
+        lc.TextBlock(lc.HEADING, "2-bob. Boshqa qoidalar"),
+        lc.TextBlock(lc.ARTICLE, "2-modda. Amal qilishi"),
+        lc.TextBlock(lc.TEXT, "Matn " * 400),
+    ]
+    on = datetime(2026, 12, 14, tzinfo=UTC)
+    data = lc.build_code_pdf("Jinoyat kodeksi", lc.LAT, blocks, "https://lex.uz/docs/-111453", on)
+    reader = PdfReader(io.BytesIO(data))
+
+    cover = reader.pages[0].extract_text()
+    assert "O'ZBEKISTON RESPUBLIKASI" in cover and "JINOYAT KODEKSI" in cover
+    assert "14.12.2026" in cover and "Toshkent" in cover and "2026" in cover
+    assert not cover.strip().endswith("1")  # no page number on the cover
+
+    contents = reader.pages[2].extract_text()
+    assert "MUNDARIJA" in contents and "1-bob. Asosiy qoidalar" in contents
+    assert reader.pages[3].extract_text().strip().endswith("4")  # numbered, with running head
+    assert "JINOYAT KODEKSI" in reader.pages[3].extract_text()
+
+    outline = [item.title for item in reader.outline if not isinstance(item, list)]
+    assert outline[0] == "UMUMIY QISM"
+    assert any("1-bob" in str(item) for item in reader.outline)
+
+
+def test_pdf_without_headings_has_no_contents_page() -> None:
+    on = datetime(2026, 12, 14, tzinfo=UTC)
+    data = lc.build_code_pdf(
+        "Кодекс", lc.RU, [lc.TextBlock(lc.TEXT, "Текст.")], "https://lex.uz/ru/docs/1", on
+    )
+    text = _pdf_text(data)
+    assert "РЕСПУБЛИКА УЗБЕКИСТАН" in text and "Ташкент" in text
+    assert "СОДЕРЖАНИЕ" not in text
+
+
 def test_local_date_is_tashkent() -> None:
     assert lc.local_date(datetime(2026, 12, 14, 20, 0, tzinfo=UTC)) == "15.12.2026"
     assert lc.local_date(datetime(2026, 12, 14, 10, 0)) == "14.12.2026"
@@ -187,7 +226,7 @@ def test_file_name_per_edition() -> None:
     assert lc.file_name(lc.CODES[0], lc.RU, on).endswith("_rus_2026-12-14.docx")
     assert lc.file_name(lc.CODES[0], lc.CYR, on, lc.PDF).endswith("_kirill_2026-12-14.pdf")
     assert lc.cache_variant(lc.LAT, lc.DOCX) == lc.LAT
-    assert lc.cache_variant(lc.LAT, lc.PDF) == "lat-pdf"
+    assert lc.cache_variant(lc.LAT, lc.PDF) == "lat-pdf2"
     assert all(len(lc.cache_variant(v, f)) <= 8 for v in lc.VARIANTS for f in lc.FORMATS)
 
 
@@ -309,7 +348,7 @@ async def test_send_code_file_pdf_is_built_and_cached_apart_from_docx(
     await h.send_code_file(message, session, 0, lc.LAT, "uz", lc.PDF)
     assert build.await_count == 1
     assert build.await_args is not None and build.await_args.kwargs["fmt"] == lc.PDF
-    row = await lc.CodeFileCache.get(session, "jk", "lat-pdf")
+    row = await lc.CodeFileCache.get(session, "jk", "lat-pdf2")
     assert row is not None and row.file_id == "tg-file-id"
     docx_row = await lc.CodeFileCache.get(session, "jk", lc.LAT)
     assert docx_row is not None and docx_row.file_id == "docx-id"
