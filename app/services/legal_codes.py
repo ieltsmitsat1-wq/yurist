@@ -16,6 +16,7 @@ import asyncio
 import io
 import logging
 import re
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta, timezone
 from pathlib import Path
@@ -25,6 +26,7 @@ from docx import Document
 from docx.enum.text import WD_ALIGN_PARAGRAPH
 from docx.shared import Pt
 from fpdf import FPDF
+from fpdf.outline import OutlineSection
 from lxml import html as lxml_html
 from pypdf import PdfReader
 from sqlalchemy import select
@@ -386,14 +388,57 @@ def build_code_docx(
 
 
 # --- The PDF file ------------------------------------------------------------------------------
+# Laid out like a printed edition: a framed cover, the source note, a table of contents with
+# page numbers (also as PDF bookmarks), then the text with a running head and page numbers.
 
 _PDF_FONT = "DejaVuSans"
 _PDF_TEXT_SIZE = 10.5
 _PDF_LINE = 5.2  # mm per line of body text
 
+# Cover and contents wording in the edition's own language and script.
+_BOOK: dict[str, dict[str, str]] = {
+    LAT: {
+        "country": "O'ZBEKISTON RESPUBLIKASI",
+        "as_of": "Lex.uz ma'lumotlari asosida, {date} holatiga",
+        "amended": "barcha o'zgartish va qo'shimchalar bilan",
+        "city": "Toshkent",
+        "contents": "MUNDARIJA",
+    },
+    CYR: {
+        "country": "ЎЗБЕКИСТОН РЕСПУБЛИКАСИ",
+        "as_of": "Lex.uz маълумотлари асосида, {date} ҳолатига",
+        "amended": "барча ўзгартиш ва қўшимчалар билан",
+        "city": "Тошкент",
+        "contents": "МУНДАРИЖА",
+    },
+    RU: {
+        "country": "РЕСПУБЛИКА УЗБЕКИСТАН",
+        "as_of": "По данным Lex.uz, по состоянию на {date}",
+        "amended": "со всеми изменениями и дополнениями",
+        "city": "Ташкент",
+        "contents": "СОДЕРЖАНИЕ",
+    },
+}
+
 
 class _CodePdf(FPDF):
+    running_head = ""
+
+    def header(self) -> None:
+        if self.page_no() == 1 or not self.running_head:
+            return
+        self.set_font(_PDF_FONT, "", 7.5)
+        self.set_text_color(110)
+        self.set_y(8)
+        self.cell(0, 4, self.running_head, align="C")
+        self.set_draw_color(170)
+        self.line(self.l_margin, 13, self.w - self.r_margin, 13)
+        self.set_text_color(0)
+        self.set_y(self.t_margin)
+
     def footer(self) -> None:
+        if self.page_no() == 1:
+            return
         self.set_y(-12)
         self.set_font(_PDF_FONT, "", 8)
         self.set_text_color(120)
@@ -406,6 +451,78 @@ def _pdf_text(text: str) -> str:
     return "".join(" " if ch == "\t" or (ord(ch) < 32 and ch != "\n") else ch for ch in text)
 
 
+def _heading_level(text: str) -> int:
+    """Parts and sections are set in capitals on Lex.uz; chapters are not."""
+    return 1 if any(ch.islower() for ch in text) else 0
+
+
+def _cover(pdf: _CodePdf, title: str, variant: str, on: datetime) -> None:
+    words = _BOOK[variant]
+    pdf.add_page()
+    pdf.set_draw_color(40)
+    pdf.set_line_width(0.8)
+    pdf.rect(12, 12, pdf.w - 24, pdf.h - 24)
+    pdf.set_line_width(0.3)
+    pdf.rect(15, 15, pdf.w - 30, pdf.h - 30)
+    width = pdf.w - 50
+
+    pdf.set_xy(25, 45)
+    pdf.set_font(_PDF_FONT, "B", 13)
+    pdf.multi_cell(width, 7, words["country"], align="C", new_x="LMARGIN", new_y="NEXT")
+
+    pdf.set_xy(25, 105)
+    pdf.set_font(_PDF_FONT, "B", 24)
+    pdf.multi_cell(width, 12, _pdf_text(title.upper()), align="C", new_x="LMARGIN", new_y="NEXT")
+
+    pdf.set_x(25)
+    pdf.ln(10)
+    pdf.set_x(25)
+    pdf.set_font(_PDF_FONT, "", 11)
+    pdf.multi_cell(
+        width,
+        6,
+        words["as_of"].format(date=local_date(on)),
+        align="C",
+        new_x="LMARGIN",
+        new_y="NEXT",
+    )
+    pdf.set_x(25)
+    pdf.multi_cell(width, 6, words["amended"], align="C", new_x="LMARGIN", new_y="NEXT")
+
+    day = on.astimezone(TASHKENT_TZ) if on.tzinfo else on
+    pdf.set_xy(25, pdf.h - 45)
+    pdf.set_font(_PDF_FONT, "B", 12)
+    pdf.cell(width, 6, f"{words['city']} — {day:%Y}", align="C")
+    pdf.set_line_width(0.2)
+    pdf.set_draw_color(0)
+
+
+def _contents_renderer(heading: str) -> Callable[[FPDF, list[OutlineSection]], None]:
+    def render(pdf: FPDF, sections: list[OutlineSection]) -> None:
+        pdf.set_font(_PDF_FONT, "B", 13)
+        pdf.cell(0, 8, heading, align="C", new_x="LMARGIN", new_y="NEXT")
+        pdf.ln(3)
+        number_width = 14
+        for section in sections:
+            indent = 6 * section.level
+            pdf.set_font(_PDF_FONT, "B" if section.level == 0 else "", 9)
+            pdf.set_x(pdf.l_margin + indent)
+            text_width = pdf.w - pdf.l_margin - pdf.r_margin - indent - number_width
+            if pdf.will_page_break(4.6 * 2):
+                pdf.add_page()
+                pdf.set_x(pdf.l_margin + indent)
+            link = pdf.add_link(page=section.page_number)
+            pdf.multi_cell(
+                text_width, 4.6, section.name, align="L", new_x="RIGHT", new_y="LAST", link=link
+            )
+            pdf.set_font(_PDF_FONT, "", 9)
+            pdf.cell(number_width, 4.6, str(section.page_number), align="R", link=link)
+            pdf.ln(4.6)
+            pdf.ln(0.8)
+
+    return render
+
+
 def build_code_pdf(
     title: str,
     variant: str,
@@ -414,7 +531,7 @@ def build_code_pdf(
     on: datetime,
     transliterated: bool = False,
 ) -> bytes:
-    """The same content as the DOCX, as an A4 PDF with page numbers."""
+    """The same content as the DOCX, laid out as a book: cover, contents, numbered pages."""
     pdf = _CodePdf(format="A4")
     pdf.set_title(title)
     pdf.set_creator("Yurist bot (Lex.uz)")
@@ -422,22 +539,33 @@ def build_code_pdf(
     pdf.set_auto_page_break(True, margin=18)
     pdf.add_font(_PDF_FONT, "", str(FONT_DIR / "DejaVuSans.ttf"))
     pdf.add_font(_PDF_FONT, "B", str(FONT_DIR / "DejaVuSans-Bold.ttf"))
-    pdf.add_page()
+
+    _cover(pdf, title, variant, on)
+    pdf.running_head = _pdf_text(title.upper())
 
     def paragraph(text: str, style: str, size: float, line: float, align: str) -> None:
         pdf.set_font(_PDF_FONT, style, size)
         pdf.multi_cell(0, line, _pdf_text(text), align=align, new_x="LMARGIN", new_y="NEXT")
 
-    paragraph(title.upper(), "B", 14, 7, "C")
-    pdf.ln(3)
+    pdf.add_page()
     pdf.set_text_color(90)
     paragraph(_note_text(variant, source_url, on, transliterated), "", 8.5, 4.2, "L")
     pdf.set_text_color(0)
-    pdf.ln(4)
+
+    has_headings = any(block.kind == HEADING for block in blocks)
+    if has_headings:
+        pdf.add_page()
+        pdf.insert_toc_placeholder(
+            _contents_renderer(_BOOK[variant]["contents"]), pages=1, allow_extra_pages=True
+        )
+    pdf.add_page()
 
     for block in blocks:
         if block.kind == HEADING:
             pdf.ln(2.5)
+            if pdf.will_page_break(_PDF_LINE * 3):
+                pdf.add_page()
+            pdf.start_section(_pdf_text(block.text), _heading_level(block.text), strict=False)
             paragraph(block.text, "B", 11, 5.6, "C")
             pdf.ln(1)
         elif block.kind == ARTICLE:
@@ -462,9 +590,15 @@ def file_name(code: LegalCode, variant: str, on: datetime, fmt: str = DOCX) -> s
     return f"{base}.{fmt}"
 
 
+# Raised when the PDF layout changes, so files built with the old layout are not sent again.
+_PDF_LAYOUT = 2
+
+
 def cache_variant(variant: str, fmt: str) -> str:
-    """Key of a file in the cache: the edition, plus the format when it is not DOCX."""
-    return variant if fmt == DOCX else f"{variant}-{fmt}"
+    """Key of a file in the cache: the edition, plus the format (and layout) when not DOCX."""
+    if fmt == DOCX:
+        return variant
+    return f"{variant}-{fmt}{_PDF_LAYOUT}" if fmt == PDF else f"{variant}-{fmt}"
 
 
 @dataclass(frozen=True)
