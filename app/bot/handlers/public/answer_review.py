@@ -11,15 +11,17 @@ import logging
 from datetime import UTC, datetime
 
 from aiogram import Bot, F, Router
-from aiogram.exceptions import TelegramAPIError
+from aiogram.exceptions import TelegramAPIError, TelegramMigrateToChat
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.storage.base import StorageKey
 from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, Message
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.bot.menu_sections import is_visible
 from app.bot.states import AnswerReviewStates
 from app.db.models.inquiry import Inquiry, InquiryStatus
+from app.db.models.system_access import SystemAccess
 from app.db.models.user import User
 from app.services.access_service import AccessService
 
@@ -111,6 +113,63 @@ def _client_question(inquiry: Inquiry) -> str:
     return html.escape(_short(inquiry.question_text or inquiry.stt_transcript, 200), quote=False)
 
 
+async def _recipient_tiers(session: AsyncSession) -> list[tuple[str, list[int]]]:
+    """Who gets the card, in order: notification groups, then lawyers, then admins.
+
+    The next tier is tried only when nobody in the previous one could be reached, so a
+    removed or stale group no longer drops the request.
+    """
+    groups = await AccessService.get_active_group_ids(session)
+    lawyers = sorted(await AccessService.get_active_lawyer_ids(session))
+    admins = sorted(await AccessService.get_active_admin_ids(session) - set(lawyers))
+    return [("group", groups), ("lawyer", lawyers), ("admin", admins)]
+
+
+async def _remember_migrated_group(session: AsyncSession, old_id: int, new_id: int) -> None:
+    """A staff group became a supergroup: keep its access row under the new chat id."""
+    stmt = select(SystemAccess).where(SystemAccess.telegram_id.in_((old_id, new_id)))
+    rows = (await session.execute(stmt)).scalars().all()
+    old = next((r for r in rows if r.telegram_id == old_id and r.role == "group"), None)
+    if old is not None and not any(r.telegram_id == new_id for r in rows):
+        old.telegram_id = new_id
+        await session.commit()
+        logger.info("Staff group %s moved to %s; access row updated", old_id, new_id)
+
+
+async def _send(
+    session: AsyncSession, bot: Bot, chat_id: int, text: str, kb: InlineKeyboardMarkup
+) -> bool:
+    try:
+        await bot.send_message(chat_id, text, reply_markup=kb)
+        return True
+    except TelegramMigrateToChat as e:
+        try:
+            await bot.send_message(e.migrate_to_chat_id, text, reply_markup=kb)
+        except TelegramAPIError as e2:
+            logger.warning("Review card to migrated group %s failed: %s", e.migrate_to_chat_id, e2)
+            return False
+        await _remember_migrated_group(session, chat_id, e.migrate_to_chat_id)
+        return True
+    except TelegramAPIError as e:
+        logger.warning("Review card to %s failed: %s", chat_id, e)
+        return False
+
+
+async def deliver_review_card(
+    session: AsyncSession, bot: Bot, text: str, kb: InlineKeyboardMarkup
+) -> int:
+    """Send the card to the first tier where at least one chat accepts it; how many got it."""
+    for role, chat_ids in await _recipient_tiers(session):
+        delivered = 0
+        for chat_id in chat_ids:
+            delivered += await _send(session, bot, chat_id, text, kb)
+        if delivered:
+            return delivered
+        if chat_ids:
+            logger.warning("No %s chat accepted the review card (%s); trying the next", role, chat_ids)
+    return 0
+
+
 @router.callback_query(F.data.regexp(r"^rev:req:\d+$"))
 async def handle_review_request(
     callback: CallbackQuery, session: AsyncSession, bot: Bot, user: User | None = None
@@ -126,15 +185,8 @@ async def handle_review_request(
     if inquiry.status == InquiryStatus.APPROVED.value:
         await callback.answer(tr("already_done", lang), show_alert=True)
         return
-    chat_ids = await AccessService.get_active_group_ids(session) or sorted(await AccessService.get_active_lawyer_ids(session))
-    delivered = 0
-    for chat_id in chat_ids:
-        try:
-            await bot.send_message(chat_id, staff_card(inquiry, user), reply_markup=staff_kb(inquiry.id))
-            delivered += 1
-        except TelegramAPIError as e:
-            logger.warning("Review card to %s failed: %s", chat_id, e)
-    if not delivered:
+    if not await deliver_review_card(session, bot, staff_card(inquiry, user), staff_kb(inquiry.id)):
+        logger.error("Review request #%d reached nobody (no reachable group/lawyer/admin)", inquiry.id)
         await callback.answer(tr("no_staff", lang), show_alert=True)
         return
     inquiry.status = InquiryStatus.REVIEWING.value
