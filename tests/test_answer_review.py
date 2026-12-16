@@ -1,7 +1,9 @@
 """«✅ Yurist tekshirsin»: client request -> staff card -> approve or fix -> client notified."""
 
+from contextlib import contextmanager
 from unittest.mock import AsyncMock, MagicMock, patch
 
+from aiogram.exceptions import TelegramForbiddenError, TelegramMigrateToChat
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.storage.base import StorageKey
 from aiogram.fsm.storage.memory import MemoryStorage
@@ -51,6 +53,20 @@ def _bot() -> MagicMock:
     return bot
 
 
+@contextmanager
+def _team(groups: list[int], lawyers: set[int] = frozenset(), admins: set[int] = frozenset()):  # type: ignore[assignment]
+    with (
+        patch.object(rev.AccessService, "get_active_group_ids", AsyncMock(return_value=list(groups))),
+        patch.object(rev.AccessService, "get_active_lawyer_ids", AsyncMock(return_value=set(lawyers))),
+        patch.object(rev.AccessService, "get_active_admin_ids", AsyncMock(return_value=set(admins))),
+    ):
+        yield
+
+
+def _forbidden() -> TelegramForbiddenError:
+    return TelegramForbiddenError(method=MagicMock(), message="bot was kicked")
+
+
 def test_button_hidden_while_lawyer_section_is_closed() -> None:
     menu_sections.apply_snapshot({}, set())
     kb = InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text="x", callback_data="x")]])
@@ -68,14 +84,74 @@ def test_button_hidden_while_lawyer_section_is_closed() -> None:
 async def test_client_request_sends_escaped_card_and_marks_reviewing() -> None:
     inquiry, bot = _inquiry(), _bot()
     session = _session(inquiry)
-    with (
-        patch.object(rev.AccessService, "get_active_group_ids", AsyncMock(return_value=[-100])),
-    ):
+    with _team([-100], {LAWYER_TG}):
         await rev.handle_review_request(_callback("rev:req:42"), session, bot, user=_user())
     assert inquiry.status == InquiryStatus.REVIEWING.value
     chat_id, card = bot.send_message.call_args[0]
     assert chat_id == -100
     assert "AI &lt;javob&gt;" in card
+
+
+async def test_unreachable_group_falls_back_to_lawyer() -> None:
+    inquiry, bot = _inquiry(), _bot()
+
+    async def send(chat_id, *_a, **_k):
+        if chat_id == -100:
+            raise _forbidden()
+
+    bot.send_message = AsyncMock(side_effect=send)
+    callback = _callback("rev:req:42")
+    with _team([-100], {LAWYER_TG}):
+        await rev.handle_review_request(callback, _session(inquiry), bot, user=_user())
+    assert [c.args[0] for c in bot.send_message.call_args_list] == [-100, LAWYER_TG]
+    assert inquiry.status == InquiryStatus.REVIEWING.value
+    callback.message.answer.assert_awaited_once()
+
+
+async def test_group_reached_so_lawyers_are_not_messaged_twice() -> None:
+    inquiry, bot = _inquiry(), _bot()
+    with _team([-100], {LAWYER_TG}, {900}):
+        await rev.handle_review_request(_callback("rev:req:42"), _session(inquiry), bot, user=_user())
+    assert [c.args[0] for c in bot.send_message.call_args_list] == [-100]
+
+
+async def test_no_group_no_lawyer_goes_to_admins() -> None:
+    inquiry, bot = _inquiry(), _bot()
+    with _team([], set(), {900}):
+        await rev.handle_review_request(_callback("rev:req:42"), _session(inquiry), bot, user=_user())
+    assert [c.args[0] for c in bot.send_message.call_args_list] == [900]
+    assert inquiry.status == InquiryStatus.REVIEWING.value
+
+
+async def test_migrated_group_gets_card_and_row_is_updated() -> None:
+    inquiry, bot = _inquiry(), _bot()
+
+    async def send(chat_id, *_a, **_k):
+        if chat_id == -100:
+            raise TelegramMigrateToChat(method=MagicMock(), message="migrated", migrate_to_chat_id=-1009)
+
+    bot.send_message = AsyncMock(side_effect=send)
+    session = _session(inquiry)
+    row = rev.SystemAccess(telegram_id=-100, role="group", name="Jamoa", is_active=True)
+    result = MagicMock()
+    result.scalars.return_value.all.return_value = [row]
+    session.execute = AsyncMock(return_value=result)
+    with _team([-100], {LAWYER_TG}):
+        await rev.handle_review_request(_callback("rev:req:42"), session, bot, user=_user())
+    assert [c.args[0] for c in bot.send_message.call_args_list] == [-100, -1009]
+    assert row.telegram_id == -1009
+    assert inquiry.status == InquiryStatus.REVIEWING.value
+
+
+async def test_nobody_reachable_shows_alert_and_keeps_status() -> None:
+    inquiry, bot = _inquiry(), _bot()
+    bot.send_message = AsyncMock(side_effect=_forbidden())
+    callback = _callback("rev:req:42")
+    with _team([-100], {LAWYER_TG}, {900}):
+        await rev.handle_review_request(callback, _session(inquiry), bot, user=_user())
+    assert bot.send_message.await_count == 3
+    assert inquiry.status == InquiryStatus.ANSWERED.value
+    callback.answer.assert_awaited_once_with(rev.tr("no_staff", "uz"), show_alert=True)
 
 
 async def test_client_cannot_request_someone_elses_answer() -> None:
