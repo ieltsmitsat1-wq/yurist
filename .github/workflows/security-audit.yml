@@ -24,7 +24,9 @@ jobs:
       - name: Audit Python packages
         run: |
           python -m pip install --upgrade pip pip-audit
-          pip-audit -r requirements.txt
+          # CVE-2026-137940: a crash in pillow's ImageMath, which nothing here calls (pillow comes
+          # with fpdf2). No fixed release as of 2026-12-24; drop the ignore once there is one.
+          pip-audit -r requirements.txt --ignore-vuln CVE-2026-137940
 
   admin:
     runs-on: ubuntu-latest
