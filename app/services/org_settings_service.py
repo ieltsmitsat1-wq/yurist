@@ -8,7 +8,12 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.db.models.org_settings import OrgSettings
+from app.db.models.org_settings import (
+    SAMPLE_ADDRESS,
+    SAMPLE_CARD_NUMBER,
+    SAMPLE_PHONE,
+    OrgSettings,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -24,13 +29,7 @@ class OrgSettingsService:
         settings_record = res.scalar_one_or_none()
 
         if not isinstance(settings_record, OrgSettings):
-            settings_record = OrgSettings(
-                card_number="9860 0001 2345 6789",
-                card_holder="Yuridik Xizmatlar",
-                contact_phone="+998 (71) 200-00-00",
-                office_address="Toshkent sh., Chilonzor tumani, Bunyodkor shoh ko'chasi, 15-uy",
-                working_hours="Dushanba — Shanba, 09:00 dan 18:00 gacha",
-            )
+            settings_record = OrgSettings()
             try:
                 session.add(settings_record)
                 await session.commit()
@@ -40,6 +39,33 @@ class OrgSettingsService:
                 logger.debug("Default org settings init skipped: %s", e)
 
         return settings_record
+
+    @staticmethod
+    def card_text(settings_record: OrgSettings, lang: str | None = "uz") -> str:
+        """The real card number, or who will send it when none is set in the CRM."""
+        number = (settings_record.card_number or "").strip()
+        if number and number != SAMPLE_CARD_NUMBER:
+            return number
+        logger.error("Card number is not set in the CRM organization settings")
+        return "отправит оператор" if lang == "ru" else "operator yuboradi"
+
+    @staticmethod
+    def phone_text(settings_record: OrgSettings, lang: str | None = "uz") -> str:
+        """The real contact phone, or who will send it when none is set in the CRM."""
+        phone = (settings_record.contact_phone or "").strip()
+        if phone and phone != SAMPLE_PHONE:
+            return phone
+        logger.error("Contact phone is not set in the CRM organization settings")
+        return "сообщит оператор" if lang == "ru" else "operator yozadi"
+
+    @classmethod
+    def address_text(cls, settings_record: OrgSettings, lang: str | None = "uz") -> str:
+        """The real office address, or who will send it when none is set in the CRM."""
+        address = (settings_record.office_address or "").strip()
+        if address and address != SAMPLE_ADDRESS:
+            return cls.get_clean_office_address(address)
+        logger.error("Office address is not set in the CRM organization settings")
+        return "отправит оператор" if lang == "ru" else "operator yuboradi"
 
     @classmethod
     async def update_settings(cls, session: AsyncSession, **kwargs: Any) -> OrgSettings:
@@ -149,19 +175,19 @@ class OrgSettingsService:
     @classmethod
     def format_office_address_text(cls, settings_record: OrgSettings, lang: str = "uz") -> str:
         """Format dynamic office address, contact phone, and working hours from admin settings."""
-        clean_addr = cls.get_clean_office_address(settings_record.office_address)
+        clean_addr = cls.address_text(settings_record, lang)
         if lang == "ru":
             return (
                 "🏢 <b>Информация о нашем офисе:</b>\n\n"
                 f"📍 <b>Адрес:</b> {clean_addr}\n"
-                f"📞 <b>Телефон:</b> {settings_record.contact_phone}\n"
+                f"📞 <b>Телефон:</b> {cls.phone_text(settings_record, lang)}\n"
                 f"⏰ <b>График работы:</b> {settings_record.working_hours}\n\n"
                 "<i>Вы можете посетить наш офис в рабочее время или связаться с нами по телефону.</i>"
             )
         return (
             "🏢 <b>Bizning ofisimiz ma'lumotlari:</b>\n\n"
             f"📍 <b>Manzil:</b> {clean_addr}\n"
-            f"📞 <b>Telefon:</b> {settings_record.contact_phone}\n"
+            f"📞 <b>Telefon:</b> {cls.phone_text(settings_record, lang)}\n"
             f"⏰ <b>Ish vaqti:</b> {settings_record.working_hours}\n\n"
             "<i>Ish vaqtida ofisimizga tashrif buyurishingiz yoki huquqshunos bilan bog'lanishingiz mumkin.</i>"
         )
@@ -204,13 +230,13 @@ class OrgSettingsService:
     ) -> str:
         """Format payment confirmation notification, revealing office address ONLY for office consultation."""
         if cls.is_office_service_ref(transaction_ref):
-            clean_addr = cls.get_clean_office_address(settings_record.office_address)
+            clean_addr = cls.address_text(settings_record, lang)
             if lang == "ru":
                 return (
                     "✅ <b>Ваш платеж успешно подтвержден!</b>\n\n"
                     f"💼 Услуга: <b>{transaction_ref or 'Консультация с юристом в офисе'}</b>\n\n"
                     f"📍 <b>Адрес нашего офиса:</b> {clean_addr}\n"
-                    f"📞 <b>Телефон для связи:</b> {settings_record.contact_phone}\n"
+                    f"📞 <b>Телефон для связи:</b> {cls.phone_text(settings_record, lang)}\n"
                     f"⏰ <b>График работы:</b> {settings_record.working_hours}\n\n"
                     "⏰ <b>Пожалуйста, выберите удобное время визита:</b>\n"
                     "(Нажмите одну из кнопок ниже)"
@@ -219,7 +245,7 @@ class OrgSettingsService:
                 "✅ <b>To'lovingiz muvaffaqiyatli tasdiqlandi!</b>\n\n"
                 f"💼 Xizmat: <b>{transaction_ref or 'Ofisda yurist konsultatsiyasi'}</b>\n\n"
                 f"📍 <b>Ofisimiz manzili:</b> {clean_addr}\n"
-                f"📞 <b>Aloqa telefoni:</b> {settings_record.contact_phone}\n"
+                f"📞 <b>Aloqa telefoni:</b> {cls.phone_text(settings_record, lang)}\n"
                 f"⏰ <b>Qabul vaqti:</b> {settings_record.working_hours}\n\n"
                 "⏰ <b>Iltimos, o'zingizga qulay tashrif vaqtini tanlang:</b>\n"
                 "(Quyidagi tugmalardan birini bosing)"

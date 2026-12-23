@@ -59,10 +59,10 @@ _TRANSLATIONS: dict[str, dict[str, str]] = {
     },
     "error_text_inquiry": {
         "uz": (
-            "Savolingiz qabul qilindi. Hozirda huquqshunos ma'lumotlarni tahlil qilmoqda, "
-            "birozdan so'ng to'liq javob yetkaziladi."
+            "Texnik nosozlik tufayli hozir javob bera olmadim. Birozdan so'ng qayta yozing "
+            "yoki yuristga murojaat qoldiring."
         ),
-        "ru": "Ваш вопрос принят. Юрист изучает материалы, ответ будет предоставлен в ближайшее время.",
+        "ru": "Из-за технического сбоя сейчас не могу ответить. Напишите чуть позже или оставьте обращение юристу.",
     },
     "error_voice_inquiry": {
         "uz": (

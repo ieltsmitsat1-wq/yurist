@@ -119,7 +119,7 @@ class InquiryService:
 
         org_settings = await OrgSettingsService.get_settings(session)
         firm_profile = (
-            f"Aloqa telefoni: {org_settings.contact_phone}\n"
+            f"Aloqa telefoni: {OrgSettingsService.phone_text(org_settings)}\n"
             f"Ish vaqti: {org_settings.working_hours}\n"
             "Ofis qoidasi: Aniq manzil va uchrashuv faqat «Malakali yurist va advokatdan ofisda ko'rishib konsultatsiya olish» xizmati uchun to'lov tasdiqlangach taqdim etiladi."
         )
@@ -130,7 +130,7 @@ class InquiryService:
             language=user.language,
         )
 
-        # Generate legal response with Undetectable AI Persona and conversation history
+        # Generate the AI assistant's answer with conversation history
         analysis = await self.llm.analyze_legal_inquiry(
             question=question_text,
             language=user.language,
@@ -141,7 +141,7 @@ class InquiryService:
         )
 
         # Decrement free question credit only for genuine legal inquiries
-        if analysis.is_legal_case:
+        if analysis.is_legal_case and not analysis.urgent:
             await UserService.decrement_question(session, user)
             analysis.sources = pick_sources(analysis.response_text, sources)
 

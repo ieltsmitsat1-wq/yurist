@@ -31,9 +31,9 @@ async def _seed_defaults(session: AsyncSession) -> None:
     org = await OrgSettingsService.get_settings(session)
     defaults = [
         ("Salom", "Assalomu alaykum! Murojaatingiz uchun rahmat. Savolingizni batafsil yozib qoldiring."),
-        ("Manzil", f"📍 Ofis manzilimiz: {org.office_address}"),
+        ("Manzil", f"📍 Ofis manzilimiz: {OrgSettingsService.address_text(org)}"),
         ("Ish vaqti", f"🕘 Ish vaqtimiz: {org.working_hours}"),
-        ("Telefon", f"📞 Biz bilan bog'lanish: {org.contact_phone}"),
+        ("Telefon", f"📞 Biz bilan bog'lanish: {OrgSettingsService.phone_text(org)}"),
         ("Telefon so'rash", "Yuristimiz siz bilan bog'lanishi uchun telefon raqamingizni yozib qoldiring."),
     ]
     for order, (title, text) in enumerate(defaults):

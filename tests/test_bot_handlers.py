@@ -97,10 +97,10 @@ def test_keyboards_structure():
 
     # 7. Payment methods keyboard
     pay_kb = payment_methods_kb(1, "uz")
-    assert len(pay_kb.inline_keyboard) == 4
+    assert len(pay_kb.inline_keyboard) == 3
     assert pay_kb.inline_keyboard[0][0].callback_data == "pay_p2p:1"
-    assert pay_kb.inline_keyboard[1][0].callback_data == "pay_stars:1"
-    assert pay_kb.inline_keyboard[3][0].callback_data == "back_to_services"
+    assert pay_kb.inline_keyboard[1][0].callback_data == "contact_lawyer"
+    assert pay_kb.inline_keyboard[2][0].callback_data == "back_to_services"
 
     # 8. Settings keyboard
     set_kb = settings_kb("uz")

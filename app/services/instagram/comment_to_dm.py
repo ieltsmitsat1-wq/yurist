@@ -38,7 +38,7 @@ class CommentToDMSkill:
     )
 
     CTA_PRIVATE_REPLY_TEMPLATE: str = (
-        "Assalomu alaykum! Izohingiz bo'yicha masalangizni ko'rib chiqdim. "
+        "Assalomu alaykum! Men yurist Iqboljonning AI yordamchisiman, izohingiz bo'yicha yozyapman. "
         "Sizga aniq huquqiy yechim va yordam bera olishim uchun Direct'da "
         "'Ha' yoki 'Batafsil' deb javob qaytaring."
     )

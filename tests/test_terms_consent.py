@@ -129,7 +129,7 @@ async def test_cache_is_dropped_on_withdrawal(session: AsyncSession) -> None:
 
 def test_accepted_at_is_shown_in_tashkent_time() -> None:
     assert format_accepted_at(datetime(2026, 12, 14, 10, 0, tzinfo=UTC)) == "14.12.2026 15:00"
-    assert format_accepted_at(datetime(2026, 12, 14, 19, 30)) == "15.12.2026 00:30"
+    assert format_accepted_at(datetime(2026, 12, 14, 19, 30)) == "15.12.2026 00:30"  # noqa: DTZ001
 
 
 # ---------------------------------------------------------------- texts

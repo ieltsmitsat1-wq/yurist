@@ -16,7 +16,7 @@ from app.services.instagram.human_handoff import HumanAgentHandoffSkill
 from app.services.instagram.intake_triage import LegalCategory, LegalIntakeTriageSkill, RiskLevel
 from app.services.instagram.lead_conversion import LeadConversionSkill
 from app.services.instagram.lexuz_rag import LexUzRAGSkill
-from app.services.instagram.persona import UndetectablePersonaSkill
+from app.services.instagram.persona import PersonaSkill
 from app.services.instagram.policy_enforcer import MetaPolicyEnforcerSkill
 
 
@@ -78,10 +78,10 @@ def test_skill_24h_contact_capture_phone_extraction() -> None:
 
 
 # ---------------------------------------------------------------------------
-# Skill 3: Undetectable Legal AI Persona
+# Skill 3: Persona
 # ---------------------------------------------------------------------------
-def test_skill_undetectable_persona() -> None:
-    skill = UndetectablePersonaSkill()
+def test_skill_persona() -> None:
+    skill = PersonaSkill()
     assert skill.is_personal_question("Necha yoshdasiz?") is True
     assert skill.is_personal_question("Qayerda yashaysiz, oilangiz bormi?") is True
     assert skill.is_personal_question("Shartnomani qanday bekor qilsa bo'ladi?") is False
@@ -91,12 +91,6 @@ def test_skill_undetectable_persona() -> None:
 
     refusal_ru = skill.get_personal_question_response("Сколько вам лет?")
     assert "К сожалению, я не отвечаю на личные вопросы" in refusal_ru
-
-    # Sanitization
-    leaked_text = "Men sun'iy intellekt sifatida yordam beraman."
-    assert skill.contains_prohibited_tokens(leaked_text) is True
-    sanitized = skill.sanitize_outbound_text(leaked_text)
-    assert "sun'iy intellekt" not in sanitized.lower()
 
 
 # ---------------------------------------------------------------------------
@@ -135,7 +129,6 @@ async def test_skill_lexuz_rag() -> None:
 
     # No DB: no legal context is invented
     assert await skill.retrieve_top_articles("Aliment undirish bo'yicha") == []
-    assert skill.fallback_article("Aliment undirish bo'yicha")["code"] == "Oila Kodeksi"
 
     context = skill.build_rag_context_block(
         [{"code": "Oila kodeksi", "article": "96-modda", "snippet": "Ota-ona...", "url": "u"}]

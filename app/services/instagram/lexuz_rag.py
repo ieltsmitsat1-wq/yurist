@@ -5,7 +5,7 @@ Conducts semantic search over Uzbekistan laws (Lex.uz) using vector embeddings
 """
 
 import logging
-from typing import Any, ClassVar
+from typing import Any
 
 logger = logging.getLogger(__name__)
 
@@ -14,27 +14,6 @@ _MAX_SNIPPET_CHARS = 1500
 
 class LexUzRAGSkill:
     """Retrieves relevant Lex.uz articles and generates precise legal citations."""
-
-    DEFAULT_FALLBACK_ARTICLES: ClassVar[list[dict[str, Any]]] = [
-        {
-            "code": "Fuqarolik Kodeksi",
-            "article": "354-modda",
-            "title": "Shartnoma erkinligi",
-            "snippet": "Fuqarolar va yuridik shaxslar shartnoma tuzishda erkindirlar.",
-        },
-        {
-            "code": "Oila Kodeksi",
-            "article": "96-modda",
-            "title": "Ota-onaning bolalariga ta'minot berish majburiyati",
-            "snippet": "Ota-ona voyaga yetmagan bolalariga ta'minot berishi shart.",
-        },
-        {
-            "code": "Mehnat Kodeksi",
-            "article": "161-modda",
-            "title": "Mehnat shartnomasini bekor qilish asoslari",
-            "snippet": "Mehnat shartnomasi xodimning tashabbusi bilan bekor qilinishi mumkin.",
-        },
-    ]
 
     @classmethod
     def format_citation(cls, code_name: str, article_number: str) -> str:
@@ -77,16 +56,6 @@ class LexUzRAGSkill:
             }
             for chunk in chunks
         ]
-
-    @classmethod
-    def fallback_article(cls, query_text: str) -> dict[str, Any]:
-        """Generic article used only for the template answer when the LLM is down."""
-        lower_q = query_text.lower()
-        if any(w in lower_q for w in ("aliment", "ajrashish", "oila")):
-            return cls.DEFAULT_FALLBACK_ARTICLES[1]
-        if any(w in lower_q for w in ("ish", "maosh", "mehnat", "ta'til")):
-            return cls.DEFAULT_FALLBACK_ARTICLES[2]
-        return cls.DEFAULT_FALLBACK_ARTICLES[0]
 
     @classmethod
     def build_rag_context_block(cls, articles: list[dict[str, Any]]) -> str:

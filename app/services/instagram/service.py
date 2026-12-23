@@ -12,8 +12,10 @@ import httpx
 from app.bot.bot_instance import bot
 from app.core.config import DEFAULT_INSTAGRAM_VERIFY_TOKEN, settings
 from app.services.access_service import AccessService
+from app.services.ai.assistant_intro import AI_NOTICE, with_first_notice
 from app.services.ai.complexity_router import ComplexityRouter
 from app.services.ai.llm_client import LLMService, detect_service_cta_from_question
+from app.services.ai.urgent import urgent_steps
 from app.services.group_notification_service import GroupNotificationService
 from app.services.instagram.audio_stt import MultimodalVoiceDMSkill
 from app.services.instagram.comment_to_dm import CommentToDMSkill
@@ -24,7 +26,7 @@ from app.services.instagram.intake_triage import LegalIntakeTriageSkill, RiskLev
 from app.services.instagram.lead_conversion import LeadConversionSkill
 from app.services.instagram.lexuz_rag import LexUzRAGSkill
 from app.services.instagram.persistence import InstagramPersistenceService
-from app.services.instagram.persona import UndetectablePersonaSkill
+from app.services.instagram.persona import PersonaSkill
 from app.services.instagram.policy_enforcer import MetaPolicyEnforcerSkill
 from app.services.instagram.triggers import StoryAndAdsTriggerSkill
 from app.services.lead_automation import on_sos
@@ -57,7 +59,7 @@ class InstagramAutomationService:
         self,
         comment_skill: CommentToDMSkill | None = None,
         contact_skill: ContactCapture24hSkill | None = None,
-        persona_skill: UndetectablePersonaSkill | None = None,
+        persona_skill: PersonaSkill | None = None,
         triage_skill: LegalIntakeTriageSkill | None = None,
         rag_skill: LexUzRAGSkill | None = None,
         voice_skill: MultimodalVoiceDMSkill | None = None,
@@ -68,7 +70,7 @@ class InstagramAutomationService:
     ) -> None:
         self.comment_skill = comment_skill or CommentToDMSkill()
         self.contact_skill = contact_skill or ContactCapture24hSkill()
-        self.persona_skill = persona_skill or UndetectablePersonaSkill()
+        self.persona_skill = persona_skill or PersonaSkill()
         self.triage_skill = triage_skill or LegalIntakeTriageSkill()
         self.rag_skill = rag_skill or LexUzRAGSkill()
         self._llm = LLMService()
@@ -409,9 +411,15 @@ class InstagramAutomationService:
                     logger.error("DB persistence error on personal question: %s", e)
             return chunks
 
+        # Skill 4: Intake & Triage. A dangerous case is answered even with no free questions left.
+        _category = self.triage_skill.detect_category(user_text)
+        _risk_score, risk_level = self.triage_skill.calculate_risk_score(user_text)
+        action_strategy = self.triage_skill.determine_action_strategy(risk_level)
+        is_critical = risk_level == RiskLevel.CRITICAL
+
         # Skill 9: Check remaining free questions
         remaining = await self.conversion_skill.get_remaining_free_questions(sender_id, redis_client)
-        if remaining <= 0:
+        if remaining <= 0 and not is_critical:
             upsell_msg = self.conversion_skill.get_exhausted_limit_message(
                 is_russian=is_russian_text(user_text),
                 wants_office=detect_service_cta_from_question(user_text) == "office_consultation",
@@ -432,16 +440,14 @@ class InstagramAutomationService:
             return chunks
 
         # Deduct 1 free question
-        await self.conversion_skill.decrement_free_question(sender_id, redis_client)
-
-        # Skill 4: Intake & Triage
-        _category = self.triage_skill.detect_category(user_text)
-        _risk_score, risk_level = self.triage_skill.calculate_risk_score(user_text)
-        action_strategy = self.triage_skill.determine_action_strategy(risk_level)
+        if not is_critical:
+            await self.conversion_skill.decrement_free_question(sender_id, redis_client)
 
         # If Critical SOS: Return immediate emergency protocol
-        if risk_level == RiskLevel.CRITICAL:
-            response_text = self.triage_skill.SOS_INSTRUCTIONS
+        if is_critical:
+            response_text = await self._with_ai_notice(
+                urgent_steps("ru" if is_russian_text(user_text) else "uz"), user_text, db_session, db_user
+            )
             chunks = await self._dispatch_response_chunks(sender_id, response_text, last_inbound, redis_client, start_time)
             if db_session is not None and db_user is not None:
                 try:
@@ -497,9 +503,9 @@ class InstagramAutomationService:
         _rag_context = self.rag_skill.build_rag_context_block(articles)
 
         # Generate response using LLM or curated legal synthesis
-        top_art = articles[0] if articles else self.rag_skill.fallback_article(user_text)
+        top_art = articles[0] if articles else None
         citation = ""
-        if top_art:
+        if top_art and top_art.get("article"):
             citation = self.rag_skill.format_citation(
                 top_art.get("code", "Fuqarolik Kodeksi"),
                 top_art.get("article", "modda"),
@@ -515,8 +521,7 @@ class InstagramAutomationService:
                 wants_office=detect_service_cta_from_question(user_text) == "office_consultation",
             )
 
-        # Skill 3: Sanitize outbound text to guarantee undetectable persona
-        clean_text = self.persona_skill.sanitize_outbound_text(response_text)
+        clean_text = await self._with_ai_notice(response_text, user_text, db_session, db_user)
 
         # Skill 2: Add phone request if user hasn't provided one yet
         cached_phone = await redis_client.get(f"ig_user_phone:{sender_id}") if redis_client else None
@@ -527,6 +532,14 @@ class InstagramAutomationService:
             sender_id, user_text, clean_text, last_inbound, redis_client, start_time,
             db_session, db_user, _category.value, risk_level.value, _risk_score,
         )
+
+    @staticmethod
+    async def _with_ai_notice(text: str, user_text: str, db_session: Any | None, db_user: Any | None) -> str:
+        """Say once per client that an AI assistant is answering."""
+        lang = "ru" if is_russian_text(user_text) else "uz"
+        if db_session is None or db_user is None:
+            return f"{AI_NOTICE[lang]}\n\n{text}"
+        return await with_first_notice(db_session, db_user.id, text, lang)
 
     async def _is_team_member(
         self, sender_id: str, message_data: dict[str, Any], db_session: Any
@@ -596,11 +609,11 @@ class InstagramAutomationService:
         body += random.choice(_TEMPLATE_DETAIL_QUESTIONS)
 
         if wants_office:
-            offer = "Xohlasangiz, ofisda uchrashib, hujjatlaringizni birga ko'rib chiqamiz."
+            offer = "Xohlasangiz, yurist bilan ofisda uchrashib, hujjatlaringizni ko'rib chiqish mumkin."
         elif action_strategy.get("upsell_type") in ("COURT_REPRESENTATION", "CONTRACT_AUDIT"):
-            offer = "Vaziyat jiddiyroq ko'rinadi, telefon orqali gaplashib olsak yaxshi bo'lardi."
+            offer = "Vaziyat jiddiyroq ko'rinadi, yurist bilan telefon orqali gaplashib olganingiz ma'qul."
         else:
-            offer = "Kerak bo'lsa, telefon orqali ham batafsil gaplashib olishimiz mumkin."
+            offer = "Kerak bo'lsa, yurist bilan telefon orqali batafsil gaplashib olishingiz mumkin."
         return f"{body}\n\n{offer}"
 
     async def _finish_inquiry(

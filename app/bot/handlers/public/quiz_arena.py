@@ -249,7 +249,7 @@ async def handle_mock_buy(callback: CallbackQuery, session: AsyncSession, user: 
             _lang(user),
             tx=tx.id,
             price=_price(),
-            card=html.escape(str(org.card_number or "")),
+            card=html.escape(OrgSettingsService.card_text(org, _lang(user))),
             holder=html.escape(str(org.card_holder or "")),
         )
     )

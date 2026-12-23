@@ -539,7 +539,7 @@ async def test_org_settings_and_business_helpers():
         # Default initialization
         settings_rec = await OrgSettingsService.get_settings(session)
         assert settings_rec is not None
-        assert settings_rec.card_number == "9860 0001 2345 6789"
+        assert settings_rec.card_number == ""
         assert settings_rec.card_holder == "Yuridik Xizmatlar"
 
         # Update

@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.bot.keyboards.keyboards import MAIN_MENU_TEXTS, main_menu_kb, phone_request_kb
 from app.db.models.user import User
+from app.services.ai.assistant_intro import AI_NOTICE
 from app.services.referral_service import ReferralService
 from app.services.user_service import UserService
 
@@ -96,7 +97,7 @@ async def _complete_registration(
             f"🎁 Sizga dastlabki <b>{updated_user.free_questions_left} ta bepul yuridik tahlil</b> taqdim etildi.\n\n"
             "💬 <b>Endi savolingizni yo'llashingiz mumkin!</b>\n"
             "Marhamat, o'zingizni qiynayotgan huquqiy masalani matn ko'rinishida yozing yoki ovozli xabar (voice memo) yuboring.\n\n"
-            "<i>Huquqshunos sizning savolingizni tahlil qilib, professional huquqiy xulosa taqdim etadi.</i>"
+            f"<i>{AI_NOTICE['uz']}</i>"
         )
     else:
         welcome_text = (
@@ -104,7 +105,7 @@ async def _complete_registration(
             f"🎁 Вам начислено <b>{updated_user.free_questions_left} бесплатных юридических консультации</b>.\n\n"
             "💬 <b>Теперь вы можете отправить ваш вопрос!</b>\n"
             "Опишите вашу ситуацию текстом или отправьте голосовое сообщение.\n\n"
-            "<i>Юрист изучит ваш вопрос и предоставит квалифицированное заключение.</i>"
+            f"<i>{AI_NOTICE['ru']}</i>"
         )
 
     await message.answer(welcome_text, reply_markup=main_menu_kb(lang))

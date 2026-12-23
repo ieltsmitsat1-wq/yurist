@@ -20,6 +20,7 @@ from app.core.config import settings
 from app.db.models.user import User
 from app.services import push_service
 from app.services.access_service import AccessService
+from app.services.ai.assistant_intro import AI_NOTICE
 from app.services.referral_service import ReferralService
 from app.services.user_service import UserService
 
@@ -99,11 +100,11 @@ async def handle_start(message: Message, session: AsyncSession, user: User | Non
         welcome = (
             f"Assalomu alaykum, <b>{html.escape(current_user.full_name or 'hurmatli mijoz', quote=False)}</b>!\n"
             f"{balance_line}"
-            "Savolingizni yozing yoki menyudan kerakli bo'limni tanlang:"
+            f"{AI_NOTICE['uz']}\n\nSavolingizni yozing yoki menyudan kerakli bo'limni tanlang:"
             if lang == "uz"
             else f"Здравствуйте, <b>{html.escape(current_user.full_name or 'уважаемый клиент', quote=False)}</b>!\n"
             f"{balance_line}"
-            "Напишите вопрос или выберите нужный раздел:"
+            f"{AI_NOTICE['ru']}\n\nНапишите вопрос или выберите нужный раздел:"
         )
         
         # Log user command and bot response
@@ -206,11 +207,11 @@ async def handle_check_mandatory_sub(
             welcome = (
                 f"Assalomu alaykum, <b>{html.escape(user.full_name or 'hurmatli mijoz', quote=False)}</b>!\n"
                 f"{balance_line}"
-                "Savolingizni yozing yoki menyudan kerakli bo'limni tanlang:"
+                f"{AI_NOTICE['uz']}\n\nSavolingizni yozing yoki menyudan kerakli bo'limni tanlang:"
                 if lang == "uz"
                 else f"Здравствуйте, <b>{html.escape(user.full_name or 'уважаемый клиент', quote=False)}</b>!\n"
                 f"{balance_line}"
-                "Напишите вопрос или выберите нужный раздел:"
+                f"{AI_NOTICE['ru']}\n\nНапишите вопрос или выберите нужный раздел:"
             )
             await callback.message.answer(welcome, reply_markup=main_menu_kb(lang))
         else:

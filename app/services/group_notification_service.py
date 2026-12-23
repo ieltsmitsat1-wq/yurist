@@ -271,7 +271,7 @@ class GroupNotificationService:
             f"📱 <b>Telefon:</b> <code>{html.escape(user.phone_number or 'Hali kiritilmagan', quote=False)}</code>\n"
             f"🔴 <b>Xavf darajasi:</b> {risk_score}/100 ({risk_level.upper()})\n"
             f"🆔 <b>Instagram ID:</b> <code>{user.instagram_id}</code>\n\n"
-            f"💬 <b>Vaziyat tavsifi:</b>\n<i>{snippet}</i>\n\n"
+            f"💬 <b>Vaziyat tavsifi:</b>\n<i>{html.escape(snippet, quote=False)}</i>\n\n"
             "⚡ <b>Harakat:</b> Mijozga 30 soniyalik shoshilinch huquqiy yo'riqnoma yuborildi. "
             "Advokat tezkor aralashuvi va Direct orqali bog'lanish zarur!"
         )
@@ -284,11 +284,16 @@ class GroupNotificationService:
                     sent_count += 1
                 except Exception as e:  # noqa: BLE001
                     logger.warning("Failed delivering Instagram SOS to topic %s in %s: %s", thread_id, group_id, e)
-        elif settings.ADMIN_GROUP_ID:
+        # Nobody got it in a topic: try the admin group, then the lawyer directly
+        for chat_id in (settings.ADMIN_GROUP_ID, settings.LAWYER_TELEGRAM_ID):
+            if sent_count or not chat_id:
+                continue
             try:
-                await bot.send_message(chat_id=settings.ADMIN_GROUP_ID, text=alert_text)
+                await bot.send_message(chat_id=chat_id, text=alert_text)
                 sent_count += 1
             except Exception as e:  # noqa: BLE001
-                logger.warning("Failed delivering Instagram SOS to admin group %s: %s", settings.ADMIN_GROUP_ID, e)
+                logger.warning("Failed delivering Instagram SOS to %s: %s", chat_id, e)
+        if not sent_count:
+            logger.error("Nobody received the Instagram SOS alert about user #%s", user.id)
 
         return sent_count

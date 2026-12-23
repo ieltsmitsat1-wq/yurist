@@ -492,7 +492,7 @@ async def test_org_settings_endpoints():
         res_get = await client.get("/api/v1/settings/organization")
         assert res_get.status_code == 200
         data = res_get.json()
-        assert data["card_number"] == "9860 0001 2345 6789"
+        assert data["card_number"] == ""
         assert data["card_holder"] == "Yuridik Xizmatlar"
 
         # 2. Update settings
@@ -512,7 +512,7 @@ async def test_org_settings_endpoints():
         assert wrong.status_code == 403
         assert (await client.get("/api/v1/settings/organization")).json()[
             "card_number"
-        ] == "9860 0001 2345 6789"
+        ] == ""
 
         from app.core.config import settings as app_settings
 

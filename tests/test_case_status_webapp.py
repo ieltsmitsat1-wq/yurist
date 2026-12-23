@@ -228,7 +228,7 @@ async def test_labels_follow_client_language(factory: async_sessionmaker[AsyncSe
 
 def test_dates_are_tashkent_time() -> None:
     assert cs.format_local(datetime(2026, 12, 18, 5, 0, tzinfo=UTC)) == "18.12.2026, 10:00"
-    assert cs.format_local(datetime(2026, 12, 17, 19, 0)) == "18.12.2026"  # naive = UTC, midnight local
+    assert cs.format_local(datetime(2026, 12, 17, 19, 0)) == "18.12.2026"  # noqa: DTZ001 - naive = UTC, midnight local
     assert cs.format_local(None) is None
 
 

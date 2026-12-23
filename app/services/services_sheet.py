@@ -6,7 +6,7 @@ The same service may repeat with a different price per region. Any other column 
 old hard-case price) is ignored and never shown to clients.
 
 Each sheet row becomes one ``Service`` (service_type ``sheet``) titled "<name> — <region>", so
-the existing payment flow (``buy_service:<id>``, P2P, Stars) works unchanged. Every other
+the existing payment flow (``buy_service:<id>``, P2P) works unchanged. Every other
 service is switched off: the sheet is the whole catalog. Changes show up within
 ``CACHE_TTL_SECONDS``.
 """
@@ -90,6 +90,9 @@ async def load_rows() -> list[SheetService]:
     except Exception as e:  # noqa: BLE001
         logger.warning("Could not load services sheet: %s", e)
         return _cache[1] if _cache is not None else []
+    if not rows and _cache is not None:
+        logger.warning("Services sheet came back empty; keeping the last good copy")
+        return _cache[1]
     _cache = (now, rows)
     return rows
 

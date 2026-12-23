@@ -217,7 +217,7 @@ def test_pdf_without_headings_has_no_contents_page() -> None:
 
 def test_local_date_is_tashkent() -> None:
     assert lc.local_date(datetime(2026, 12, 14, 20, 0, tzinfo=UTC)) == "15.12.2026"
-    assert lc.local_date(datetime(2026, 12, 14, 10, 0)) == "14.12.2026"
+    assert lc.local_date(datetime(2026, 12, 14, 10, 0)) == "14.12.2026"  # noqa: DTZ001
 
 
 def test_file_name_per_edition() -> None:
