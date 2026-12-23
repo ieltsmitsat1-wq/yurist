@@ -47,6 +47,47 @@ export function formatDate(iso: string | null): string {
   return `${d.getDate()}-${UZ_MONTHS[d.getMonth()]}${year}, ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
+/** "14:05" for today, "06.12 14:05" for any other day. */
+export function formatShortTime(iso: string | null | undefined): string {
+  if (!iso) return "";
+  const d = parseServerDate(iso);
+  if (isNaN(d.getTime())) return "";
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const time = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  return d.toDateString() === new Date().toDateString() ? time : `${pad(d.getDate())}.${pad(d.getMonth() + 1)} ${time}`;
+}
+
+/** The API returns only days that have data: add the missing days as zeros so charts show the real shape. */
+export function fillDays<K extends string>(
+  points: ({ date: string } & Record<K, number>)[],
+  key: K,
+  days: number
+): { date: string; [key: string]: string | number }[] {
+  const byDate = new Map(points.map((p) => [p.date, p[key]]));
+  return Array.from({ length: days }, (_, i) => {
+    // the server groups by UTC date
+    const date = new Date(Date.now() - (days - 1 - i) * 86_400_000).toISOString().slice(0, 10);
+    return { date, [key]: byDate.get(date) ?? 0 };
+  });
+}
+
+export const PAYMENT_STATUS_LABELS: Record<string, string> = {
+  pending: "Kutilmoqda",
+  completed: "Tasdiqlangan",
+  fulfilled: "Bajarildi",
+  failed: "Bekor qilingan",
+  refunded: "Qaytarilgan",
+};
+
+export const PAYMENT_METHOD_LABELS: Record<string, string> = {
+  telegram_stars: "Telegram Stars",
+  stars: "Telegram Stars",
+  p2p_card: "Karta / chek",
+  tolovapi: "Avto to'lov",
+  payme: "Payme",
+  click: "Click",
+};
+
 /** "Yakshanba, 6-dekabr" */
 export function formatLongDay(d: Date = new Date()): string {
   return `${UZ_WEEKDAYS[d.getDay()]}, ${d.getDate()}-${UZ_MONTHS[d.getMonth()]}`;
@@ -216,6 +257,10 @@ const OTHER_STATUS_LABELS: Record<string, string> = {
   contacted: "Bog'lanildi",
   lawyer: "Yurist",
   paid: "To'lagan",
+  need_call: "Telefon qilish kerak",
+  service_purchased: "Xizmat sotib olgan",
+  completed: "Tugallandi",
+  lost: "Yo'qotildi",
 };
 
 export function stageLabel(key: string): string {

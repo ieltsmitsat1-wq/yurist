@@ -6,13 +6,21 @@ interface SimpleChartProps {
   data: { date: string; [key: string]: string | number }[];
   dataKey: string;
   color: string;
+  label: string;
 }
 
-export default function SimpleChart({ data, dataKey, color }: SimpleChartProps) {
-  if (!data.length) {
+/** 2500000 -> "2.5 mln", 150000 -> "150 ming" */
+function shortNumber(v: number): string {
+  if (v >= 1_000_000) return `${+(v / 1_000_000).toFixed(1)} mln`;
+  if (v >= 1_000) return `${+(v / 1_000).toFixed(1)} ming`;
+  return String(v);
+}
+
+export default function SimpleChart({ data, dataKey, color, label }: SimpleChartProps) {
+  if (!data.some((point) => Number(point[dataKey]) > 0)) {
     return (
       <div className="h-48 flex items-center justify-center text-slate-400 text-sm">
-        Ma&apos;lumot yo&apos;q
+        Bu davrda ma&apos;lumot yo&apos;q
       </div>
     );
   }
@@ -21,7 +29,7 @@ export default function SimpleChart({ data, dataKey, color }: SimpleChartProps) 
     <ResponsiveContainer width="100%" height={200}>
       <AreaChart data={data}>
         <defs>
-          <linearGradient id={`gradient-${dataKey}`} x1="0" y1="0" x2="0" y2="1">
+          <linearGradient id={`gradient-${dataKey}-${color.slice(1)}`} x1="0" y1="0" x2="0" y2="1">
             <stop offset="5%" stopColor={color} stopOpacity={0.15} />
             <stop offset="95%" stopColor={color} stopOpacity={0} />
           </linearGradient>
@@ -32,13 +40,16 @@ export default function SimpleChart({ data, dataKey, color }: SimpleChartProps) 
           tick={{ fontSize: 11, fill: "#94a3b8" }}
           tickLine={false}
           axisLine={false}
-          tickFormatter={(v: string) => v.slice(5)}
+          tickFormatter={(v: string) => `${v.slice(8)}.${v.slice(5, 7)}`}
+          minTickGap={24}
         />
         <YAxis
           tick={{ fontSize: 11, fill: "#94a3b8" }}
           tickLine={false}
           axisLine={false}
-          width={30}
+          width={60}
+          allowDecimals={false}
+          tickFormatter={shortNumber}
         />
         <Tooltip
           contentStyle={{
@@ -52,9 +63,10 @@ export default function SimpleChart({ data, dataKey, color }: SimpleChartProps) 
         <Area
           type="monotone"
           dataKey={dataKey}
+          name={label}
           stroke={color}
           strokeWidth={2.5}
-          fill={`url(#gradient-${dataKey})`}
+          fill={`url(#gradient-${dataKey}-${color.slice(1)})`}
           dot={false}
           activeDot={{ r: 4, strokeWidth: 2, fill: "white", stroke: color }}
         />

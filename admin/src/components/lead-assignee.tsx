@@ -37,9 +37,9 @@ export default function LeadAssignee({ userId }: { userId: number }) {
     <div>
       <span className="mb-1 flex items-center justify-between text-slate-400">
         Mas’ul yurist
-        {state === "saving" && <span className="text-[10px]">Saqlanmoqda...</span>}
-        {state === "saved" && <span className="text-[10px] text-emerald-600">Saqlandi</span>}
-        {state === "error" && <span className="text-[10px] text-red-500">Xatolik</span>}
+        {state === "saving" && <span className="text-[11px]">Saqlanmoqda...</span>}
+        {state === "saved" && <span className="text-[11px] text-emerald-600">Saqlandi</span>}
+        {state === "error" && <span className="text-[11px] text-red-500">Xatolik</span>}
       </span>
       <select
         value={assignee}

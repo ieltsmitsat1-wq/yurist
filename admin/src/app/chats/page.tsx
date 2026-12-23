@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { format } from "date-fns";
 import {
   getDialogs,
   getMessages,
@@ -17,7 +16,15 @@ import {
   type ChatMessageItem as Message,
   type Transaction,
 } from "@/lib/api";
-import { formatCurrency, formatDate, getStatusColor } from "@/lib/utils";
+import {
+  PAYMENT_METHOD_LABELS,
+  PAYMENT_STATUS_LABELS,
+  formatCurrency,
+  formatDate,
+  formatShortTime,
+  getStatusColor,
+  stageLabel,
+} from "@/lib/utils";
 import InstagramAiToggle from "@/components/instagram-ai-toggle";
 import LeadAssignee from "@/components/lead-assignee";
 import QuickReplies from "@/components/quick-replies";
@@ -53,22 +60,6 @@ function roleKey(dialog: Dialog): string | null {
   return dialog.telegram_id > 0 ? `tg:${dialog.telegram_id}` : null;
 }
 
-const PAYMENT_STATUS_LABELS: Record<string, string> = {
-  pending: "Tasdiqlash kutilmoqda",
-  completed: "Tasdiqlangan",
-  failed: "Tasdiqlanmagan",
-  refunded: "Qaytarilgan",
-  fulfilled: "Xizmat bajarilgan",
-};
-
-const PAYMENT_METHOD_LABELS: Record<string, string> = {
-  telegram_stars: "Telegram Stars",
-  stars: "Telegram Stars",
-  p2p_card: "Chek / karta",
-  payme: "Payme",
-  click: "Click",
-};
-
 export default function ChatsPage() {
   const searchParams = useSearchParams();
   const [dialogs, setDialogs] = useState<Dialog[]>([]);
@@ -82,6 +73,8 @@ export default function ChatsPage() {
   // "" = every status; the ref lets the 5s poll read the current filter
   const [statusFilter, setStatusFilter] = useState("");
   const statusFilterRef = useRef("");
+  // Client whose data is in the profile form; also fills it when the page opens by ?userId=
+  const [profileUserId, setProfileUserId] = useState<number | null>(null);
   const [profileName, setProfileName] = useState("");
   const [profilePhone, setProfilePhone] = useState("");
   const [profileStatus, setProfileStatus] = useState("new");
@@ -95,6 +88,10 @@ export default function ChatsPage() {
   const [loadingTransactions, setLoadingTransactions] = useState(true);
   const [loadingMessages, setLoadingMessages] = useState(false);
   const [sending, setSending] = useState(false);
+  const [sendError, setSendError] = useState("");
+  const [profileNotice, setProfileNotice] = useState<{ ok: boolean; text: string } | null>(null);
+  // Lets a slow response see that another client was opened meanwhile
+  const openUserIdRef = useRef<number | null>(null);
   const [showMessages, setShowMessages] = useState(false);
   // Customer info panel: open by default only where it fits beside the chat (xl+).
   // Safe to read window here: the page renders only after the client-side auth check.
@@ -162,21 +159,25 @@ export default function ChatsPage() {
   }
 
   async function fetchMessages(userId: number) {
+    openUserIdRef.current = userId;
     setLoadingMessages(true);
+    setMessages([]);
+    setSendError("");
     try {
       const data = await getMessages(userId);
-      setMessages(data || []);
+      if (openUserIdRef.current === userId) setMessages(data || []);
     } catch (error) {
       console.error("Failed to fetch messages:", error);
+      if (openUserIdRef.current === userId) setSendError("Xabarlar yuklanmadi. Internetni tekshirib, qayta oching.");
     } finally {
-      setLoadingMessages(false);
+      if (openUserIdRef.current === userId) setLoadingMessages(false);
     }
   }
 
   async function fetchMessagesSilently(userId: number) {
     try {
       const data = await getMessages(userId);
-      if (data) {
+      if (data && openUserIdRef.current === userId) {
         setMessages((prev) => {
           if (JSON.stringify(prev) !== JSON.stringify(data)) {
             return data;
@@ -190,14 +191,9 @@ export default function ChatsPage() {
   }
 
   const handleSelectUser = (userId: number) => {
-    const dialog = dialogs.find((item) => item.user_id === userId);
-    if (dialog) {
-      setProfileName(dialog.full_name || "");
-      setProfilePhone(dialog.phone_number || "");
-      setProfileStatus(dialog.lead_status || "new");
-      setProfileFree(dialog.free_questions_left ?? 0);
-      setRoleDraft(null);
-    }
+    // A draft written for one client must not be sent to the next one
+    if (userId !== selectedUserId) setReplyText("");
+    setProfileUserId(null);
     setSelectedUserId(userId);
     setShowMessages(true);
     fetchMessages(userId);
@@ -206,6 +202,7 @@ export default function ChatsPage() {
   async function handleSaveProfile() {
     if (!selectedUserId) return;
     setSavingProfile(true);
+    setProfileNotice(null);
     try {
       const saved = await updateLeadProfile(selectedUserId, {
         full_name: profileName.trim(),
@@ -242,8 +239,12 @@ export default function ChatsPage() {
             : dialog
         )
       );
+      if (openUserIdRef.current === selectedUserId) setProfileNotice({ ok: true, text: "Saqlandi" });
     } catch (error) {
       console.error("Failed to update customer profile:", error);
+      if (openUserIdRef.current === selectedUserId) {
+        setProfileNotice({ ok: false, text: `Saqlanmadi: ${error instanceof Error ? error.message : "xatolik"}` });
+      }
     } finally {
       setSavingProfile(false);
     }
@@ -254,10 +255,13 @@ export default function ChatsPage() {
     if (!selectedUserId || !replyText.trim()) return;
 
     setSending(true);
+    setSendError("");
     try {
       const newMessage = await sendLawyerMessage(selectedUserId, replyText);
-      setMessages((prev) => [...prev, newMessage]);
-      setReplyText("");
+      if (openUserIdRef.current === selectedUserId) {
+        setMessages((prev) => [...prev, newMessage]);
+        setReplyText("");
+      }
       setDialogs((prev) =>
         prev
           .map((d) =>
@@ -278,6 +282,9 @@ export default function ChatsPage() {
       );
     } catch (error) {
       console.error("Error sending message:", error);
+      if (openUserIdRef.current === selectedUserId) {
+        setSendError(`Xabar yuborilmadi: ${error instanceof Error ? error.message : "xatolik"}`);
+      }
     } finally {
       setSending(false);
     }
@@ -305,7 +312,7 @@ export default function ChatsPage() {
   }, [searchParams]);
 
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    messagesEndRef.current?.scrollIntoView();
   }, [messages]);
 
   useEffect(() => {
@@ -350,6 +357,15 @@ export default function ChatsPage() {
   }, [selectedUserId]);
 
   const selectedDialog = dialogs.find((d) => d.user_id === selectedUserId);
+  if (selectedDialog && profileUserId !== selectedDialog.user_id) {
+    setProfileUserId(selectedDialog.user_id);
+    setProfileName(selectedDialog.full_name || "");
+    setProfilePhone(selectedDialog.phone_number || "");
+    setProfileStatus(selectedDialog.lead_status || "new");
+    setProfileFree(selectedDialog.free_questions_left ?? 0);
+    setRoleDraft(null);
+    setProfileNotice(null);
+  }
   const selectedRoleKey = selectedDialog ? roleKey(selectedDialog) : null;
   const profileRole: RoleValue = roleDraft ?? ((selectedRoleKey && teamRoles[selectedRoleKey]) || "client");
   const selectedTransactions = transactions
@@ -397,7 +413,7 @@ export default function ChatsPage() {
     Boolean(selectedDialog?.instagram_id);
 
   return (
-    <div className="relative flex h-[calc(100vh-8.5rem)] min-h-[560px] overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+    <div className="relative flex h-[calc(100vh-8.5rem)] min-h-[560px] lg:h-[calc(100vh-4rem)] overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
       {/* Left pane: inbox menu */}
       <aside className={`shrink-0 border-r border-slate-200 bg-white ${showMessages ? "hidden md:flex md:w-[280px]" : "flex w-full md:w-[280px]"}`}>
         <div className="flex h-full w-full flex-col">
@@ -488,8 +504,8 @@ export default function ChatsPage() {
                   <div className="min-w-0 flex-1">
                     <div className="mb-0.5 flex items-start justify-between gap-2">
                       <h3 className="truncate text-[13px] font-semibold text-slate-900">{d.full_name}</h3>
-                      <span className="shrink-0 text-[10px] text-slate-400">
-                        {d.last_time ? format(new Date(d.last_time), "HH:mm") : ""}
+                      <span className="shrink-0 text-[11px] text-slate-400">
+                        {formatShortTime(d.last_time)}
                       </span>
                     </div>
                     <p className="truncate text-xs text-slate-500">
@@ -498,12 +514,12 @@ export default function ChatsPage() {
                     </p>
                     <div className="mt-1.5 flex items-center gap-1.5">
                     {d.platform === "instagram" || d.channel === "instagram" || d.instagram_id ? (
-                        <span className="rounded bg-pink-50 px-1.5 py-0.5 text-[9px] font-semibold text-pink-700">Instagram</span>
+                        <span className="rounded bg-pink-50 px-1.5 py-0.5 text-[11px] font-semibold text-pink-700">Instagram</span>
                     ) : (
-                        <span className="rounded bg-sky-50 px-1.5 py-0.5 text-[9px] font-semibold text-sky-700">Telegram</span>
+                        <span className="rounded bg-sky-50 px-1.5 py-0.5 text-[11px] font-semibold text-sky-700">Telegram</span>
                     )}
                       {d.total_messages > 0 && (
-                        <span className="text-[10px] text-slate-400">{d.total_messages} xabar</span>
+                        <span className="text-[11px] text-slate-400">{d.total_messages} xabar</span>
                       )}
                     </div>
                   </div>
@@ -545,7 +561,7 @@ export default function ChatsPage() {
                     : `Telegram • ${selectedDialog?.telegram_id}`}
                 </p>
               </div>
-              <span className={`hidden rounded-full px-2 py-1 text-[10px] font-semibold sm:inline ${
+              <span className={`hidden rounded-full px-2 py-1 text-[11px] font-semibold sm:inline ${
                 selectedPlatformIsInstagram
                   ? "bg-pink-50 text-pink-700"
                   : "bg-sky-50 text-sky-700"
@@ -605,7 +621,7 @@ export default function ChatsPage() {
                                 : "rounded-bl-md border border-slate-200 bg-white text-slate-800"
                           }`}
                         >
-                          <div className={`mb-1 text-[9px] font-semibold ${isLawyer ? "text-indigo-100" : "text-slate-400"}`}>
+                          <div className={`mb-1 text-[11px] font-semibold ${isLawyer ? "text-indigo-100" : "text-slate-400"}`}>
                             {isLawyer ? "Huquqshunos" : isBot ? "Bot / AI" : "Mijoz"}
                           </div>
                           {m.message_type === "photo" && receiptUrls[m.id] && (
@@ -618,8 +634,8 @@ export default function ChatsPage() {
                             </a>
                           )}
                           <div className="whitespace-pre-wrap text-[13px] leading-[1.55]">{m.text}</div>
-                          <div className={`mt-1 text-right text-[9px] ${isLawyer ? "text-indigo-100" : "text-slate-400"}`}>
-                            {m.created_at ? format(new Date(m.created_at), "HH:mm") : ""}
+                          <div className={`mt-1 text-right text-[11px] ${isLawyer ? "text-indigo-100" : "text-slate-400"}`}>
+                            {formatShortTime(m.created_at)}
                           </div>
                         </div>
                       </div>
@@ -635,6 +651,11 @@ export default function ChatsPage() {
                 draft={replyText}
                 onPick={(text) => setReplyText((prev) => (prev.trim() ? `${prev}\n${text}` : text))}
               />
+              {sendError && (
+                <div role="alert" className="mb-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+                  {sendError}
+                </div>
+              )}
               <form onSubmit={handleSendMessage} className="flex items-end gap-2">
                 <textarea
                   value={replyText}
@@ -703,7 +724,7 @@ export default function ChatsPage() {
             </div>
 
             <div className="border-b border-slate-200 px-5 py-4">
-              <h4 className="mb-3 text-[10px] font-bold uppercase tracking-wider text-slate-400">Mijoz ma’lumotlari</h4>
+              <h4 className="mb-3 text-[11px] font-bold uppercase tracking-wider text-slate-400">Mijoz ma’lumotlari</h4>
               <div className="space-y-3 text-xs">
                 <label className="block">
                   <span className="mb-1 block text-slate-400">Ism</span>
@@ -740,6 +761,10 @@ export default function ChatsPage() {
                     onChange={(event) => setProfileStatus(event.target.value)}
                     className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 font-medium text-slate-800"
                   >
+                    {/* a status outside the list would otherwise be shown as "Yangi" */}
+                    {!LEAD_STATUSES.some((status) => status.value === profileStatus) && (
+                      <option value={profileStatus}>{stageLabel(profileStatus)}</option>
+                    )}
                     {LEAD_STATUSES.map((status) => (
                       <option key={status.value} value={status.value}>
                         {status.label}
@@ -772,7 +797,7 @@ export default function ChatsPage() {
                       </button>
                     ))}
                   </div>
-                  <p className="mt-1 text-[10px] text-slate-400">«Saqlash» bosilganda yangilanadi</p>
+                  <p className="mt-1 text-[11px] text-slate-400">«Saqlash» bosilganda yangilanadi</p>
                 </div>
                 <LeadAssignee key={selectedDialog.user_id} userId={selectedDialog.user_id} />
                 {selectedRoleKey && (
@@ -790,7 +815,7 @@ export default function ChatsPage() {
                       ))}
                     </select>
                     {profileRole !== "client" && (
-                      <p className="mt-1 text-[10px] text-slate-400">
+                      <p className="mt-1 text-[11px] text-slate-400">
                         Bot bu akkauntga mijoz sifatida javob bermaydi
                       </p>
                     )}
@@ -804,16 +829,21 @@ export default function ChatsPage() {
                 >
                   {savingProfile ? "Saqlanmoqda..." : "Saqlash"}
                 </button>
+                {profileNotice && (
+                  <p role="status" className={profileNotice.ok ? "text-emerald-700" : "text-red-700"}>
+                    {profileNotice.text}
+                  </p>
+                )}
               </div>
             </div>
 
             <div className="border-b border-slate-200 px-5 py-4">
               <div className="mb-3 flex items-center justify-between">
-                <h4 className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                <h4 className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
                   To‘lovlar
                 </h4>
                 {!loadingTransactions && selectedTransactions.length > 0 && (
-                  <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-500">
+                  <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-500">
                     {selectedTransactions.length}
                   </span>
                 )}
@@ -836,7 +866,7 @@ export default function ChatsPage() {
                           {formatCurrency(transaction.amount)}
                         </span>
                         <span
-                          className={`rounded-full px-1.5 py-0.5 text-[9px] font-semibold ${getStatusColor(
+                          className={`rounded-full px-1.5 py-0.5 text-[11px] font-semibold ${getStatusColor(
                             transaction.payment_status
                           )}`}
                         >
@@ -847,7 +877,7 @@ export default function ChatsPage() {
                       <p className="mt-1 truncate text-xs font-medium text-slate-700">
                         {transaction.service_title || "Yuridik xizmat / Konsultatsiya"}
                       </p>
-                      <div className="mt-2 space-y-1 text-[10px] text-slate-500">
+                      <div className="mt-2 space-y-1 text-[11px] text-slate-500">
                         <div className="flex justify-between gap-2">
                           <span>Usul</span>
                           <span className="text-right font-medium text-slate-700">
@@ -879,7 +909,7 @@ export default function ChatsPage() {
                                   alt="To‘lov cheki"
                                   className="max-h-36 w-full object-contain"
                                 />
-                                <span className="block border-t border-slate-100 px-2 py-1 text-center text-[10px] font-semibold text-indigo-600">
+                                <span className="block border-t border-slate-100 px-2 py-1 text-center text-[11px] font-semibold text-indigo-600">
                                   Chekni kattalashtirish
                                 </span>
                               </a>
@@ -908,7 +938,7 @@ export default function ChatsPage() {
             </div>
 
             <div className="px-5 py-4">
-              <h4 className="mb-3 text-[10px] font-bold uppercase tracking-wider text-slate-400">Suhbat haqida</h4>
+              <h4 className="mb-3 text-[11px] font-bold uppercase tracking-wider text-slate-400">Suhbat haqida</h4>
               <div className="space-y-3">
                 <div className="flex items-center justify-between text-xs">
                   <span className="text-slate-500">Jami xabarlar</span>
@@ -917,7 +947,7 @@ export default function ChatsPage() {
                 <div className="flex items-center justify-between text-xs">
                   <span className="text-slate-500">Oxirgi faollik</span>
                   <span className="font-semibold text-slate-800">
-                    {selectedDialog.last_time ? format(new Date(selectedDialog.last_time), "dd.MM HH:mm") : "-"}
+                    {formatShortTime(selectedDialog.last_time) || "-"}
                   </span>
                 </div>
                 {(selectedDialog.detected_category || selectedDialog.risk_level) && (
@@ -930,7 +960,7 @@ export default function ChatsPage() {
                   </div>
                 )}
                 <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
-                  <span className="mb-1.5 block text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                  <span className="mb-1.5 block text-[11px] font-bold uppercase tracking-wider text-slate-400">
                     Murojaat mazmuni
                   </span>
                   <p className="text-xs leading-relaxed text-slate-700">

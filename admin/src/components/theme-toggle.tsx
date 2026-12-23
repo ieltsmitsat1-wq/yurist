@@ -60,10 +60,10 @@ export default function ThemeToggle() {
       role="switch"
       aria-checked={isGlass}
       title={isGlass ? "Klassik dizaynga qaytish" : "Liquid Glass dizaynini yoqish"}
-      className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition-all text-left cursor-pointer"
+      className="w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition-all text-left cursor-pointer"
     >
       <span className="text-base w-5 text-center">{isGlass ? "🫧" : "🎨"}</span>
-      <span className="flex flex-1 items-center justify-between gap-2 whitespace-nowrap md:opacity-0 md:invisible transition-[opacity,visibility] duration-300 ease-out md:group-hover:delay-150 md:group-hover:opacity-100 md:group-hover:visible">
+      <span className="flex flex-1 items-center justify-between gap-2 whitespace-nowrap">
         <span>Liquid Glass</span>
         <span
           className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors ${

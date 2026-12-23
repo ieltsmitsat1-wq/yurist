@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { approveInquiry, getInquiries, type Inquiry } from "@/lib/api";
-import { formatDate, getStatusColor } from "@/lib/utils";
+import { formatDate, getStatusColor, practiceAreaLabel } from "@/lib/utils";
 
 type QueueFilter = "queue" | "high" | "audit" | "approved";
 
@@ -32,7 +32,7 @@ export default function InquiriesPage() {
       const data = await getInquiries(undefined, 100, status);
       setInquiries(data);
     } catch (error) {
-      console.error(error);
+      setNotice({ kind: "error", text: `Ishlar yuklanmadi: ${error instanceof Error ? error.message : "xatolik"}` });
     } finally {
       setLoading(false);
     }
@@ -78,7 +78,7 @@ export default function InquiriesPage() {
 
   function getRiskBadge(level: string | null) {
     if (!level || level === "none") {
-      return <span className="rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10px] font-semibold text-slate-500">Xavf belgilanmagan</span>;
+      return <span className="rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-semibold text-slate-500">Xavf belgilanmagan</span>;
     }
     const styles: Record<string, string> = {
       low: "border-emerald-200 bg-emerald-50 text-emerald-700",
@@ -91,7 +91,7 @@ export default function InquiriesPage() {
       high: "Yuqori xavf",
     };
     return (
-      <span className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${styles[level] || "border-slate-200 bg-slate-50 text-slate-600"}`}>
+      <span className={`rounded-full border px-2 py-0.5 text-[11px] font-semibold ${styles[level] || "border-slate-200 bg-slate-50 text-slate-600"}`}>
         {labels[level] || level}
       </span>
     );
@@ -178,27 +178,27 @@ export default function InquiriesPage() {
                     <span className="font-mono text-xs text-slate-400">#{item.id}</span>
                     {getRiskBadge(item.risk_level)}
                     {item.risk_score !== null && (
-                      <span className="text-[10px] font-semibold text-slate-500">
+                      <span className="text-[11px] font-semibold text-slate-500">
                         Xavf balli: {item.risk_score}/100
                       </span>
                     )}
                     {item.channel && (
-                      <span className="rounded bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600">
+                      <span className="rounded bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600">
                         {item.channel === "instagram" ? "Instagram" : "Telegram"}
                       </span>
                     )}
                   </div>
                   <div className="flex items-center gap-2">
-                    <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${getStatusColor(item.status)}`}>
+                    <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${getStatusColor(item.status)}`}>
                       {isApproved ? "Tasdiqlangan" : "Ko‘rib chiqilmoqda"}
                     </span>
-                    <span className="text-[10px] text-slate-400">{formatDate(item.created_at)}</span>
+                    <span className="text-[11px] text-slate-400">{formatDate(item.created_at)}</span>
                   </div>
                 </div>
 
                 <div className="grid gap-4 px-4 py-4 md:grid-cols-[minmax(0,1fr)_minmax(240px,0.8fr)] md:px-5">
                   <div className="min-w-0">
-                    <h2 className="mb-2 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                    <h2 className="mb-2 text-[11px] font-bold uppercase tracking-wider text-slate-400">
                       Mijoz murojaati
                     </h2>
                     <p className="whitespace-pre-wrap text-sm leading-relaxed text-slate-800">
@@ -206,13 +206,13 @@ export default function InquiriesPage() {
                     </p>
                     {item.detected_category && (
                       <p className="mt-3 text-[11px] text-slate-500">
-                        Yo‘nalish: <strong className="text-slate-700">{item.detected_category}</strong>
+                        Yo‘nalish: <strong className="text-slate-700">{practiceAreaLabel(item.detected_category)}</strong>
                       </p>
                     )}
                   </div>
 
                   <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
-                    <h2 className="mb-2 text-[10px] font-bold uppercase tracking-wider text-indigo-500">
+                    <h2 className="mb-2 text-[11px] font-bold uppercase tracking-wider text-indigo-500">
                       {isApproved ? "Tasdiqlangan javob" : "AI javob loyihasi"}
                     </h2>
                     {isEditing ? (

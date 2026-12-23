@@ -163,7 +163,7 @@ export default function MandatoryChannelsPage() {
         </div>
         <button
           onClick={handleOpenAdd}
-          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-blue-600 text-white rounded-xl text-sm font-semibold hover:bg-blue-700 shadow-sm transition-all active:scale-95"
+          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-indigo-600 text-white rounded-xl text-sm font-semibold hover:bg-indigo-700 shadow-sm transition-all active:scale-95"
         >
           <span>➕</span> Yangi Kanal / Guruh Qo&apos;shish
         </button>
@@ -295,7 +295,7 @@ export default function MandatoryChannelsPage() {
                         className="inline-flex items-center gap-1 text-blue-600 hover:text-blue-800 hover:underline max-w-xs truncate"
                       >
                         <span className="truncate">{ch.url}</span>
-                        <span className="text-[10px]">↗</span>
+                        <span className="text-[11px]">↗</span>
                       </a>
                     </td>
                     <td className="py-3 px-4 text-center">
@@ -445,7 +445,7 @@ export default function MandatoryChannelsPage() {
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="px-4 py-2 bg-blue-600 text-white rounded-xl text-xs font-semibold hover:bg-blue-700 shadow-sm transition-all disabled:opacity-50"
+                  className="px-4 py-2 bg-indigo-600 text-white rounded-xl text-xs font-semibold hover:bg-indigo-700 shadow-sm transition-all disabled:opacity-50"
                 >
                   {submitting ? "Saqlanmoqda..." : editId ? "Saqlash" : "Qo'shish"}
                 </button>

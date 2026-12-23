@@ -13,6 +13,9 @@ if TYPE_CHECKING:
     from app.db.models.inquiry import Inquiry
     from app.db.models.user import User
 
+# "fulfilled" = paid and the service is done: still the same money
+PAID_STATUSES = ("completed", "fulfilled")
+
 
 class Transaction(Base, TimestampMixin):
     __tablename__ = "transactions"

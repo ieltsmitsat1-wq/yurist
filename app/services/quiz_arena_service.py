@@ -23,7 +23,7 @@ from app.db.models.quiz import (
     QuizQuestion,
     QuizSession,
 )
-from app.db.models.transaction import Transaction
+from app.db.models.transaction import PAID_STATUSES, Transaction
 from app.db.models.user import User
 from app.services.payment_service import PaymentService
 from app.services.quiz_service import TASHKENT_TZ, week_start
@@ -37,7 +37,6 @@ SECONDS_PER_QUESTION = 60
 WEEKLY_FREE_MOCKS = 1
 MOCK_PRICE = 10_000  # so'm, TZ F12.6
 MOCK_TX_REF = "📝 Mock imtihon"
-PAID_STATUSES = ("completed", "fulfilled")
 # Rasch item difficulty (logits) per admin difficulty level; a rough imitation, not the official scale.
 DIFFICULTY_LOGITS = {1: -1.0, 2: 0.0, 3: 1.0}
 THETA_BOUND = 3.0
