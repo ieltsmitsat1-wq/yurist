@@ -6,12 +6,13 @@ import {
   updateTransactionStatus,
   type Transaction,
 } from "@/lib/api";
-import { formatCurrency, formatDate, getStatusColor } from "@/lib/utils";
+import { PAYMENT_METHOD_LABELS, PAYMENT_STATUS_LABELS, formatCurrency, formatDate, getStatusColor } from "@/lib/utils";
 
 export default function TransactionsPage() {
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [filter, setFilter] = useState<string>("");
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
   const [updatingId, setUpdatingId] = useState<number | null>(null);
   const [selectedTx, setSelectedTx] = useState<Transaction | null>(null);
 
@@ -20,8 +21,9 @@ export default function TransactionsPage() {
     try {
       const data = await getTransactions(filter || undefined, 100);
       setTransactions(data);
+      setError("");
     } catch (err) {
-      console.error("Error loading transactions:", err);
+      setError(`To'lovlar yuklanmadi: ${err instanceof Error ? err.message : "xatolik"}`);
     } finally {
       setLoading(false);
     }
@@ -33,6 +35,7 @@ export default function TransactionsPage() {
 
   async function handleStatusChange(txId: number, newStatus: string) {
     setUpdatingId(txId);
+    setError("");
     try {
       await updateTransactionStatus(txId, newStatus);
       setTransactions((prev) =>
@@ -42,7 +45,8 @@ export default function TransactionsPage() {
         setSelectedTx((prev) => prev ? { ...prev, payment_status: newStatus } : null);
       }
     } catch (err) {
-      console.error("Error updating transaction status:", err);
+      setError(`#${txId} holati o'zgarmadi: ${err instanceof Error ? err.message : "xatolik"}`);
+      setSelectedTx(null);
     } finally {
       setUpdatingId(null);
     }
@@ -78,6 +82,10 @@ export default function TransactionsPage() {
           </button>
         </div>
       </div>
+
+      {error && (
+        <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>
+      )}
 
       <div className="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm">
         <div className="hidden lg:block overflow-x-auto">
@@ -165,8 +173,8 @@ export default function TransactionsPage() {
                     <td className="px-5 py-4 align-top whitespace-nowrap">
                       <div className="font-bold text-slate-900">{formatCurrency(tx.amount)}</div>
                       <div className="mt-1">
-                        <span className="text-[10px] font-semibold bg-slate-100 text-slate-700 px-2 py-0.5 rounded-md uppercase tracking-wide border border-slate-200">
-                          {tx.payment_method}
+                        <span className="text-[11px] font-semibold bg-slate-100 text-slate-700 px-2 py-0.5 rounded-md border border-slate-200">
+                          {PAYMENT_METHOD_LABELS[tx.payment_method] || tx.payment_method}
                         </span>
                       </div>
                     </td>
@@ -174,11 +182,11 @@ export default function TransactionsPage() {
                     {/* Holat */}
                     <td className="px-5 py-4 align-top whitespace-nowrap">
                       <span
-                        className={`text-[11px] px-2.5 py-1 rounded-full font-semibold uppercase tracking-wide ${getStatusColor(
+                        className={`text-[11px] px-2.5 py-1 rounded-full font-semibold ${getStatusColor(
                           tx.payment_status
                         )}`}
                       >
-                        {tx.payment_status}
+                        {PAYMENT_STATUS_LABELS[tx.payment_status] || tx.payment_status}
                       </span>
                     </td>
 
@@ -215,7 +223,7 @@ export default function TransactionsPage() {
                             disabled={updatingId === tx.id}
                             onClick={() => handleStatusChange(tx.id, "fulfilled")}
                             title="Xizmat bajarildi deb belgilash"
-                            className="px-2 py-1 text-xs bg-blue-600 hover:bg-blue-700 text-white rounded font-medium shadow-sm transition-colors text-center"
+                            className="px-2 py-1 text-xs bg-indigo-600 hover:bg-indigo-700 text-white rounded font-medium shadow-sm transition-colors text-center"
                           >
                             🏁 Ish bajarildi
                           </button>
@@ -259,8 +267,8 @@ export default function TransactionsPage() {
               <div key={tx.id} className="p-4 space-y-3 hover:bg-slate-50 transition-colors">
                 <div className="flex items-center justify-between">
                   <span className="font-mono text-slate-400 text-xs">#{tx.id}</span>
-                  <span className={`text-[11px] px-2.5 py-1 rounded-full font-semibold uppercase tracking-wide ${getStatusColor(tx.payment_status)}`}>
-                    {tx.payment_status}
+                  <span className={`text-[11px] px-2.5 py-1 rounded-full font-semibold ${getStatusColor(tx.payment_status)}`}>
+                    {PAYMENT_STATUS_LABELS[tx.payment_status] || tx.payment_status}
                   </span>
                 </div>
 
@@ -306,8 +314,8 @@ export default function TransactionsPage() {
                 <div className="flex items-center justify-between">
                   <div>
                     <span className="font-bold text-slate-900">{formatCurrency(tx.amount)}</span>
-                    <span className="ml-2 text-[10px] font-semibold bg-slate-100 text-slate-700 px-2 py-0.5 rounded uppercase border border-slate-200">
-                      {tx.payment_method}
+                    <span className="ml-2 text-[11px] font-semibold bg-slate-100 text-slate-700 px-2 py-0.5 rounded border border-slate-200">
+                      {PAYMENT_METHOD_LABELS[tx.payment_method] || tx.payment_method}
                     </span>
                   </div>
                   <span className="text-[11px] text-slate-400 font-medium">
@@ -338,7 +346,7 @@ export default function TransactionsPage() {
                     <button
                       disabled={updatingId === tx.id}
                       onClick={() => handleStatusChange(tx.id, "fulfilled")}
-                      className="w-full py-1.5 text-xs bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-medium shadow-sm transition-colors text-center"
+                      className="w-full py-1.5 text-xs bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-medium shadow-sm transition-colors text-center"
                     >
                       🏁 Ish bajarildi (Mijozga baholash yuborish)
                     </button>
@@ -418,7 +426,7 @@ export default function TransactionsPage() {
                 </div>
                 <div className="text-xs text-slate-600 flex items-center justify-between">
                   <span>To&apos;lov usuli:</span>
-                  <span className="font-medium text-slate-800 uppercase">{selectedTx.payment_method}</span>
+                  <span className="font-medium text-slate-800">{PAYMENT_METHOD_LABELS[selectedTx.payment_method] || selectedTx.payment_method}</span>
                 </div>
               </div>
 
@@ -434,11 +442,11 @@ export default function TransactionsPage() {
 
             <div className="pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
               <span
-                className={`text-xs px-2.5 py-1 rounded-full font-semibold uppercase tracking-wide ${getStatusColor(
+                className={`text-xs px-2.5 py-1 rounded-full font-semibold ${getStatusColor(
                   selectedTx.payment_status
                 )}`}
               >
-                {selectedTx.payment_status}
+                {PAYMENT_STATUS_LABELS[selectedTx.payment_status] || selectedTx.payment_status}
               </span>
               <div className="flex items-center gap-2">
                 {selectedTx.payment_status === "pending" && (
@@ -463,7 +471,7 @@ export default function TransactionsPage() {
                   <button
                     disabled={updatingId === selectedTx.id}
                     onClick={() => handleStatusChange(selectedTx.id, "fulfilled")}
-                    className="px-3 py-1.5 text-xs bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-medium shadow-sm transition-colors"
+                    className="px-3 py-1.5 text-xs bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-medium shadow-sm transition-colors"
                   >
                     🏁 Ish bajarildi
                   </button>

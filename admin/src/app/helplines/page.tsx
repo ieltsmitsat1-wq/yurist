@@ -153,7 +153,7 @@ export default function HelplinesPage() {
         </div>
         <button
           onClick={handleOpenAdd}
-          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-blue-600 text-white rounded-xl text-sm font-semibold hover:bg-blue-700 shadow-sm transition-all active:scale-95"
+          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-indigo-600 text-white rounded-xl text-sm font-semibold hover:bg-indigo-700 shadow-sm transition-all active:scale-95"
         >
           <span>➕</span> Yangi Telefon Qo&apos;shish
         </button>
@@ -293,17 +293,17 @@ export default function HelplinesPage() {
               <div key={h.id} className="p-4 space-y-2.5 hover:bg-slate-50/50">
                 <div className="flex justify-between items-start gap-2">
                   <div>
-                    <span className="inline-flex items-center text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">
+                    <span className="inline-flex items-center text-[11px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">
                       📂 {h.category_uz}
                     </span>
                     <div className="font-semibold text-sm text-slate-900 mt-1">{h.organization_uz}</div>
                   </div>
                   {h.is_active ? (
-                    <span className="px-2 py-0.5 bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-semibold rounded-full">
+                    <span className="px-2 py-0.5 bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-semibold rounded-full">
                       Faol
                     </span>
                   ) : (
-                    <span className="px-2 py-0.5 bg-slate-100 text-slate-500 border border-slate-200 text-[10px] font-semibold rounded-full">
+                    <span className="px-2 py-0.5 bg-slate-100 text-slate-500 border border-slate-200 text-[11px] font-semibold rounded-full">
                       Faol emas
                     </span>
                   )}
@@ -311,7 +311,7 @@ export default function HelplinesPage() {
 
                 <div className="font-mono text-xs font-semibold text-blue-600 bg-blue-50/70 p-2 rounded-lg flex items-center justify-between">
                   <span>📞 {h.phone_number}</span>
-                  <span className="text-[10px] font-normal text-slate-400">Tartib: #{h.order}</span>
+                  <span className="text-[11px] font-normal text-slate-400">Tartib: #{h.order}</span>
                 </div>
 
                 {h.description_uz && (
@@ -536,7 +536,7 @@ export default function HelplinesPage() {
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="px-5 py-2 text-xs font-semibold bg-blue-600 text-white rounded-xl hover:bg-blue-700 disabled:opacity-50"
+                  className="px-5 py-2 text-xs font-semibold bg-indigo-600 text-white rounded-xl hover:bg-indigo-700 disabled:opacity-50"
                 >
                   {submitting ? "Saqlanmoqda..." : "Saqlash"}
                 </button>

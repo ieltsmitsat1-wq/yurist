@@ -14,7 +14,7 @@ import {
   type RiskItem,
   type ChartPoint,
 } from "@/lib/api";
-import { PLATFORM_LABELS, formatCurrency, getRiskColor, stageLabel } from "@/lib/utils";
+import { PLATFORM_LABELS, fillDays, formatCurrency, getRiskColor, stageLabel } from "@/lib/utils";
 import StatsCard from "@/components/stats-card";
 import SimpleChart from "@/components/simple-chart";
 
@@ -78,7 +78,7 @@ export default function DashboardPage() {
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-bold text-slate-900">Dashboard</h1>
-          <p className="text-sm text-slate-500 mt-1">Umumiy ko&apos;rsatkichlar, voronka, manbalar va jamoa</p>
+          <p className="text-sm text-slate-500 mt-1">Umumiy ko&apos;rsatkichlar, mijozlar bosqichi, manbalar va jamoa</p>
         </div>
         <div className="inline-flex rounded-lg border border-slate-300 overflow-hidden">
           {PERIODS.map((p) => (
@@ -107,10 +107,7 @@ export default function DashboardPage() {
             {crm.won + crm.lost > 0 && (
               <li>Yakunlangan muzokaralarning <b>{crm.win_rate}%</b>ida mijoz rozi bo&apos;ldi ({crm.won} ta rozi, {crm.lost} ta rad etdi).</li>
             )}
-            <li>Hozir jarayondagi bitimlar umumiy qiymati: <b>{formatCurrency(crm.open_pipeline_value)}</b>.</li>
-            {crm.tasks.overdue > 0 && (
-              <li className="text-red-600"><b>{crm.tasks.overdue}</b> ta vazifaning muddati o&apos;tib ketgan — &quot;Bugun&quot; sahifasida ko&apos;ring.</li>
-            )}
+            <li><b>{crm.paying_clients}</b> ta mijoz to&apos;lov qilgan.</li>
           </ul>
         </div>
       )}
@@ -124,23 +121,12 @@ export default function DashboardPage() {
         </div>
       )}
 
-      {crm && (
-        <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
-          <Kpi label="Mijozga aylanish (konversiya)" value={`${crm.conversion_rate}%`} sub={`${crm.won} ta murojaat mijoz bo'ldi`} />
-          <Kpi label="Rozi bo'lganlar ulushi" value={`${crm.win_rate}%`} sub={`${crm.won} rozi / ${crm.lost} rad etdi`} />
-          <Kpi label="Ochiq bitimlar" value={formatCurrency(crm.open_pipeline_value)} sub="bitim summalari bo'yicha" />
-          <Kpi label="To'lagan mijozlar" value={String(crm.paying_clients)} sub={`O'rtacha: ${formatCurrency(crm.avg_revenue_per_client)}`} />
-          <Kpi label="Ochiq vazifalar" value={String(crm.tasks.open)} sub={`${crm.tasks.done_period} ta bajarildi (${days} kun)`} />
-          <Kpi label="Muddati o'tgan" value={String(crm.tasks.overdue)} sub="vazifalar" danger={crm.tasks.overdue > 0} />
-        </div>
-      )}
-
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <Card title={`📈 Yangi foydalanuvchilar (${days} kun)`}>
-          <SimpleChart data={usersChart} dataKey="count" color="#6366f1" />
+          <SimpleChart data={fillDays(usersChart, "count", days)} dataKey="count" color="#6366f1" label="Yangi foydalanuvchilar" />
         </Card>
         <Card title={`📊 So'rovlar (${days} kun)`}>
-          <SimpleChart data={inquiriesChart} dataKey="count" color="#3b82f6" />
+          <SimpleChart data={fillDays(inquiriesChart, "count", days)} dataKey="count" color="#3b82f6" label="So'rovlar" />
         </Card>
       </div>
 
@@ -151,7 +137,7 @@ export default function DashboardPage() {
             {formatCurrency(revenueChart.reduce((sum, p) => sum + Number(p.revenue || 0), 0))}
           </span>
         </div>
-        <SimpleChart data={revenueChart} dataKey="revenue" color="#10b981" />
+        <SimpleChart data={fillDays(revenueChart, "revenue", days)} dataKey="revenue" color="#10b981" label="Daromad (so'm)" />
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -162,14 +148,14 @@ export default function DashboardPage() {
                 <Bar key={f.stage} label={stageLabel(f.stage)} count={f.count} max={maxFunnel} extra={f.value ? formatCurrency(f.value) : undefined} color={f.stage === "closed_lost" ? "bg-red-400" : f.stage === "closed_won" ? "bg-emerald-500" : "bg-indigo-500"} />
               ))}
               {crm.other_stages.map((f) => (
-                <Bar key={f.stage} label={f.stage} count={f.count} max={maxFunnel} color="bg-slate-400" />
+                <Bar key={f.stage} label={stageLabel(f.stage)} count={f.count} max={maxFunnel} color="bg-slate-400" />
               ))}
             </div>
           </Card>
         )}
 
         {crm && (
-          <Card title="📥 Lead manbalari">
+          <Card title="📥 Mijozlar qayerdan keldi">
             <div className="space-y-3">
               {crm.sources.length === 0 && <div className="text-sm text-slate-400">Ma&apos;lumot yo&apos;q</div>}
               {[...crm.sources].sort((a, b) => b.count - a.count).map((s) => (
@@ -180,7 +166,7 @@ export default function DashboardPage() {
         )}
 
         {crm && (
-          <Card title="👥 Jamoa yuklamasi (tayinlangan leadlar)">
+          <Card title="👥 Jamoa yuklamasi (biriktirilgan mijozlar)">
             <div className="space-y-3">
               {crm.team.length === 0 && <div className="text-sm text-slate-400">Yurist yoki admin qo&apos;shilmagan (Sozlamalar)</div>}
               {crm.team.map((t) => (
@@ -212,16 +198,6 @@ export default function DashboardPage() {
           </div>
         </Card>
       </div>
-    </div>
-  );
-}
-
-function Kpi({ label, value, sub, danger }: { label: string; value: string; sub?: string; danger?: boolean }) {
-  return (
-    <div className={`bg-white rounded-xl border p-4 ${danger ? "border-red-200" : "border-slate-200"}`}>
-      <div className="text-xs text-slate-500">{label}</div>
-      <div className={`text-xl font-bold mt-1 ${danger ? "text-red-600" : "text-slate-900"}`}>{value}</div>
-      {sub && <div className="text-xs text-slate-400 mt-1">{sub}</div>}
     </div>
   );
 }

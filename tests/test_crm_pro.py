@@ -209,14 +209,16 @@ async def test_analytics_and_csv_export(client: AsyncClient) -> None:
         s.add_all([won, lost, new])
         await s.flush()
         s.add(Transaction(user_id=won.id, amount=Decimal(200000), payment_method="p2p_card", payment_status="completed"))
+        s.add(Transaction(user_id=lost.id, amount=Decimal(50000), payment_method="p2p_card", payment_status="fulfilled"))
+        s.add(Transaction(user_id=new.id, amount=Decimal(70000), payment_method="p2p_card", payment_status="refunded"))
         await s.commit()
 
     data = (await client.get("/api/v1/crm/analytics")).json()
     assert data["total_leads"] == 3
     assert data["won"] == 1 and data["lost"] == 1
     assert data["win_rate"] == 50.0
-    assert data["total_revenue"] == 200000.0
-    assert data["paying_clients"] == 1
+    assert data["total_revenue"] == 250000.0  # a fulfilled service is still paid, a refund is not
+    assert data["paying_clients"] == 2
     assert any(f["stage"] == "closed_won" and f["count"] == 1 for f in data["funnel"])
 
     csv_res = await client.get("/api/v1/crm/export.csv")

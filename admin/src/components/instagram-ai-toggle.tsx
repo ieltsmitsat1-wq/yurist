@@ -53,7 +53,7 @@ export default function InstagramAiToggle({ instagramId }: { instagramId: string
         <span className={`h-1.5 w-1.5 rounded-full ${paused ? "bg-amber-500" : "bg-emerald-500 animate-pulse"}`} />
         {paused === null ? "AI holati..." : paused ? "AI pauzada · Yoqish" : "AI faol · Pauza"}
       </button>
-      {error && <span className="text-[10px] text-red-600">{error}</span>}
+      {error && <span className="text-[11px] text-red-600">{error}</span>}
     </div>
   );
 }

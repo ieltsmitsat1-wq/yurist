@@ -36,10 +36,10 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   // Initial loading state while verifying local auth
   if (isAuthenticated === null || !isAuthenticated) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-900">
+      <div className="min-h-screen flex items-center justify-center bg-slate-50">
         <div className="flex flex-col items-center gap-3">
           <div className="w-10 h-10 border-4 border-indigo-500 border-t-transparent rounded-full animate-spin" />
-          <span className="text-sm font-medium text-slate-400">Avtorizatsiya tekshirilmoqda...</span>
+          <span className="text-sm font-medium text-slate-500">Avtorizatsiya tekshirilmoqda...</span>
         </div>
       </div>
     );
@@ -50,23 +50,23 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       {/* Mobile Sidebar Overlay */}
       {sidebarOpen && (
         <div 
-          className="fixed inset-0 bg-slate-900/50 z-40 md:hidden"
+          className="fixed inset-0 bg-slate-900/50 z-40 lg:hidden"
           onClick={() => setSidebarOpen(false)}
         />
       )}
 
       {/* Sidebar Wrapper */}
       <div 
-        className={`fixed inset-y-0 left-0 z-50 w-64 transform md:relative md:w-16 md:hover:w-64 md:translate-x-0 transition-[width,transform] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] md:hover:delay-100 ${
+        className={`fixed inset-y-0 left-0 z-50 w-60 shrink-0 transform transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] lg:relative lg:translate-x-0 ${
           sidebarOpen ? "translate-x-0" : "-translate-x-full"
         }`}
       >
         <Sidebar onClose={() => setSidebarOpen(false)} />
       </div>
 
-      <div className="flex-1 flex flex-col overflow-hidden w-full">
+      <div className="flex-1 min-w-0 flex flex-col overflow-hidden">
         {/* Mobile Header */}
-        <header className="md:hidden flex items-center justify-between bg-white border-b border-slate-200 px-4 h-16 shrink-0">
+        <header className="lg:hidden flex items-center justify-between bg-white border-b border-slate-200 px-4 h-16 shrink-0">
           <div className="flex items-center gap-2">
             <div className="w-8 h-8 bg-indigo-600 rounded-lg flex items-center justify-center">
               <span className="text-white text-sm font-bold">⚖️</span>
@@ -75,6 +75,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           </div>
           <button 
             onClick={() => setSidebarOpen(true)}
+            aria-label="Menyuni ochish"
             className="p-2 text-slate-600 hover:bg-slate-100 rounded-lg"
           >
             <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">

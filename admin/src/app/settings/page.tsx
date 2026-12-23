@@ -391,11 +391,11 @@ export default function SettingsPage() {
         </div>
 
         {/* Section Navigation Tabs */}
-        <div className="flex items-center gap-2 border-b border-slate-200 pb-3 overflow-x-auto">
+        <div className="flex items-center gap-2 flex-wrap border-b border-slate-200 pb-3">
           <button
             type="button"
             onClick={() => setActiveSection("organization")}
-            className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold transition-all cursor-pointer ${
+            className={`flex items-center gap-2 whitespace-nowrap px-4 py-2.5 rounded-xl text-sm font-bold transition-all cursor-pointer ${
               activeSection === "organization"
                 ? "bg-indigo-600 text-white shadow-sm"
                 : "bg-white text-slate-600 hover:bg-slate-100 border border-slate-200"
@@ -406,7 +406,7 @@ export default function SettingsPage() {
           <button
             type="button"
             onClick={() => setActiveSection("bot")}
-            className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold transition-all cursor-pointer ${
+            className={`flex items-center gap-2 whitespace-nowrap px-4 py-2.5 rounded-xl text-sm font-bold transition-all cursor-pointer ${
               activeSection === "bot"
                 ? "bg-indigo-600 text-white shadow-sm"
                 : "bg-white text-slate-600 hover:bg-slate-100 border border-slate-200"
@@ -417,7 +417,7 @@ export default function SettingsPage() {
           <button
             type="button"
             onClick={() => setActiveSection("menu")}
-            className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold transition-all cursor-pointer ${
+            className={`flex items-center gap-2 whitespace-nowrap px-4 py-2.5 rounded-xl text-sm font-bold transition-all cursor-pointer ${
               activeSection === "menu"
                 ? "bg-indigo-600 text-white shadow-sm"
                 : "bg-white text-slate-600 hover:bg-slate-100 border border-slate-200"
@@ -428,7 +428,7 @@ export default function SettingsPage() {
           <button
             type="button"
             onClick={() => setActiveSection("law")}
-            className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold transition-all cursor-pointer ${
+            className={`flex items-center gap-2 whitespace-nowrap px-4 py-2.5 rounded-xl text-sm font-bold transition-all cursor-pointer ${
               activeSection === "law"
                 ? "bg-indigo-600 text-white shadow-sm"
                 : "bg-white text-slate-600 hover:bg-slate-100 border border-slate-200"
@@ -439,7 +439,7 @@ export default function SettingsPage() {
           <button
             type="button"
             onClick={() => setActiveSection("access")}
-            className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold transition-all cursor-pointer ${
+            className={`flex items-center gap-2 whitespace-nowrap px-4 py-2.5 rounded-xl text-sm font-bold transition-all cursor-pointer ${
               activeSection === "access"
                 ? "bg-indigo-600 text-white shadow-sm"
                 : "bg-white text-slate-600 hover:bg-slate-100 border border-slate-200"
@@ -450,7 +450,7 @@ export default function SettingsPage() {
           <button
             type="button"
             onClick={() => setActiveSection("prompts")}
-            className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold transition-all cursor-pointer ${
+            className={`flex items-center gap-2 whitespace-nowrap px-4 py-2.5 rounded-xl text-sm font-bold transition-all cursor-pointer ${
               activeSection === "prompts"
                 ? "bg-indigo-600 text-white shadow-sm"
                 : "bg-white text-slate-600 hover:bg-slate-100 border border-slate-200"
@@ -461,7 +461,7 @@ export default function SettingsPage() {
           <button
             type="button"
             onClick={() => setActiveSection("credentials")}
-            className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold transition-all cursor-pointer ${
+            className={`flex items-center gap-2 whitespace-nowrap px-4 py-2.5 rounded-xl text-sm font-bold transition-all cursor-pointer ${
               activeSection === "credentials"
                 ? "bg-indigo-600 text-white shadow-sm"
                 : "bg-white text-slate-600 hover:bg-slate-100 border border-slate-200"
@@ -756,22 +756,22 @@ export default function SettingsPage() {
                         {item.role === "group" && (
                           <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
                             {item.lead_topic_id && (
-                              <span className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-md font-mono font-bold bg-emerald-50 text-emerald-800 border border-emerald-200" title="Leadlar Topiki">
+                              <span className="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-md font-mono font-bold bg-emerald-50 text-emerald-800 border border-emerald-200" title="Leadlar Topiki">
                                 📌 Lead: #{item.lead_topic_id}
                               </span>
                             )}
                             {item.contact_topic_id && (
-                              <span className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-md font-mono font-bold bg-blue-50 text-blue-800 border border-blue-200" title="Aloqa Topiki">
+                              <span className="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-md font-mono font-bold bg-blue-50 text-blue-800 border border-blue-200" title="Aloqa Topiki">
                                 📞 Aloqa: #{item.contact_topic_id}
                               </span>
                             )}
                             {item.payment_topic_id && (
-                              <span className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-md font-mono font-bold bg-purple-50 text-purple-800 border border-purple-200" title="To'lovlar Topiki">
+                              <span className="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-md font-mono font-bold bg-purple-50 text-purple-800 border border-purple-200" title="To'lovlar Topiki">
                                 💳 To&apos;lov: #{item.payment_topic_id}
                               </span>
                             )}
                             {!item.lead_topic_id && !item.contact_topic_id && !item.payment_topic_id && (
-                              <span className="text-[10px] text-slate-400 italic">
+                              <span className="text-[11px] text-slate-400 italic">
                                 Topiklar sozlanmagan
                               </span>
                             )}
@@ -859,22 +859,22 @@ export default function SettingsPage() {
                     {item.role === "group" && (
                       <div className="flex flex-wrap items-center gap-1.5 mt-2">
                         {item.lead_topic_id && (
-                          <span className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-md font-mono font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">
+                          <span className="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-md font-mono font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">
                             📌 Lead: #{item.lead_topic_id}
                           </span>
                         )}
                         {item.contact_topic_id && (
-                          <span className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-md font-mono font-bold bg-blue-50 text-blue-800 border border-blue-200">
+                          <span className="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-md font-mono font-bold bg-blue-50 text-blue-800 border border-blue-200">
                             📞 Aloqa: #{item.contact_topic_id}
                           </span>
                         )}
                         {item.payment_topic_id && (
-                          <span className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-md font-mono font-bold bg-purple-50 text-purple-800 border border-purple-200">
+                          <span className="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-md font-mono font-bold bg-purple-50 text-purple-800 border border-purple-200">
                             💳 To&apos;lov: #{item.payment_topic_id}
                           </span>
                         )}
                         {!item.lead_topic_id && !item.contact_topic_id && !item.payment_topic_id && (
-                          <span className="text-[10px] text-slate-400 italic">
+                          <span className="text-[11px] text-slate-400 italic">
                             Topiklar sozlanmagan
                           </span>
                         )}
@@ -1305,7 +1305,7 @@ export default function SettingsPage() {
                         placeholder="Masalan: 12 (bo'sh qolsa yuborilmaydi)"
                         className="w-full px-3 py-2 text-xs font-mono border border-slate-300 rounded-lg bg-white focus:ring-2 focus:ring-indigo-500 placeholder:text-slate-400"
                       />
-                      <p className="text-[10px] text-slate-500 mt-0.5">
+                      <p className="text-[11px] text-slate-500 mt-0.5">
                         Botdan ro&apos;yxatdan o&apos;tgan mijozlar (Ism, telefon, yozishdan maqsadi)
                       </p>
                     </div>
@@ -1327,7 +1327,7 @@ export default function SettingsPage() {
                         placeholder="Masalan: 14 (bo'sh qolsa yuborilmaydi)"
                         className="w-full px-3 py-2 text-xs font-mono border border-slate-300 rounded-lg bg-white focus:ring-2 focus:ring-indigo-500 placeholder:text-slate-400"
                       />
-                      <p className="text-[10px] text-slate-500 mt-0.5">
+                      <p className="text-[11px] text-slate-500 mt-0.5">
                         To&apos;lov qilgan mijozlar bilan huquqshunos tezkor bog&apos;lanishi uchun (Ism, telefon, xizmat turi, muammo)
                       </p>
                     </div>
@@ -1349,7 +1349,7 @@ export default function SettingsPage() {
                         placeholder="Masalan: 16 (bo'sh qolsa yuborilmaydi)"
                         className="w-full px-3 py-2 text-xs font-mono border border-slate-300 rounded-lg bg-white focus:ring-2 focus:ring-indigo-500 placeholder:text-slate-400"
                       />
-                      <p className="text-[10px] text-slate-500 mt-0.5">
+                      <p className="text-[11px] text-slate-500 mt-0.5">
                         Mijoz to&apos;lov chekini yuborganda skrinshot/chek rasmi va to&apos;lov rekvizitlari
                       </p>
                     </div>

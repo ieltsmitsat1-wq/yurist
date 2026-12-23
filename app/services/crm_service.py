@@ -15,7 +15,7 @@ from app.db.models.appointment import Appointment
 from app.db.models.crm import CrmLeadProfile, CrmNote, CrmTask
 from app.db.models.inquiry import Inquiry
 from app.db.models.system_access import SystemAccess
-from app.db.models.transaction import Transaction
+from app.db.models.transaction import PAID_STATUSES, Transaction
 from app.db.models.user import User
 from app.services import crm_insights as insights
 
@@ -284,7 +284,7 @@ class CrmService:
             return {}
         stmt = (
             select(Transaction.user_id, func.sum(Transaction.amount))
-            .where(Transaction.user_id.in_(user_ids), Transaction.payment_status == "completed")
+            .where(Transaction.user_id.in_(user_ids), Transaction.payment_status.in_(PAID_STATUSES))
             .group_by(Transaction.user_id)
         )
         return {row[0]: float(row[1] or 0) for row in (await session.execute(stmt)).all()}
@@ -325,7 +325,7 @@ class CrmService:
             await session.execute(select(func.count(User.id)).where(User.referred_by_id == user.id))
         ).scalar() or 0
 
-        total_paid = sum((t.amount for t in txs if t.payment_status == "completed"), Decimal(0))
+        total_paid = sum((t.amount for t in txs if t.payment_status in PAID_STATUSES), Decimal(0))
         profile_data = serialize_profile(profile, team)
         summary: dict[str, Any] = {
             "lead_status": user.lead_status,
@@ -472,20 +472,20 @@ class CrmService:
         revenue_period = (
             await session.execute(
                 select(func.sum(Transaction.amount)).where(
-                    Transaction.payment_status == "completed", Transaction.created_at >= since
+                    Transaction.payment_status.in_(PAID_STATUSES), Transaction.created_at >= since
                 )
             )
         ).scalar() or 0
         paying_clients = (
             await session.execute(
                 select(func.count(func.distinct(Transaction.user_id))).where(
-                    Transaction.payment_status == "completed"
+                    Transaction.payment_status.in_(PAID_STATUSES)
                 )
             )
         ).scalar() or 0
         total_revenue = (
             await session.execute(
-                select(func.sum(Transaction.amount)).where(Transaction.payment_status == "completed")
+                select(func.sum(Transaction.amount)).where(Transaction.payment_status.in_(PAID_STATUSES))
             )
         ).scalar() or 0
 

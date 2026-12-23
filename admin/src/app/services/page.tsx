@@ -4,6 +4,14 @@ import { useEffect, useState } from "react";
 import { getServices, createService, updateService, deleteService, type Service } from "@/lib/api";
 import { formatCurrency } from "@/lib/utils";
 
+const SERVICE_TYPE_LABELS: Record<string, string> = {
+  consultation: "Konsultatsiya",
+  audit: "Audit",
+  claim: "Da'vo ariza",
+  court: "Sud himoyasi",
+  retainer: "Oylik hamrohlik",
+};
+
 export default function ServicesPage() {
   const [services, setServices] = useState<Service[]>([]);
   const [loading, setLoading] = useState(true);
@@ -162,11 +170,9 @@ export default function ServicesPage() {
                 onChange={(e) => setForm({ ...form, service_type: e.target.value })}
                 className="w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm bg-white focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
               >
-                <option value="consultation">Konsultatsiya</option>
-                <option value="audit">Audit</option>
-                <option value="claim">Da'vo ariza</option>
-                <option value="court">Sud himoyasi</option>
-                <option value="retainer">Oylik hamrohlik</option>
+                {Object.entries(SERVICE_TYPE_LABELS).map(([value, label]) => (
+                  <option key={value} value={value}>{label}</option>
+                ))}
               </select>
             </div>
             <div className="col-span-1 md:col-span-2 flex items-center gap-2 mt-2">
@@ -232,7 +238,7 @@ export default function ServicesPage() {
                     </td>
                     <td className="px-5 py-4">
                       <span className="text-[11px] font-semibold bg-indigo-50 border border-indigo-100 text-indigo-700 px-2.5 py-1 rounded-md uppercase tracking-wide">
-                        {s.service_type}
+                        {SERVICE_TYPE_LABELS[s.service_type] || s.service_type}
                       </span>
                     </td>
                     <td className="px-5 py-4 font-bold text-slate-900">{formatCurrency(s.price)}</td>

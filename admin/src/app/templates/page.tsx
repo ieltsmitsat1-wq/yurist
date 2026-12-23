@@ -203,7 +203,7 @@ export default function TemplatesPage() {
           </label>
           <button
             onClick={openAdd}
-            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-blue-600 text-white rounded-xl text-sm font-semibold hover:bg-blue-700 shadow-sm"
+            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-indigo-600 text-white rounded-xl text-sm font-semibold hover:bg-indigo-700 shadow-sm"
           >
             <span>➕</span> Yangi namuna
           </button>
@@ -247,7 +247,7 @@ export default function TemplatesPage() {
                       <p className="text-xs text-slate-500 mt-1 line-clamp-2 whitespace-pre-line">{t.body_uz}</p>
                     </div>
                     <div className="flex items-center gap-1.5 shrink-0">
-                      <span className="text-[10px] text-slate-400">#{t.order}</span>
+                      <span className="text-[11px] text-slate-400">#{t.order}</span>
                       <button
                         onClick={() => openEdit(t)}
                         className="px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:text-blue-600 hover:bg-blue-50 rounded-lg"
@@ -405,7 +405,7 @@ export default function TemplatesPage() {
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="px-5 py-2 text-xs font-semibold bg-blue-600 text-white rounded-xl hover:bg-blue-700 disabled:opacity-50"
+                  className="px-5 py-2 text-xs font-semibold bg-indigo-600 text-white rounded-xl hover:bg-indigo-700 disabled:opacity-50"
                 >
                   {submitting ? "Saqlanmoqda..." : "Saqlash"}
                 </button>

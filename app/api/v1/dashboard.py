@@ -1,5 +1,6 @@
 """Dashboard analytics and statistics API for admin panel."""
 
+from collections import Counter
 from datetime import UTC, datetime, timedelta
 from typing import Annotated, Any
 
@@ -8,7 +9,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.models.inquiry import Inquiry
-from app.db.models.transaction import Transaction
+from app.db.models.transaction import PAID_STATUSES, Transaction
 from app.db.models.user import User
 from app.db.session import get_db_session
 
@@ -31,7 +32,7 @@ async def get_dashboard_stats(
     # Total revenue (completed transactions)
     res_rev = await session.execute(
         select(func.coalesce(func.sum(Transaction.amount), 0)).where(
-            Transaction.payment_status == "completed"
+            Transaction.payment_status.in_(PAID_STATUSES)
         )
     )
     total_revenue = float(res_rev.scalar() or 0)
@@ -110,8 +111,10 @@ async def get_risk_breakdown(
         .order_by(func.count(Inquiry.id).desc())
     )
     res = await session.execute(stmt)
-    rows = res.all()
-    return [{"level": row[0], "count": row[1]} for row in rows]
+    counts: Counter[str] = Counter()
+    for level, count in res.all():
+        counts["unrated" if level == "none" else level] += count  # both mean "not rated"
+    return [{"level": level, "count": count} for level, count in counts.most_common()]
 
 
 @router.get("/users-chart")
@@ -168,7 +171,7 @@ async def get_revenue_chart(
             func.date(Transaction.created_at).label("date"),
             func.coalesce(func.sum(Transaction.amount), 0).label("revenue"),
         )
-        .where(Transaction.payment_status == "completed")
+        .where(Transaction.payment_status.in_(PAID_STATUSES))
         .where(Transaction.created_at >= since)
         .group_by(func.date(Transaction.created_at))
         .order_by(func.date(Transaction.created_at))
