@@ -2,11 +2,13 @@
 
 import logging
 
-from aiogram import F, Router
+from aiogram import Bot, F, Router
 from aiogram.types import CallbackQuery, Message
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.bot.keyboards.keyboards import sos_options_kb
 from app.db.models.user import User
+from app.services.org_settings_service import OrgSettingsService
 
 logger = logging.getLogger(__name__)
 
@@ -86,22 +88,31 @@ async def handle_raid_guide(callback: CallbackQuery, user: User | None = None) -
 
 
 @router.callback_query(F.data == "sos_call_lawyer")
-async def handle_sos_call(callback: CallbackQuery, user: User | None = None) -> None:
-    """Instant lawyer dispatch hotline."""
+async def handle_sos_call(
+    callback: CallbackQuery, session: AsyncSession, bot: Bot, user: User | None = None
+) -> None:
+    """Alert staff at once and show the lawyer's real contact phone."""
     if not callback.message:
         return
+    from app.bot.handlers.public.inquiry import notify_admin_high_risk
+
     lang = user.language if user else "uz"
+    if user:
+        await notify_admin_high_risk(bot, user, "SOS: yuristni chaqirish tugmasi bosildi", 95)
+    org = await OrgSettingsService.get_settings(session)
+    phone = OrgSettingsService.phone_text(org, lang)
     hotline = (
-        "🚨 <b>Favqulodda Huquqshunos Chaqiruvi:</b>\n\n"
-        "Zudlik bilan navbatchi huquqshunos bilan bog'laning:\n"
-        "📞 <b>+998 (90) 000-00-00</b> (24/7 Shoshilinch liniya)\n\n"
-        "<i>Qo'ng'iroq paytida shaxsingizni, hozirgi joylashuvingizni (geolokatsiyani) "
-        "va sizni kim ushlab turganini qisqa va aniq ayting.</i>"
+        "🚨 <b>Shoshilinch murojaat operatorga yuborildi</b>\n\n"
+        f"📞 Yurist telefoni: <b>{phone}</b>\n"
+        f"⏰ Ish vaqti: {org.working_hours}\n\n"
+        "<i>Telefon raqamingizni, qayerda ekaningizni va nima bo'lganini shu yerga yozing. "
+        "Hayotingiz xavf ostida bo'lsa, darhol 112 yoki 102 ga qo'ng'iroq qiling.</i>"
         if lang == "uz"
-        else "🚨 <b>Срочный вызов юриста:</b>\n\n"
-        "Горячая линия дежурного юриста:\n"
-        "📞 <b>+998 (90) 000-00-00</b> (Круглосуточно)\n\n"
-        "<i>Назовите ваше имя, текущее местоположение и орган, проводящий задержание.</i>"
+        else "🚨 <b>Срочное обращение отправлено оператору</b>\n\n"
+        f"📞 Телефон юриста: <b>{phone}</b>\n"
+        f"⏰ График: {org.working_hours}\n\n"
+        "<i>Напишите сюда ваш номер телефона, где вы находитесь и что случилось. "
+        "Если есть угроза жизни, сразу звоните 112 или 102.</i>"
     )
     await callback.answer()
     await callback.message.answer(hotline)

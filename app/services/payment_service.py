@@ -9,6 +9,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import settings
 from app.db.models.service import Service
 from app.db.models.transaction import Transaction
 from app.db.models.user import User
@@ -327,7 +328,10 @@ class PaymentService:
 
         Once the catalog has any row, it belongs to the admin: services they edited,
         retyped or deactivated must never be re-created on restart or deploy.
+        With a services sheet set up, prices come only from it, so nothing is seeded.
         """
+        if settings.SERVICES_SHEET_ID:
+            return 0
         res = await session.execute(select(Service.id).limit(1))
         if res.scalar_one_or_none() is not None:
             return 0

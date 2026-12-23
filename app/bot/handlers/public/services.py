@@ -174,16 +174,19 @@ async def handle_services_menu(
         "💼 <b>Yuridik Xizmatlar va Rasmiy Tariflar</b>\n\n"
         "Malakali huquqshunoslar tomonidan ko'rsatiladigan professional huquqiy xizmatlar bilan tanishing va o'zingizga keraklisini tanlang:\n\n"
         "✅ Rasmiy yuridik shartnoma\n"
-        "✅ 100% maxfiylik va huquqiy himoya\n"
+        "✅ Shaxsiy ma'lumotlaringiz rozilik shartlari asosida himoyalanadi\n"
         "✅ Qonuniy asoslangan professional yondashuv"
         if lang == "uz"
         else "💼 <b>Юридические Услуги и Тарифы</b>\n\n"
         "Ознакомьтесь с перечнем профессиональных правовых услуг и выберите нужный тариф:\n\n"
         "✅ Официальный юридический договор\n"
-        "✅ 100% конфиденциальность и правовая защита\n"
+        "✅ Ваши персональные данные защищены по условиям согласия\n"
         "✅ Опытные квалифицированные специалисты"
     )
-    await message.answer(intro, reply_markup=await catalog_kb(session, lang))
+    kb = await catalog_kb(session, lang)
+    if len(kb.inline_keyboard) == 1:  # only the contact button: the price list is not loaded yet
+        intro += "\n\nNarxni operator aytadi." if lang == "uz" else "\n\nСтоимость сообщит оператор."
+    await message.answer(intro, reply_markup=kb)
 
 
 @router.callback_query(F.data == "back_to_services")
@@ -354,7 +357,7 @@ async def handle_order_service_cta(
             await callback.message.answer(text, reply_markup=payment_methods_kb(service.id, lang))
     else:
         # Fallback to direct lawyer contact if matching service not found
-        await handle_contact_lawyer(callback, user)
+        await handle_contact_lawyer(callback, session, user)
 
 
 @router.callback_query(F.data.startswith("pay_p2p:"))
@@ -404,7 +407,7 @@ async def handle_p2p_payment(
 
     from app.services.org_settings_service import OrgSettingsService
     org_settings = await OrgSettingsService.get_settings(session)
-    card_number = org_settings.card_number
+    card_number = OrgSettingsService.card_text(org_settings, user.language)
     card_holder = org_settings.card_holder
 
     p2p_text = (
@@ -429,67 +432,6 @@ async def handle_p2p_payment(
         await callback.message.answer(p2p_text)
 
 
-@router.callback_query(F.data.startswith("pay_stars:"))
-async def handle_stars_payment(
-    callback: CallbackQuery,
-    session: AsyncSession,
-    bot: Bot,
-    user: User | None = None,
-) -> None:
-    """Handle Telegram Stars invoice order request safely."""
-    if not callback.message or not callback.data or not user:
-        return
-
-    service_id = int(callback.data.split(":")[1])
-    service = await PaymentService.get_service_by_id(session, service_id)
-    if not service:
-        return
-
-    tx = await PaymentService.create_transaction(
-        session=session,
-        user=user,
-        amount=service.price,
-        payment_method="stars",
-        transaction_ref=service.title_uz,
-    )
-
-    lang = user.language
-    price_fmt = PaymentService.format_service_price(service.price)
-
-    # Notify admin / lawyer about Stars invoice request
-    notify_chat = settings.ADMIN_GROUP_ID or settings.LAWYER_TELEGRAM_ID
-    if notify_chat:
-        alert = (
-            "⭐ <b>YANGI BUYURTMA (Telegram Stars)</b>\n\n"
-            f"👤 <b>Mijoz:</b> {html.escape(user.full_name or 'Noma\'lum', quote=False)}\n"
-            f"📱 <b>Telefon:</b> {html.escape(user.phone_number or 'Kiritilmagan', quote=False)}\n"
-            f"💼 <b>Xizmat:</b> {service.title_uz}\n"
-            f"💵 <b>Summa:</b> {price_fmt}\n"
-            f"🔢 <b>Tranzaksiya:</b> #{tx.id}"
-        )
-        try:
-            await bot.send_message(chat_id=notify_chat, text=alert)
-        except Exception as e:  # noqa: BLE001
-            logger.warning("Could not notify admin about Stars transaction #%d: %s", tx.id, e)
-
-    stars_text = (
-        f"⭐ <b>Telegram Stars orqali buyurtma (Tranzaksiya #{tx.id})</b>\n\n"
-        f"💼 Xizmat: <b>{service.title_uz}</b>\n"
-        f"💵 Narxi: <b>{price_fmt}</b>\n\n"
-        "Telegram Stars orqali individual hisob-faktura (invoys) olish uchun "
-        "huquqshunos bilan bog'laning yoki huquqshunosning javobini kuting."
-        if lang == "uz"
-        else f"⭐ <b>Заказ через Telegram Stars (Транзакция #{tx.id})</b>\n\n"
-        f"💼 Услуга: <b>{service.title_ru}</b>\n"
-        f"💵 Стоимость: <b>{price_fmt}</b>\n\n"
-        "Для выставления индивидуального счета в Telegram Stars свяжитесь с юристом "
-        "или ожидайте сообщения от специалиста."
-    )
-    await callback.answer()
-    if isinstance(callback.message, Message):
-        await callback.message.answer(stars_text)
-
-
 @router.callback_query(F.data == "contact_lawyer")
 async def handle_contact_lawyer(
     callback: CallbackQuery, session: AsyncSession, user: User | None = None
@@ -501,11 +443,11 @@ async def handle_contact_lawyer(
     from app.services.org_settings_service import OrgSettingsService
 
     org_settings = await OrgSettingsService.get_settings(session)
-    contact_phone = org_settings.contact_phone
-    office_address = org_settings.office_address
     working_hours = org_settings.working_hours
 
     lang = user.language if user else "uz"
+    contact_phone = OrgSettingsService.phone_text(org_settings, lang)
+    office_address = OrgSettingsService.address_text(org_settings, lang)
     text = (
         "👤 <b>Huquqshunos bilan to'g'ridan-to'g'ri aloqa:</b>\n\n"
         f"📞 Telefon: {contact_phone}\n"

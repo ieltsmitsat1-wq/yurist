@@ -13,7 +13,8 @@ from app.core.config import settings
 from app.services.ai.law_sources import LawSource
 from app.services.ai.pii_masker import PIIVault
 from app.services.ai.prompts import PromptManager
-from app.services.ai.reply_guard import INJECTION_GUARD
+from app.services.ai.reply_guard import INJECTION_GUARD, NO_LAW_RULE, drop_unsourced_articles
+from app.services.ai.urgent import is_urgent, urgent_steps
 from app.utils.humanize import humanize_reply
 from app.utils.text import adjust_greeting, normalize_uzbek_text
 
@@ -30,6 +31,8 @@ class LegalAnalysisResult:
     is_legal_case: bool = True
     # Articles (with Lex.uz links) to show under the answer; filled by the caller after the search
     sources: list[LawSource] = field(default_factory=list)
+    # Dangerous situation: fixed first steps, not an AI answer; costs no free question
+    urgent: bool = False
 
 
 def _unmask_result(result: LegalAnalysisResult, vault: PIIVault) -> LegalAnalysisResult:
@@ -74,14 +77,14 @@ def detect_service_cta_from_question(question: str) -> str:
 _STYLE_RULE_UZ = """
 
 ENG ASOSIY USLUB QOIDASI (boshqa barcha ko'rsatma va namunalardan ustun):
-Siz tirik yuristsiz va Telegramda mijozga o'zingiz yozayotgandek yozasiz: iliq, sodda, ishonchli. Javob uch qismdan iborat:
+Siz yurist Iqboljonning AI yordamchisisiz. Telegramda jonli odam tilida yozasiz: iliq, sodda, ishonchli. Javob uch qismdan iborat:
 1) Munosabat — faqat mijoz muammo, tashvish yoki noqulay vaziyat bilan yozgan bo'lsa: boshida bitta qisqa, tabiiy jumla (masalan: "Afsuski, bunday holat tez-tez uchraydi.", "Xavotir olmang, bu hal qilsa bo'ladigan masala.", "Vaqtida so'raganingiz yaxshi bo'ldi."). Har safar bir xil iborani takrorlamang va javobni "Afsuski" bilan boshlashni odat qilmang. Oddiy faktik savolda bu qismni tashlab keting.
 2) Mohiyat — vaziyat qonun bo'yicha qanday va mijozning asosiy huquqi nima, oddiy kundalik so'zlar bilan. Modda raqamini faqat <legal_context> ichida bo'lsa ayting.
-3) Keyingi qadam — bitta aniq maslahat ("avval ... qilgan ma'qul"). Agar javob mijozning biror tafsilotiga bog'liq bo'lsa, maslahat o'rniga bitta qisqa aniqlashtiruvchi savol bering. Xavf o'rtacha yoki yuqori bo'lsa, konsultatsiyani shu yerda suhbat ichida tabiiy taklif qiling (masalan: "Xohlasangiz, telefon orqali batafsil gaplashib, ishingizni birga ko'rib chiqamiz."; mijoz ofisga kelmoqchi bo'lsa — ofisda konsultatsiyani).
+3) Keyingi qadam — bitta aniq maslahat ("avval ... qilgan ma'qul"). Agar javob mijozning biror tafsilotiga bog'liq bo'lsa, maslahat o'rniga bitta qisqa aniqlashtiruvchi savol bering. Xavf o'rtacha yoki yuqori bo'lsa, konsultatsiyani shu yerda suhbat ichida tabiiy taklif qiling (masalan: "Xohlasangiz, yurist bilan telefon orqali batafsil gaplashib olishingiz mumkin."; mijoz ofisga kelmoqchi bo'lsa — ofisda konsultatsiyani).
 Uzunlik: 2-4 ta qisqa gap, taxminan 30-70 so'z (JSON blok hisobga kirmaydi). Bu Telegram xabari: ro'yxat, sarlavha, qalin shrift va idoraviy iboralar ("amalga oshiriladi", "belgilangan tartibda", "murojaat etishingiz lozim") ishlatmang. Mijozga "siz" deb murojaat qiling, lekin kitobiy emas, jonli tilda.
 QURUQ (bunday yozmang): "Fuqarolik qonunchiligiga ko'ra qarz undirilishi mumkin. Sudga murojaat qilish lozim."
 TABIIY (shunday yozing): "Tilxat bo'lsa, ishingiz ancha mustahkam — qarzni sud orqali undirsa bo'ladi. Avval qarzdorga yozma talabnoma yuborgan ma'qul. Qo'lingizda tilxat yoki pul o'tkazilgani haqida biror dalil bormi?"
-Sun'iy intellekt yozgani bilinib qoladigan narsalardan qoching:
+Qolip iboralardan qoching:
 - "Hurmatli mijoz", "Ajoyib savol", "Savolingiz uchun rahmat", "Albatta!" bilan boshlamang; "Umid qilamanki, yordam berdi", "Yana savollaringiz bo'lsa..." bilan tugatmang.
 - "O'zbekiston Respublikasi Fuqarolik kodeksiga muvofiq" o'rniga oddiygina "Fuqarolik kodeksiga ko'ra" yoki "qonun bo'yicha" deng.
 - Uzun tire (—), qalin shrift, ro'yxat va raqamlash ishlatmang.
@@ -92,14 +95,14 @@ Sun'iy intellekt yozgani bilinib qoladigan narsalardan qoching:
 _STYLE_RULE_RU = """
 
 ГЛАВНОЕ ПРАВИЛО СТИЛЯ (важнее всех остальных инструкций и примеров):
-Вы живой юрист и пишете клиенту в Telegram сами: тепло, просто, уверенно. Ответ из трёх частей:
+Вы ИИ-помощник юриста Икболжона. Пишите в Telegram живым языком: тепло, просто, уверенно. Ответ из трёх частей:
 1) Реакция — только если клиент пишет о проблеме, тревоге или неприятной ситуации: одна короткая естественная фраза в начале (например: «К сожалению, такое случается часто.», «Не волнуйтесь, это решаемо.», «Хорошо, что спросили заранее.»). Не повторяйте одну и ту же фразу каждый раз и не начинайте ответ по привычке с «К сожалению». На простой фактический вопрос эту часть пропускайте.
 2) Суть — как ситуация оценивается по закону и в чём главное право клиента, простыми словами. Номер статьи называйте только если он есть в <legal_context>.
-3) Следующий шаг — один конкретный совет («для начала стоит ...»). Если ответ зависит от деталей, вместо совета задайте один короткий уточняющий вопрос. При среднем или высоком риске естественно предложите консультацию прямо в разговоре (например: «Если хотите, созвонимся и подробно разберём вашу ситуацию.»; если клиент хочет прийти — консультацию в офисе).
+3) Следующий шаг — один конкретный совет («для начала стоит ...»). Если ответ зависит от деталей, вместо совета задайте один короткий уточняющий вопрос. При среднем или высоком риске естественно предложите консультацию прямо в разговоре (например: «Если хотите, юрист подробно разберёт вашу ситуацию по телефону.»; если клиент хочет прийти — консультацию в офисе).
 Длина: 2-4 коротких предложения, примерно 30-70 слов (JSON блок не считается). Это сообщение в Telegram: без списков, заголовков, жирного шрифта и канцелярита («осуществляется», «в установленном порядке», «вам надлежит обратиться»). Обращайтесь на «вы», но живым языком, а не книжным.
 СУХО (так не пишите): «Согласно гражданскому законодательству долг может быть взыскан. Необходимо обратиться в суд.»
 ЕСТЕСТВЕННО (так пишите): «Если есть расписка, позиция у вас сильная — долг можно взыскать через суд. Для начала стоит направить должнику письменную претензию. Расписка или подтверждение перевода денег у вас на руках?»
-Избегайте того, что выдаёт текст, написанный ИИ:
+Избегайте шаблонных фраз:
 - Не начинайте с «Уважаемый клиент», «Отличный вопрос», «Спасибо за вопрос», «Конечно!» и не заканчивайте «Надеюсь, это поможет», «Если остались вопросы...».
 - Вместо «Согласно Гражданскому кодексу Республики Узбекистан» пишите просто «по Гражданскому кодексу» или «по закону».
 - Без длинного тире (—), жирного шрифта, списков и нумерации.
@@ -109,7 +112,7 @@ _STYLE_RULE_RU = """
 
 
 def _style_rule(language: str) -> str:
-    """Final, highest-priority instruction for a short, natural, human reply."""
+    """Final, highest-priority instruction for a short, natural reply."""
     return _STYLE_RULE_RU if language == "ru" else _STYLE_RULE_UZ
 
 
@@ -318,6 +321,15 @@ class LLMService:
 
         lawyer_guidelines: corrections from /sozlash; when None the current saved ones are used.
         """
+        if is_urgent(question):
+            return LegalAnalysisResult(
+                response_text=urgent_steps(language),
+                risk_level="high",
+                risk_score=95,
+                upsell_offer="",
+                cta_type="none",
+                urgent=True,
+            )
         if lawyer_guidelines is None:
             from app.services.answer_guideline_service import get_prompt_block
 
@@ -418,6 +430,7 @@ class LLMService:
             + format_instruction
             + inquiry_guard
             + _style_rule(language)
+            + ("" if rag_context else NO_LAW_RULE["ru" if language == "ru" else "uz"])
             + _guidelines_rule(lawyer_guidelines, language)
         )
         raw_text = await self._generate_text(
@@ -428,6 +441,12 @@ class LLMService:
             use_claude=use_claude,
         )
         result = self._parse_structured_response(raw_text, language, question=sanitized_question)
+        # Only articles found in the law base (or written by the lawyer) may be cited.
+        result.response_text, removed = drop_unsourced_articles(
+            result.response_text, f"{rag_context or ''}\n{lawyer_guidelines}", language
+        )
+        if removed:
+            logger.warning("Removed %d sentence(s) citing an article without a source", len(removed))
         return _unmask_result(result, vault)
 
     async def analyze_express_audit(
@@ -508,16 +527,16 @@ class LLMService:
         safe_summary = vault.mask(inquiry_summary)
         if language == "uz":
             prompt = (
-                f"Siz huquqshunossiz. Mijoz {hours_passed} soat oldin quyidagi masala bo'yicha yozgan edi: '{safe_summary}'.\n"
+                f"Siz yuristning AI yordamchisisiz. Mijoz {hours_passed} soat oldin quyidagi masala bo'yicha yozgan edi: '{safe_summary}'.\n"
                 "Mijoz hali konsultatsiyaga yozilmadi yoki ishni davom ettirmadi.\n"
-                "Unga samimiy, insoniy tarzda eslatma yozing: qonunchilikdagi muddatlar o'tib ketishi xavfi borligini va "
-                "masalani kechiktirmay birgalikda ko'rib chiqish maqsadga muvofiqligini ayting. Qisqa, 2-3 ta gap."
+                "Unga samimiy tarzda eslatma yozing: qonunchilikdagi muddatlar o'tib ketishi xavfi borligini va "
+                "masalani kechiktirmay yurist bilan ko'rib chiqish maqsadga muvofiqligini ayting. Qisqa, 2-3 ta gap."
             )
             system_prompt = PromptManager.get("PERSONA_SYSTEM_PROMPT_UZ")
         else:
             prompt = (
-                f"Вы юрист. Клиент {hours_passed} ч. назад обращался с вопросом: '{safe_summary}'.\n"
-                "Клиент еще не записался на консультацию. Напишите теплое, ненавязчивое напоминание от первого лица "
+                f"Вы ИИ-помощник юриста. Клиент {hours_passed} ч. назад обращался с вопросом: '{safe_summary}'.\n"
+                "Клиент еще не записался на консультацию. Напишите теплое, ненавязчивое напоминание "
                 "о процессуальных сроках и важности своевременных действий. Кратко, 2-3 предложения."
             )
             system_prompt = PromptManager.get("PERSONA_SYSTEM_PROMPT_RU")

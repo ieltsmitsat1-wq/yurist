@@ -275,11 +275,6 @@ def payment_methods_kb(service_id: int, lang: str = "uz") -> InlineKeyboardMarku
             ],
             [
                 InlineKeyboardButton(
-                    text="⭐ Telegram Stars", callback_data=f"pay_stars:{service_id}"
-                )
-            ],
-            [
-                InlineKeyboardButton(
                     text="👤 Huquqshunos bilan bog'lanish va buyurtma berish",
                     callback_data="contact_lawyer",
                 )
@@ -295,11 +290,6 @@ def payment_methods_kb(service_id: int, lang: str = "uz") -> InlineKeyboardMarku
             [
                 InlineKeyboardButton(
                     text="💳 Оплата картой (P2P)", callback_data=f"pay_p2p:{service_id}"
-                )
-            ],
-            [
-                InlineKeyboardButton(
-                    text="⭐ Telegram Stars", callback_data=f"pay_stars:{service_id}"
                 )
             ],
             [

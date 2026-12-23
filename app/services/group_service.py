@@ -122,7 +122,7 @@ async def answer_question(
         conversation_history=None,
         approved_response_examples=examples,
     )
-    if analysis.is_legal_case:
+    if analysis.is_legal_case and not analysis.urgent:
         await UserService.decrement_question(session, user)
         analysis.sources = pick_sources(analysis.response_text, sources)
     session.add(

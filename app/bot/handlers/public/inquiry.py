@@ -22,7 +22,9 @@ from app.db.models.user import User
 from app.db.session import AsyncSessionLocal
 from app.services.access_service import AccessService
 from app.services.ai import law_sources
+from app.services.ai.assistant_intro import name_reply
 from app.services.ai.law_sources import LawSource
+from app.services.ai.urgent import is_urgent
 from app.services.chat_service import ChatService
 from app.services.inquiry_debouncer import BufferedMessage, inquiry_debouncer
 from app.services.inquiry_service import InquiryService
@@ -125,14 +127,16 @@ def _with_footer(text: str, footer: str) -> str:
     return f"{text}\n\n{footer}" if footer else text
 
 
-async def _notify_admin_high_risk(
+async def notify_admin_high_risk(
     bot: Bot,
     user: User,
     question: str,
     risk_score: int,
 ) -> None:
     """Send immediate alert to lawyer/admin group for high-risk cases."""
-    if not settings.ADMIN_GROUP_ID:
+    chat_id = settings.ADMIN_GROUP_ID or settings.LAWYER_TELEGRAM_ID
+    if not chat_id:
+        logger.error("Urgent request from user #%s: no staff chat is configured", user.id)
         return
 
     alert_text = (
@@ -140,11 +144,12 @@ async def _notify_admin_high_risk(
         f"👤 <b>Mijoz:</b> {html.escape(user.full_name or 'Noma\'lum', quote=False)}\n"
         f"📱 <b>Telefon:</b> {html.escape(user.phone_number or 'Ko\'rsatilmagan', quote=False)}\n"
         f"🔴 <b>Xavf bali:</b> {risk_score}/100\n"
-        f"💬 <b>Savol:</b> {question[:300]}...\n\n"
+        f"💬 <b>Savol:</b> {html.escape(question[:300], quote=False)}\n\n"
         "👉 Huquqshunos aralashuvi va zudlik bilan qo'ng'iroq qilish tavsiya etiladi."
     )
     try:
-        await bot.send_message(chat_id=settings.ADMIN_GROUP_ID, text=alert_text)
+        await bot.send_message(chat_id=chat_id, text=alert_text)
+        return
     except Exception as e:  # noqa: BLE001
         logger.warning("Failed to send high-risk alert to admin group: %s", e)
         # Handle automatic migration from normal group to supergroup
@@ -157,8 +162,17 @@ async def _notify_admin_high_risk(
                 try:
                     await bot.send_message(chat_id=new_chat_id, text=alert_text)
                     logger.info("Successfully sent alert to migrated supergroup: %d", new_chat_id)
+                    return
                 except Exception as retry_err:  # noqa: BLE001
                     logger.warning("Retry to supergroup %d failed: %s", new_chat_id, retry_err)
+    # The group did not take it: write to the lawyer directly
+    if settings.LAWYER_TELEGRAM_ID and settings.LAWYER_TELEGRAM_ID != chat_id:
+        try:
+            await bot.send_message(chat_id=settings.LAWYER_TELEGRAM_ID, text=alert_text)
+            return
+        except Exception as e:  # noqa: BLE001
+            logger.warning("High-risk alert to the lawyer failed: %s", e)
+    logger.error("Nobody received the urgent alert about user #%s", user.id)
 
 
 async def _check_preconditions(
@@ -227,6 +241,28 @@ async def handle_inquiry_button_click(
     await message.answer(t("inquiry_invite", lang))
 
 
+async def _answer_urgent(
+    message: Message, session: AsyncSession, bot: Bot, user: User, text: str, message_ids: list[int]
+) -> None:
+    """First steps to the client, an alert to staff and an urgent CRM task."""
+    from app.services.lead_automation import on_sos
+
+    await notify_admin_high_risk(bot, user, text, 95)
+    await on_sos(session, user, text)
+    await session.commit()
+    _, analysis = await inquiry_service.process_text_inquiry(
+        session=session, user=user, question_text=text, exclude_message_ids=message_ids
+    )
+    await message.answer(analysis.response_text)
+    await ChatService.log_message(
+        session=session,
+        user_id=user.id,
+        telegram_id=user.telegram_id,
+        sender_type="bot",
+        text=analysis.response_text,
+    )
+
+
 async def process_aggregated_inquiry(
     user: User,
     batch: list[BufferedMessage],
@@ -248,6 +284,11 @@ async def process_aggregated_inquiry(
         stmt = select(User).where(User.id == user.id)
         res = await session.execute(stmt)
         fresh_user = res.scalar_one_or_none() or user
+
+        # Someone detained or beaten gets the first steps even without a phone or free questions
+        if is_urgent(combined_text):
+            await _answer_urgent(last_message, session, bot, fresh_user, combined_text, batch_msg_ids)
+            return
 
         # 1. Check preconditions (phone verification and question balance)
         if not await _check_preconditions(last_message, fresh_user, session=session):
@@ -413,20 +454,14 @@ async def process_aggregated_inquiry(
 
         # Check if user is asking for the lawyer's name / identity
         if is_name_inquiry(combined_text):
-            low = combined_text.lower()
-            if any(en_w in low for en_w in ["what is your name", "what's your name", "who are you", "your name"]):
-                name_reply = "My name is Iqboljon. I am a professional lawyer in Uzbekistan. If you have any legal questions, please describe them in detail."
-            elif lang == "ru" or any(ru_w in low for ru_w in ["как вас зовут", "как тебя зовут", "ваше имя", "кто вы"]):
-                name_reply = "Меня зовут Икболжон. Я профессиональный практикующий юрист. Если у вас есть правовые вопросы, подробно опишите вашу ситуацию."
-            else:
-                name_reply = "Mening ismim — Iqboljon. O'zbekiston Respublikasi qonunchiligi bo'yicha professional yuristman. Agar huquqiy masalada savollaringiz bo'lsa, bemalol yozib qoldirishingiz mumkin."
-            await last_message.answer(name_reply)
+            intro = name_reply(combined_text, lang)
+            await last_message.answer(intro)
             await ChatService.log_message(
                 session=session,
                 user_id=fresh_user.id,
                 telegram_id=fresh_user.telegram_id,
                 sender_type="bot",
-                text=name_reply,
+                text=intro,
             )
             return
 
@@ -505,7 +540,7 @@ async def process_aggregated_inquiry(
 
                 await on_sos(session, fresh_user, combined_text)
                 await session.commit()
-                await _notify_admin_high_risk(bot, fresh_user, combined_text, analysis.risk_score)
+                await notify_admin_high_risk(bot, fresh_user, combined_text, analysis.risk_score)
 
             # 7. Notify supergroup forum topics for new lead
             from app.services.group_notification_service import GroupNotificationService
@@ -610,6 +645,15 @@ async def handle_voice_inquiry(
             audio_path=temp_path,
         )
 
+        if analysis.is_legal_case and analysis.risk_level == "high":
+            from app.services.lead_automation import on_sos
+
+            await on_sos(session, user, inquiry.stt_transcript or "Ovozli murojaat")
+            await session.commit()
+            await notify_admin_high_risk(
+                bot, user, inquiry.stt_transcript or "Ovozli murojaat", analysis.risk_score
+            )
+
         reply_kb = (
             cta_keyboard(analysis.cta_type, lang)
             if analysis.is_legal_case and analysis.cta_type != "none"
@@ -640,15 +684,6 @@ async def handle_voice_inquiry(
             sender_type="bot",
             text=analysis.response_text,
         )
-
-        if analysis.is_legal_case and analysis.risk_level == "high":
-            from app.services.lead_automation import on_sos
-
-            await on_sos(session, user, inquiry.stt_transcript or "Ovozli murojaat")
-            await session.commit()
-            await _notify_admin_high_risk(
-                bot, user, inquiry.stt_transcript or "Ovozli murojaat", analysis.risk_score
-            )
 
         # Notify supergroup forum topics for new lead
         if user.lead_status in ("verified_lead", "new"):

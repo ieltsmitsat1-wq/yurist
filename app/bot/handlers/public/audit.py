@@ -179,13 +179,13 @@ async def handle_order_audit(callback: CallbackQuery, user: User | None = None) 
         "💼 <b>To'liq Shartnoma Auditi xizmati</b>\n\n"
         "Huquqshunos hujjatning barcha bandlarini amaldagi qonunchilikka muvofiq tekshiradi, "
         "barcha yashirin risklarni olib tashlaydi va sizning manfaatlaringizni to'liq himoya qiluvchi tahrirni tayyorlaydi.\n\n"
-        "Xizmat narxi: <b>150 000 so'm</b>\n\n"
+        "Xizmat narxini operator aytadi.\n\n"
         "Buyurtma berish uchun quyidagi to'lov usulini tanlang yoki huquqshunos bilan bog'laning."
         if lang == "uz"
         else "💼 <b>Полный аудит договора</b>\n\n"
         "Юрист проверит все пункты на соответствие законодательству РУз, "
         "устранит скрытые риски и составит безопасную редакцию документа.\n\n"
-        "Стоимость: <b>150 000 сум</b>."
+        "Стоимость сообщит оператор."
     )
     await callback.answer()
     if isinstance(callback.message, Message):

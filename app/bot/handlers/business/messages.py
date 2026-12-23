@@ -15,10 +15,12 @@ from app.db.models.inquiry import Inquiry
 from app.db.models.service import Service
 from app.db.models.transaction import Transaction
 from app.services import services_sheet
+from app.services.ai.assistant_intro import name_reply, with_first_notice
 from app.services.ai.llm_client import LLMService
 from app.services.ai.personal_inquiry import is_name_inquiry, is_personal_identity_inquiry
 from app.services.ai.rag import RAGService
 from app.services.ai.reply_guard import strip_commitments
+from app.services.ai.urgent import is_urgent, urgent_steps
 from app.services.chat_service import ChatService
 from app.services.group_notification_service import GroupNotificationService
 from app.services.org_settings_service import OrgSettingsService
@@ -262,6 +264,8 @@ def is_general_services_inquiry(text: str) -> bool:
 
 def format_services_catalog_text(services: Sequence[Service], lang: str = "uz") -> str:
     """Format rich catalog of active legal services for business chat."""
+    if not services:
+        return "Стоимость услуг сообщит оператор." if lang == "ru" else "Xizmat narxini operator aytadi."
     if lang == "ru":
         lines = [
             "💼 <b>Наши квалифицированные юридические услуги и тарифы:</b>\n"
@@ -617,6 +621,10 @@ async def handle_business_message(
     # 5. Client message: Check if chat is currently paused by lawyer takeover
     if redis_client and await BusinessPauseManager.is_paused(chat_id, redis_client):
         logger.info("AI response skipped for chat %d (Lawyer takeover active)", chat_id)
+        if is_urgent(question_text):
+            from app.bot.handlers.public.inquiry import notify_admin_high_risk
+
+            await notify_admin_high_risk(bot, client_user, question_text, 95)
         return
 
     # =========================================================================
@@ -633,6 +641,28 @@ async def handle_business_message(
             purpose=question_text,
         )
         logger.info("Captured phone %s for user %d in business chat", found_phone, client_user.id)
+
+    # Dangerous situation: first steps and a staff alert, before prices or AI answers
+    if is_urgent(question_text):
+        from app.bot.handlers.public.inquiry import notify_admin_high_risk
+        from app.services.lead_automation import on_sos
+
+        await notify_admin_high_risk(bot, client_user, question_text, 95)
+        await on_sos(session, client_user, question_text)
+        await session.commit()
+        steps = await with_first_notice(
+            session, client_user.id, urgent_steps(client_user.language), client_user.language
+        )
+        await message.answer(text=steps)
+        await ChatService.log_message(
+            session=session,
+            user_id=client_user.id,
+            telegram_id=bot.id,
+            sender_type="bot",
+            text=steps,
+            is_business=True,
+        )
+        return
 
     # 1. Read Redis state for business chat session
     awaiting_choice = False
@@ -685,7 +715,7 @@ async def handle_business_message(
                 "💳 <b>To'lov ma'lumotlari</b>\n\n"
                 f"💼 Xizmat: <b>{target_service.title_uz}</b>\n"
                 f"💵 To'lov summasi: <b>{price_fmt}</b>\n\n"
-                f"💳 Karta raqami: <code>{org_settings.card_number}</code>\n"
+                f"💳 Karta raqami: <code>{OrgSettingsService.card_text(org_settings)}</code>\n"
                 f"👤 Qabul qiluvchi: <b>{org_settings.card_holder}</b>\n\n"
                 "<i>To'lovni amalga oshirgach, to'lov cheki (skrinshot)ni ushbu chatga yuboring. "
                 "Huquqshunos to'lovni tasdiqlashi bilan xizmat ko’rsatish darhol boshlanadi.</i>"
@@ -767,22 +797,16 @@ async def handle_business_message(
             )
             return
 
-    # 2.65. Check if user is asking for the lawyer's name / identity
+    # 2.65. Check if user is asking for the name / identity
     if is_name_inquiry(question_text):
-        low = question_text.lower()
-        if any(en_w in low for en_w in ["what is your name", "what's your name", "who are you", "your name"]):
-            name_reply = "My name is Iqboljon. I am a professional lawyer in Uzbekistan. If you have any legal questions, please describe them in detail."
-        elif client_user.language == "ru" or any(ru_w in low for ru_w in ["как вас зовут", "как тебя зовут", "ваше имя", "кто вы"]):
-            name_reply = "Меня зовут Икболжон. Я профессиональный практикующий юрист. Если у вас есть правовые вопросы, подробно опишите вашу ситуацию."
-        else:
-            name_reply = "Mening ismim — Iqboljon. O'zbekiston Respublikasi qonunchiligi bo'yicha professional yuristman. Agar huquqiy masalada savollaringiz bo'lsa, bemalol yozib qoldirishingiz mumkin."
-        await message.answer(text=name_reply)
+        intro = name_reply(question_text, client_user.language)
+        await message.answer(text=intro)
         await ChatService.log_message(
             session=session,
             user_id=client_user.id,
             telegram_id=bot.id,
             sender_type="bot",
-            text=name_reply,
+            text=intro,
             is_business=True,
         )
         return
@@ -870,7 +894,7 @@ async def handle_business_message(
             "💳 <b>To'lov ma'lumotlari</b>\n\n"
             f"💼 Xizmat: <b>{chosen_service.title_uz}</b>\n"
             f"💵 To'lov summasi: <b>{price_fmt}</b>\n\n"
-            f"💳 Karta raqami: <code>{org_settings.card_number}</code>\n"
+            f"💳 Karta raqami: <code>{OrgSettingsService.card_text(org_settings)}</code>\n"
             f"👤 Qabul qiluvchi: <b>{org_settings.card_holder}</b>\n\n"
             "<i>To'lovni amalga oshirgach, to'lov cheki (skrinshot)ni ushbu chatga yuboring. "
             "Huquqshunos to'lovni tasdiqlashi bilan xizmat ko’rsatish darhol boshlanadi.</i>"
@@ -942,7 +966,7 @@ async def handle_business_message(
             "💳 <b>To'lov ma'lumotlari</b>\n\n"
             f"💼 Xizmat: <b>{target_service.title_uz}</b>\n"
             f"💵 To'lov summasi: <b>{price_fmt}</b>\n\n"
-            f"💳 Karta raqami: <code>{org_settings.card_number}</code>\n"
+            f"💳 Karta raqami: <code>{OrgSettingsService.card_text(org_settings)}</code>\n"
             f"👤 Qabul qiluvchi: <b>{org_settings.card_holder}</b>\n\n"
             "<i>To'lovni amalga oshirgach, to'lov cheki (skrinshot)ni ushbu chatga yuboring. "
             "Huquqshunos to'lovni tasdiqlashi bilan xizmat ko’rsatish darhol boshlanadi.</i>"
@@ -959,7 +983,7 @@ async def handle_business_message(
         return
 
     # =========================================================================
-    # D. GENERATE UNDETECTABLE HUMAN ATTORNEY LEGAL REPLY
+    # D. GENERATE THE AI ASSISTANT'S LEGAL REPLY
     # =========================================================================
     if question_text:
         typing_delay = min(max(len(question_text) * 0.01, 1.5), 3.5)
@@ -998,6 +1022,9 @@ async def handle_business_message(
                 logger.info("AI business reply was empty after the guard; left to the lawyer")
                 return
 
+            reply_text = await with_first_notice(
+                session, client_user.id, reply_text, client_user.language
+            )
             await message.answer(text=reply_text)
             logger.info("Sent AI business response on behalf of lawyer in chat %d", chat_id)
 

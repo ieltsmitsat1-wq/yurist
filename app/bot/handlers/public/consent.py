@@ -26,6 +26,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.bot import consent_texts as ct
 from app.bot.keyboards.keyboards import language_selection_kb, main_menu_kb, remove_kb
 from app.db.models.user import User
+from app.services.ai.assistant_intro import AI_NOTICE
 from app.services.consent_service import TERMS_VERSION, ConsentService, format_accepted_at
 
 logger = logging.getLogger(__name__)
@@ -147,9 +148,9 @@ async def _continue_onboarding(message: Message, user: User) -> None:
         lang = "ru" if user.language == "ru" else "uz"
         name = html.escape(user.full_name or ("уважаемый клиент" if lang == "ru" else "hurmatli mijoz"), quote=False)
         welcome = (
-            f"Здравствуйте, <b>{name}</b>!\nНапишите вопрос или выберите нужный раздел:"
+            f"Здравствуйте, <b>{name}</b>!\n{AI_NOTICE['ru']}\n\nНапишите вопрос или выберите нужный раздел:"
             if lang == "ru"
-            else f"Assalomu alaykum, <b>{name}</b>!\nSavolingizni yozing yoki menyudan kerakli bo'limni tanlang:"
+            else f"Assalomu alaykum, <b>{name}</b>!\n{AI_NOTICE['uz']}\n\nSavolingizni yozing yoki menyudan kerakli bo'limni tanlang:"
         )
         await message.answer(welcome, reply_markup=main_menu_kb(lang))
     else:

@@ -164,6 +164,10 @@ async def _answer(
         logger.exception("Group answer failed in chat %d", message.chat.id)
         await message.reply(t("error_text_inquiry", lang))
         return
+    if analysis.urgent:
+        from app.bot.handlers.public.inquiry import notify_admin_high_risk
+
+        await notify_admin_high_risk(bot, user, question, analysis.risk_score)
     footer_html = law_sources.render_html(analysis.sources, lang)
     footer_plain = law_sources.render_plain(analysis.sources, lang)
     try:

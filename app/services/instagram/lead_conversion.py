@@ -18,28 +18,28 @@ class LeadConversionSkill:
     UPSELL_EXHAUSTED_LIMIT_UZ = (
         "3 ta bepul dastlabki yuridik tahlil yakunlandi. Masalangizni oxirigacha "
         "ko'rib chiqish uchun telefon orqali konsultatsiyaga yozilishingiz mumkin: "
-        "o'zim qo'ng'iroq qilaman va vaziyatingizni birga tahlil qilamiz.\n\n"
+        "yurist qo'ng'iroq qiladi va vaziyatingizni tahlil qiladi.\n\n"
         "Yozilmoqchi bo'lsangiz, 'To'lov' deb yozing."
     )
 
     UPSELL_EXHAUSTED_LIMIT_OFFICE_UZ = (
         "3 ta bepul dastlabki yuridik tahlil yakunlandi. Masalangizni oxirigacha "
-        "ko'rib chiqish uchun ofisda konsultatsiyaga yozilishingiz mumkin, yuzma-yuz "
-        "gaplashamiz. Ofis manzili va qabul vaqtini to'lov tasdiqlangach yuboraman.\n\n"
+        "ko'rib chiqish uchun ofisda konsultatsiyaga yozilishingiz mumkin. "
+        "Ofis manzili va qabul vaqti to'lov tasdiqlangach yuboriladi.\n\n"
         "Yozilmoqchi bo'lsangiz, 'To'lov' deb yozing."
     )
 
     UPSELL_EXHAUSTED_LIMIT_RU = (
         "Лимит из 3 бесплатных вводных консультаций исчерпан. Чтобы разобрать "
-        "ваше дело до конца, запишитесь на консультацию по телефону: я сам позвоню "
-        "и мы вместе всё обсудим.\n\n"
+        "ваше дело до конца, запишитесь на консультацию по телефону: юрист позвонит "
+        "и всё с вами обсудит.\n\n"
         "Чтобы записаться, напишите 'Оплата'."
     )
 
     UPSELL_EXHAUSTED_LIMIT_OFFICE_RU = (
         "Лимит из 3 бесплатных вводных консультаций исчерпан. Чтобы разобрать "
-        "ваше дело до конца, запишитесь на консультацию в офисе, поговорим лично. "
-        "Адрес и время приёма отправлю после подтверждения оплаты.\n\n"
+        "ваше дело до конца, запишитесь на консультацию с юристом в офисе. "
+        "Адрес и время приёма придут после подтверждения оплаты.\n\n"
         "Чтобы записаться, напишите 'Оплата'."
     )
 

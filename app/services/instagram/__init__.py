@@ -7,7 +7,7 @@ from app.services.instagram.human_handoff import HumanAgentHandoffSkill
 from app.services.instagram.intake_triage import LegalIntakeTriageSkill
 from app.services.instagram.lead_conversion import LeadConversionSkill
 from app.services.instagram.lexuz_rag import LexUzRAGSkill
-from app.services.instagram.persona import UndetectablePersonaSkill
+from app.services.instagram.persona import PersonaSkill
 from app.services.instagram.policy_enforcer import MetaPolicyEnforcerSkill
 from app.services.instagram.service import InstagramAutomationService
 
@@ -21,5 +21,5 @@ __all__ = [
     "LexUzRAGSkill",
     "MetaPolicyEnforcerSkill",
     "MultimodalVoiceDMSkill",
-    "UndetectablePersonaSkill",
+    "PersonaSkill",
 ]

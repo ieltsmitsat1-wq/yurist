@@ -31,6 +31,19 @@ INJECTION_GUARD: dict[str, str] = {
     ),
 }
 
+NO_LAW_RULE: dict[str, str] = {
+    "uz": (
+        "\n\nQONUN BAZASIDA BU SAVOLGA MOS MODDA TOPILMADI. Modda raqamini umuman yozmang. "
+        "Umumiy yo'nalish bering, aniq moddani yurist aniqlashtirishi kerakligini ayting va "
+        "konsultatsiyani taklif qiling."
+    ),
+    "ru": (
+        "\n\nВ БАЗЕ ЗАКОНОВ НЕ НАЙДЕНА ПОДХОДЯЩАЯ СТАТЬЯ. Не называйте номера статей вообще. "
+        "Дайте общее направление, скажите, что точную статью должен уточнить юрист, и "
+        "предложите консультацию."
+    ),
+}
+
 _MONEY = re.compile(
     r"\d[\d\s.,]*\s*(?:so['‘’`]?m|сум|sum|ming|млн|mln|million|миллион|тыс|dollar|доллар|"
     r"usd|\$|у\.?\s?е\.?|y\.?\s?e\.?)",
@@ -77,3 +90,41 @@ def strip_commitments(text: str) -> tuple[str, list[str]]:
     cleaned = "\n".join(kept_lines)
     cleaned = re.sub(r"\n{3,}", "\n\n", cleaned).strip()
     return cleaned, removed
+
+
+# "354-modda", "168¹-moddasi", "354-модда", "статья 356", "ст. 356", "356-й статьи"
+_ARTICLE = re.compile(
+    r"(\d+)(?:-\d+)?[¹²³⁴-⁹⁰]*\s*[-–]?\s*(?:modda|модда|(?:[а-я]{1,2}\s+)?стать)"
+    r"|(?:\bстать\w*|\bст\.)\s*(\d+)",
+    re.IGNORECASE,
+)
+_LAWYER_CLARIFIES = {
+    "uz": "Aniq moddani yurist tekshirib aytadi, buning uchun konsultatsiyaga yozilishingiz mumkin.",
+    "ru": "Точную статью уточнит юрист, для этого можно записаться на консультацию.",
+}
+
+
+def _article_numbers(text: str) -> set[str]:
+    return {m.group(1) or m.group(2) for m in _ARTICLE.finditer(text)}
+
+
+def drop_unsourced_articles(text: str, sources: str, lang: str = "uz") -> tuple[str, list[str]]:
+    """Drop sentences that cite an article number absent from ``sources``.
+
+    When something was dropped, one line says the lawyer will clarify the article.
+    Returns the cleaned text and the removed sentences (for the log).
+    """
+    allowed = _article_numbers(sources)
+    if _article_numbers(text) <= allowed:
+        return text, []
+    removed: list[str] = []
+    kept_lines: list[str] = []
+    # "ст. 356" must not be split into two sentences
+    for line in re.sub(r"\bст\.\s+(?=\d)", "ст.", text, flags=re.IGNORECASE).split("\n"):
+        kept_parts: list[str] = []
+        for part in _SENTENCE_END.split(line):
+            (kept_parts if _article_numbers(part) <= allowed else removed).append(part)
+        kept_lines.append(" ".join(kept_parts).rstrip())
+    cleaned = re.sub(r"\n{3,}", "\n\n", "\n".join(kept_lines)).strip()
+    note = _LAWYER_CLARIFIES["ru" if lang == "ru" else "uz"]
+    return f"{cleaned}\n\n{note}" if cleaned else note, removed

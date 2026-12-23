@@ -9,6 +9,8 @@ import re
 from enum import Enum
 from typing import Any, ClassVar
 
+from app.services.ai.urgent import is_urgent
+
 logger = logging.getLogger(__name__)
 
 
@@ -59,12 +61,7 @@ class LegalIntakeTriageSkill:
         ),
     }
 
-    # High and critical severity keywords
-    CRITICAL_PATTERNS = re.compile(
-        r"\b(ushlab\s+turishibdi|hibsga\s+olishdi|tintuv\s+qilishyapti|qo'lga\s+olishdi|tergovchi\s+qamamoqchi|advokat\s+kerak\s+tezda|qo'rqitishyapti)\b",
-        re.IGNORECASE,
-    )
-
+    # High severity keywords; critical ones are in app.services.ai.urgent
     HIGH_PATTERNS = re.compile(
         r"\b(sudga\s+berishdi|sud\s+chaqiruv|sud\s+bo'ladi|jinoyat\s+ishi|katta\s+miqdorda\s+zarar|tortib\s+olishmoqda|sudlanuvchi)\b",
         re.IGNORECASE,
@@ -73,15 +70,6 @@ class LegalIntakeTriageSkill:
     MEDIUM_PATTERNS = re.compile(
         r"\b(shartnoma\s+tuzmoqchiman|audit|aliment\s+to'lamayapti|ishdan\s+noqonuniy|shartnomani\s+buzishdi|snos)\b",
         re.IGNORECASE,
-    )
-
-    SOS_INSTRUCTIONS = (
-        "🚨 FAVQULODDA HUQUQIY YO'RIQNOMA (30 soniyalik qoida):\n"
-        "1. O'zbekiston Respublikasi Konstitutsiyasining 28-moddasiga ko'ra, "
-        "siz o'zingiz va yaqinlaringizga qarshi ko'rsatma bermaslik huquqiga egasiz (sukut saqlash huquqi).\n"
-        "2. Advokatingiz kelmaguncha hech qanday hujjatga qo'l qo'ymang va ko'rsatma bermang.\n"
-        "3. Zudlik bilan advokat chaqirishni talab qiling.\n"
-        "📞 Shoshilinch advokat bilan bog'lanish: +998901234567"
     )
 
     @classmethod
@@ -101,7 +89,7 @@ class LegalIntakeTriageSkill:
         if not text:
             return 10, RiskLevel.LOW
 
-        if cls.CRITICAL_PATTERNS.search(text):
+        if is_urgent(text):
             return 95, RiskLevel.CRITICAL
         if cls.HIGH_PATTERNS.search(text):
             return 75, RiskLevel.HIGH
