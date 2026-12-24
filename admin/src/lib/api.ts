@@ -56,7 +56,10 @@ export async function fetchApi<T>(
     let errorDetail = "";
     try {
       const errJson = await res.json();
-      errorDetail = errJson.detail || errJson.message || JSON.stringify(errJson);
+      // 422 validation errors carry a list of {msg, loc}, not a text
+      errorDetail = Array.isArray(errJson.detail)
+        ? errJson.detail.map((d: { loc?: string[]; msg?: string }) => `${d.loc?.at(-1) ?? ""}: ${d.msg ?? ""}`).join("; ")
+        : errJson.detail || errJson.message || JSON.stringify(errJson);
     } catch {
       errorDetail = res.statusText;
     }

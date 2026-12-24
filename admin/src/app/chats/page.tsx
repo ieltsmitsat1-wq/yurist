@@ -50,6 +50,9 @@ const TEAM_ROLES = [
   { value: "admin", label: "Admin" },
 ] as const;
 
+/** The backend gives staff this balance or more: unlimited questions, not a number to edit. */
+const UNLIMITED_QUESTIONS = 999999;
+
 type RoleValue = (typeof TEAM_ROLES)[number]["value"];
 
 /** Key of a dialog's account in the team-role map, or null when it has no account a role can attach to. */
@@ -208,7 +211,8 @@ export default function ChatsPage() {
         full_name: profileName.trim(),
         phone_number: profilePhone.trim(),
         lead_status: profileStatus,
-        free_questions_left: profileFree,
+        // staff balance is above the API limit for edits, so leave it out
+        free_questions_left: profileFree >= UNLIMITED_QUESTIONS ? undefined : profileFree,
       });
       const dialog = dialogs.find((d) => d.user_id === selectedUserId);
       const key = dialog ? roleKey(dialog) : null;
@@ -774,6 +778,10 @@ export default function ChatsPage() {
                 </div>
                 <div>
                   <span className="mb-1 block text-slate-400">Bepul savollar qoldi</span>
+                  {profileFree >= UNLIMITED_QUESTIONS ? (
+                    <div className="flex h-9 items-center rounded-lg border border-slate-100 bg-slate-50 px-3 text-slate-600">Cheksiz (jamoa a’zosi)</div>
+                  ) : (
+                  <>
                   <div className="flex items-center gap-1.5">
                     <input
                       type="number"
@@ -798,6 +806,8 @@ export default function ChatsPage() {
                     ))}
                   </div>
                   <p className="mt-1 text-[11px] text-slate-400">«Saqlash» bosilganda yangilanadi</p>
+                  </>
+                  )}
                 </div>
                 <LeadAssignee key={selectedDialog.user_id} userId={selectedDialog.user_id} />
                 {selectedRoleKey && (
