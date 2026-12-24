@@ -1,5 +1,6 @@
 "use client";
 
+import { Pencil, Plus } from "lucide-react";
 import { useEffect, useState } from "react";
 import { getServices, createService, updateService, deleteService, type Service } from "@/lib/api";
 import { formatCurrency } from "@/lib/utils";
@@ -106,11 +107,11 @@ export default function ServicesPage() {
         <form onSubmit={handleSubmit} className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm mb-6">
           <div className="flex items-center gap-3 mb-5 pb-4 border-b border-slate-100">
             <div className="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center font-bold text-lg">
-              {editId ? "✏️" : "✨"}
+              {editId ? <Pencil aria-hidden className="h-4 w-4" /> : <Plus aria-hidden className="h-4 w-4" />}
             </div>
             <h3 className="text-lg font-bold text-slate-800">{editId ? "Xizmatni tahrirlash" : "Yangi xizmat qo'shish"}</h3>
           </div>
-          
+
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
             <div>
               <label className="block text-[13px] font-semibold text-slate-700 mb-1.5 uppercase tracking-wide">Nomi (UZ)</label>
@@ -188,7 +189,7 @@ export default function ServicesPage() {
               </label>
             </div>
           </div>
-          
+
           <div className="flex gap-3 mt-6 pt-5 border-t border-slate-100">
             <button type="submit" className="px-5 py-2.5 bg-indigo-600 text-white text-sm font-semibold rounded-xl hover:bg-indigo-700 transition-colors">
               {editId ? "Saqlash" : "Qo'shish"}
@@ -244,8 +245,8 @@ export default function ServicesPage() {
                     <td className="px-5 py-4 font-bold text-slate-900">{formatCurrency(s.price)}</td>
                     <td className="px-5 py-4">
                       <span className={`text-[11px] font-semibold px-2.5 py-1 rounded-md uppercase tracking-wide ${
-                        s.is_active 
-                          ? "bg-emerald-50 text-emerald-700 border border-emerald-200" 
+                        s.is_active
+                          ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
                           : "bg-red-50 text-red-700 border border-red-200"
                       }`}>
                         {s.is_active ? "Faol" : "Nofaol"}
@@ -253,17 +254,17 @@ export default function ServicesPage() {
                     </td>
                     <td className="px-5 py-4 text-right">
                       <div className="flex justify-end gap-2">
-                        <button 
-                          onClick={() => startEdit(s)} 
+                        <button
+                          onClick={() => startEdit(s)}
                           className="px-3 py-1.5 bg-white border border-slate-200 text-slate-600 rounded-lg hover:bg-slate-50 hover:text-indigo-600 transition-colors text-[13px] font-medium shadow-sm flex items-center gap-1.5"
                         >
-                          ✏️ Tahrir
+                          Tahrir
                         </button>
-                        <button 
-                          onClick={() => handleDelete(s.id)} 
+                        <button
+                          onClick={() => handleDelete(s.id)}
                           className="px-3 py-1.5 bg-white border border-slate-200 text-slate-600 rounded-lg hover:bg-red-50 hover:text-red-600 hover:border-red-200 transition-colors text-[13px] font-medium shadow-sm flex items-center gap-1.5"
                         >
-                          🗑 O'chirish
+                          O'chirish
                         </button>
                       </div>
                     </td>

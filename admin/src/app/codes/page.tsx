@@ -1,5 +1,6 @@
 "use client";
 
+import { Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import {
   deleteLegalCodePdf,
@@ -82,10 +83,10 @@ export default function CodesPage() {
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-bold text-slate-900 flex items-center gap-2">
-          <span>📚</span> Kodekslar
+          Kodekslar
         </h1>
         <p className="text-xs text-slate-500 mt-0.5">
-          Nashrga o&apos;z PDF faylingizni yuklasangiz, botdagi «📕 PDF» tugmasi shu faylni yuboradi. PDF yuklanmagan
+          Nashrga o&apos;z PDF faylingizni yuklasangiz, botdagi «PDF» tugmasi shu faylni yuboradi. PDF yuklanmagan
           nashr uchun bot PDF&apos;ni Lex.uz matnidan yasaydi; DOCX har doim Lex.uz&apos;dan olinadi. Kodeksga o&apos;zgartirish
           kirsa, yangi PDF&apos;ni o&apos;zingiz yuklaysiz. Bo&apos;limni mijozlarga Sozlamalar → Bot menyulari orqali yoqing.
         </p>
@@ -142,7 +143,7 @@ export default function CodesPage() {
                             busy === id ? "text-slate-400 bg-slate-50" : "text-blue-600 bg-blue-50 hover:bg-blue-100"
                           }`}
                         >
-                          {busy === id ? "Yuklanmoqda..." : ed.upload ? "🔄 Almashtirish" : "📤 PDF yuklash"}
+                          {busy === id ? "Yuklanmoqda..." : ed.upload ? "Almashtirish" : "PDF yuklash"}
                           <input
                             type="file"
                             accept=".pdf,application/pdf"
@@ -157,7 +158,7 @@ export default function CodesPage() {
                             aria-label="O'chirish"
                             className="px-2.5 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-50 rounded-lg"
                           >
-                            🗑
+                            <Trash2 aria-hidden className="h-4 w-4" />
                           </button>
                         )}
                       </div>

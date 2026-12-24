@@ -1,8 +1,47 @@
 @import "tailwindcss";
 
 :root {
-  --background: #f8fafc;
-  --foreground: #0f172a;
+  --background: var(--color-slate-50);
+  --foreground: var(--color-slate-900);
+}
+
+/* Palette: every page uses the slate (neutral) and indigo (accent) utilities, so the
+   whole CRM is recoloured here. */
+:root {
+  --color-slate-50: #f4f6f9;
+  --color-slate-100: #e9edf3;
+  --color-slate-200: #dae0e9;
+  --color-slate-300: #bfc9d6;
+  --color-slate-400: #6a7686;
+  --color-slate-500: #576373;
+  --color-slate-600: #434e5d;
+  --color-slate-700: #313b49;
+  --color-slate-800: #202935;
+  --color-slate-900: #121923;
+  --color-indigo-50: #ebf1fa;
+  --color-indigo-100: #d7e3f5;
+  --color-indigo-200: #b4caeb;
+  --color-indigo-300: #85a7dc;
+  --color-indigo-400: #5583c8;
+  --color-indigo-500: #3467b5;
+  --color-indigo-600: #24559f;
+  --color-indigo-700: #1b4482;
+  --color-indigo-800: #153668;
+  --color-indigo-900: #102950;
+  /* some pages use blue for links and tags: keep one blue */
+  --color-blue-50: var(--color-indigo-50);
+  --color-blue-100: var(--color-indigo-100);
+  --color-blue-200: var(--color-indigo-200);
+  --color-blue-500: var(--color-indigo-500);
+  --color-blue-600: var(--color-indigo-600);
+  --color-blue-700: var(--color-indigo-700);
+  --color-blue-800: var(--color-indigo-800);
+  --side-bg: #14233c;
+  --side-fg: #eef2f8;
+  --side-muted: #a2b1c8;
+  --side-active-bg: rgb(255 255 255 / 0.11);
+  --side-active-fg: #ffffff;
+  --side-line: rgb(255 255 255 / 0.1);
 }
 
 @theme inline {
@@ -28,11 +67,11 @@ body {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: #cbd5e1;
+  background: var(--color-slate-300);
   border-radius: 3px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #94a3b8;
+  background: var(--color-slate-400);
 }
 
 /* Input focus rings */
@@ -40,8 +79,8 @@ input:focus,
 select:focus,
 textarea:focus {
   outline: none;
-  box-shadow: 0 0 0 2px #6366f1;
-  border-color: #6366f1;
+  box-shadow: 0 0 0 3px var(--color-indigo-100);
+  border-color: var(--color-indigo-500);
 }
 
 /* Smooth colour transitions by default. Kept in @layer base so Tailwind's
@@ -57,7 +96,7 @@ textarea:focus {
 
 /* Mobile-friendly touch targets */
 @media (max-width: 768px) {
-  button, a, select, input[type="checkbox"] {
+  button, a, select {
     min-height: 44px;
     min-width: 44px;
   }
@@ -78,6 +117,11 @@ textarea:focus {
    Rules are unlayered, so they win over Tailwind's @layer utilities.
    ===================================================================== */
 [data-theme="glass"] {
+  --side-fg: #475569;
+  --side-muted: #64748b;
+  --side-active-bg: rgba(255, 255, 255, 0.75);
+  --side-active-fg: #1e293b;
+  --side-line: rgba(15, 23, 42, 0.08);
   --glass-bg: rgba(255, 255, 255, 0.52);
   --glass-bg-strong: rgba(255, 255, 255, 0.72);
   --glass-bg-soft: rgba(255, 255, 255, 0.32);

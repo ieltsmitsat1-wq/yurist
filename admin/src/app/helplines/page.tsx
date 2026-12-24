@@ -1,5 +1,6 @@
 "use client";
 
+import { Pencil, Plus, Trash2, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { getHelplines, createHelpline, updateHelpline, deleteHelpline, type Helpline } from "@/lib/api";
 
@@ -145,7 +146,7 @@ export default function HelplinesPage() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-slate-900 flex items-center gap-2">
-            <span>📞</span> Ishonch Telefonlari va Kataloglar
+            Ishonch Telefonlari va Kataloglar
           </h1>
           <p className="text-xs text-slate-500 mt-0.5">
             Telegram botdagi reply tugmalar ko&apos;rinishida chiquvchi ishonch telefonlari katalogi boshqaruvi
@@ -155,7 +156,7 @@ export default function HelplinesPage() {
           onClick={handleOpenAdd}
           className="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-indigo-600 text-white rounded-xl text-sm font-semibold hover:bg-indigo-700 shadow-sm transition-all active:scale-95"
         >
-          <span>➕</span> Yangi Telefon Qo&apos;shish
+          <Plus aria-hidden className="h-4 w-4" /> Yangi Telefon Qo&apos;shish
         </button>
       </div>
 
@@ -170,7 +171,7 @@ export default function HelplinesPage() {
                 : "text-slate-600 hover:bg-slate-100 border border-transparent"
             }`}
           >
-            🌐 Barchasi ({items.length})
+            Barchasi ({items.length})
           </button>
           {uniqueCategories.map((cat) => {
             const count = items.filter((i) => i.category_uz === cat).length;
@@ -184,7 +185,7 @@ export default function HelplinesPage() {
                     : "text-slate-600 hover:bg-slate-100 border border-transparent"
                 }`}
               >
-                📂 {cat} ({count})
+                {cat} ({count})
               </button>
             );
           })}
@@ -228,7 +229,7 @@ export default function HelplinesPage() {
                     <td className="p-4 text-center text-xs text-slate-400 font-mono">{idx + 1}</td>
                     <td className="p-4">
                       <span className="inline-flex items-center gap-1 text-xs font-medium px-2.5 py-1 rounded-full bg-slate-100 text-slate-700">
-                        📂 {h.category_uz}
+                        {h.category_uz}
                       </span>
                     </td>
                     <td className="p-4">
@@ -239,7 +240,7 @@ export default function HelplinesPage() {
                     </td>
                     <td className="p-4">
                       <span className="font-mono font-semibold text-blue-600 bg-blue-50 px-2 py-1 rounded-md text-xs">
-                        📞 {h.phone_number}
+                        {h.phone_number}
                       </span>
                     </td>
                     <td className="p-4 text-xs text-slate-500 max-w-xs truncate">
@@ -263,14 +264,14 @@ export default function HelplinesPage() {
                           className="px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
                           title="Tahrirlash"
                         >
-                          ✏️ Tahrirlash
+                          Tahrirlash
                         </button>
-                        <button
+                        <button aria-label="O'chirish"
                           onClick={() => handleDelete(h.id, h.organization_uz)}
                           className="px-2.5 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-50 rounded-lg transition-colors"
                           title="O'chirish"
                         >
-                          🗑️
+                          <Trash2 aria-hidden className="h-4 w-4" />
                         </button>
                       </div>
                     </td>
@@ -294,7 +295,7 @@ export default function HelplinesPage() {
                 <div className="flex justify-between items-start gap-2">
                   <div>
                     <span className="inline-flex items-center text-[11px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">
-                      📂 {h.category_uz}
+                      {h.category_uz}
                     </span>
                     <div className="font-semibold text-sm text-slate-900 mt-1">{h.organization_uz}</div>
                   </div>
@@ -310,7 +311,7 @@ export default function HelplinesPage() {
                 </div>
 
                 <div className="font-mono text-xs font-semibold text-blue-600 bg-blue-50/70 p-2 rounded-lg flex items-center justify-between">
-                  <span>📞 {h.phone_number}</span>
+                  <span>{h.phone_number}</span>
                   <span className="text-[11px] font-normal text-slate-400">Tartib: #{h.order}</span>
                 </div>
 
@@ -323,13 +324,13 @@ export default function HelplinesPage() {
                     onClick={() => handleOpenEdit(h)}
                     className="flex-1 py-1.5 text-xs font-semibold bg-slate-100 text-slate-700 rounded-lg hover:bg-blue-50 hover:text-blue-600"
                   >
-                    ✏️ Tahrirlash
+                    Tahrirlash
                   </button>
                   <button
                     onClick={() => handleDelete(h.id, h.organization_uz)}
                     className="px-3 py-1.5 text-xs font-semibold text-red-600 bg-red-50 rounded-lg hover:bg-red-100"
                   >
-                    🗑️ O&apos;chirish
+                    O&apos;chirish
                   </button>
                 </div>
               </div>
@@ -350,18 +351,18 @@ export default function HelplinesPage() {
             <div className="p-6 border-b border-slate-100 flex items-center justify-between">
               <div>
                 <h3 className="text-lg font-bold text-slate-900 flex items-center gap-2">
-                  <span>{editId ? "✏️" : "➕"}</span>
+                  <span>{editId ? <Pencil aria-hidden className="h-4 w-4" /> : <Plus aria-hidden className="h-4 w-4" />}</span>
                   {editId ? "Ishonch Telefonini Tahrirlash" : "Yangi Ishonch Telefoni Qo'shish"}
                 </h3>
                 <p className="text-xs text-slate-500 mt-0.5">
                   Telegram botdagi tegishli katalog tugmasi ostida ko&apos;rinadi
                 </p>
               </div>
-              <button
+              <button aria-label="Yopish"
                 onClick={() => setShowModal(false)}
                 className="w-8 h-8 rounded-lg hover:bg-slate-100 text-slate-400 hover:text-slate-600 flex items-center justify-center"
               >
-                ✕
+                <X aria-hidden className="h-4 w-4" />
               </button>
             </div>
 
@@ -395,7 +396,7 @@ export default function HelplinesPage() {
                           : "bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100"
                       }`}
                     >
-                      📂 {preset.uz}
+                      {preset.uz}
                     </button>
                   ))}
                 </div>

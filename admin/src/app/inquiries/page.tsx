@@ -1,5 +1,6 @@
 "use client";
 
+import { X } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { approveInquiry, getInquiries, type Inquiry } from "@/lib/api";
@@ -53,7 +54,7 @@ export default function InquiriesPage() {
       if (!sendToClient) {
         setNotice({ kind: "ok", text: `#${id} tasdiqlandi (mijozga yuborilmadi).` });
       } else if (res.delivered) {
-        setNotice({ kind: "ok", text: `#${id} tasdiqlandi va mijozga yuborildi ✅` });
+        setNotice({ kind: "ok", text: `#${id} tasdiqlandi va mijozga yuborildi ` });
       } else {
         setNotice({
           kind: "warn",
@@ -135,7 +136,7 @@ export default function InquiriesPage() {
           }`}
         >
           <span>{notice.text}</span>
-          <button type="button" onClick={() => setNotice(null)} className="text-xs opacity-60 hover:opacity-100">✕</button>
+          <button aria-label="Yopish" type="button" onClick={() => setNotice(null)} className="text-xs opacity-60 hover:opacity-100"><X aria-hidden className="h-4 w-4" /></button>
         </div>
       )}
 

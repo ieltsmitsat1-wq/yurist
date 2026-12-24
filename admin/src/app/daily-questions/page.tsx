@@ -1,5 +1,6 @@
 "use client";
 
+import { Pencil, Plus } from "lucide-react";
 import { useEffect, useState } from "react";
 import {
   createDailyQuestion,
@@ -204,7 +205,7 @@ export default function DailyQuestionsPage() {
         <form onSubmit={handleSubmit} className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm">
           <div className="flex items-center gap-3 mb-5 pb-4 border-b border-slate-100">
             <div className="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center font-bold text-lg">
-              {editId ? "✏️" : "🎯"}
+              {editId ? <Pencil aria-hidden className="h-4 w-4" /> : <Plus aria-hidden className="h-4 w-4" />}
             </div>
             <div>
               <h3 className="text-lg font-bold text-slate-800">
@@ -258,7 +259,7 @@ export default function DailyQuestionsPage() {
               <div key={opt}>
                 <label htmlFor={`dq-option-${opt}`} className={labelCls}>
                   {opt} variant
-                  {form.correct_option === opt && <span className="ml-2 text-emerald-600 normal-case">✓ to&apos;g&apos;ri</span>}
+                  {form.correct_option === opt && <span className="ml-2 text-emerald-600 normal-case">to&apos;g&apos;ri</span>}
                 </label>
                 <input
                   id={`dq-option-${opt}`}
@@ -421,13 +422,13 @@ export default function DailyQuestionsPage() {
                           onClick={() => startEdit(q)}
                           className="px-3 py-1.5 bg-white border border-slate-200 text-slate-600 rounded-lg hover:bg-slate-50 hover:text-indigo-600 transition-colors text-[13px] font-medium shadow-sm"
                         >
-                          ✏️ Tahrir
+                          Tahrir
                         </button>
                         <button
                           onClick={() => handleDelete(q.id)}
                           className="px-3 py-1.5 bg-white border border-slate-200 text-slate-600 rounded-lg hover:bg-red-50 hover:text-red-600 hover:border-red-200 transition-colors text-[13px] font-medium shadow-sm"
                         >
-                          🗑 O&apos;chirish
+                          O&apos;chirish
                         </button>
                       </div>
                     </td>

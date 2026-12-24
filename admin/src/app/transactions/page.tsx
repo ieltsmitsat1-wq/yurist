@@ -1,5 +1,6 @@
 "use client";
 
+import { X } from "lucide-react";
 import { useEffect, useState } from "react";
 import {
   getTransactions,
@@ -68,17 +69,17 @@ export default function TransactionsPage() {
             className="text-sm border border-slate-300 rounded-lg px-3 py-2 bg-white text-slate-700 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 shadow-sm"
           >
             <option value="">Barcha to&apos;lovlar</option>
-            <option value="pending">⏳ Kutilmoqda</option>
-            <option value="completed">✅ Tasdiqlangan</option>
-            <option value="fulfilled">🏁 Bajarildi</option>
-            <option value="failed">❌ Bekor qilingan</option>
-            <option value="refunded">↩️ Qaytarilgan</option>
+            <option value="pending">Kutilmoqda</option>
+            <option value="completed">Tasdiqlangan</option>
+            <option value="fulfilled">Bajarildi</option>
+            <option value="failed">Bekor qilingan</option>
+            <option value="refunded">Qaytarilgan</option>
           </select>
           <button
             onClick={() => load()}
             className="px-3 py-2 text-sm bg-white border border-slate-200 hover:bg-slate-50 rounded-lg text-slate-700 font-medium transition-colors shadow-sm"
           >
-            🔄 Yangilash
+            Yangilash
           </button>
         </div>
       </div>
@@ -122,14 +123,14 @@ export default function TransactionsPage() {
                 transactions.map((tx) => (
                   <tr key={tx.id} className="hover:bg-slate-50 transition-colors">
                     <td className="px-5 py-4 font-mono text-slate-400 text-xs align-top">#{tx.id}</td>
-                    
+
                     {/* Mijoz va Kontakt */}
                     <td className="px-5 py-4 align-top">
                       <div className="font-semibold text-slate-900">{tx.user_name}</div>
                       <div className="text-xs text-indigo-600 font-medium mt-0.5">
                         {tx.phone_number ? (
                           <a href={`tel:${tx.phone_number}`} className="hover:underline">
-                            📞 {tx.phone_number}
+                            {tx.phone_number}
                           </a>
                         ) : (
                           <span className="text-slate-400">Telefon yo&apos;q</span>
@@ -204,17 +205,17 @@ export default function TransactionsPage() {
                               disabled={updatingId === tx.id}
                               onClick={() => handleStatusChange(tx.id, "completed")}
                               title="To'lovni tasdiqlash"
-                              className="px-2 py-1 text-xs bg-emerald-600 hover:bg-emerald-700 text-white rounded font-medium shadow-sm transition-colors"
+                              className="px-2 py-1 text-xs bg-indigo-600 hover:bg-indigo-700 text-white rounded font-medium shadow-sm transition-colors"
                             >
-                              ✅ Tasdiqlash
+                              Tasdiqlash
                             </button>
                             <button
                               disabled={updatingId === tx.id}
                               onClick={() => handleStatusChange(tx.id, "failed")}
                               title="To'lovni bekor qilish"
-                              className="px-2 py-1 text-xs bg-rose-600 hover:bg-rose-700 text-white rounded font-medium shadow-sm transition-colors"
+                              className="px-2 py-1 text-xs bg-white border border-slate-300 hover:bg-red-50 hover:border-red-300 text-red-700 rounded font-medium shadow-sm transition-colors"
                             >
-                              ❌ Bekor
+                              Bekor
                             </button>
                           </div>
                         )}
@@ -223,9 +224,9 @@ export default function TransactionsPage() {
                             disabled={updatingId === tx.id}
                             onClick={() => handleStatusChange(tx.id, "fulfilled")}
                             title="Xizmat bajarildi deb belgilash"
-                            className="px-2 py-1 text-xs bg-indigo-600 hover:bg-indigo-700 text-white rounded font-medium shadow-sm transition-colors text-center"
+                            className="px-2 py-1 text-xs bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 rounded font-medium shadow-sm transition-colors text-center"
                           >
-                            🏁 Ish bajarildi
+                            Ish bajarildi
                           </button>
                         )}
                         <select
@@ -234,11 +235,11 @@ export default function TransactionsPage() {
                           onChange={(e) => handleStatusChange(tx.id, e.target.value)}
                           className="text-xs border border-slate-300 rounded-lg px-2 py-1 bg-white text-slate-700 hover:border-slate-400 focus:ring-2 focus:ring-indigo-500"
                         >
-                          <option value="pending">⏳ Kutilmoqda</option>
-                          <option value="completed">✅ Tasdiqlangan</option>
-                          <option value="fulfilled">🏁 Bajarildi</option>
-                          <option value="failed">❌ Bekor qilingan</option>
-                          <option value="refunded">↩️ Qaytarilgan</option>
+                          <option value="pending">Kutilmoqda</option>
+                          <option value="completed">Tasdiqlangan</option>
+                          <option value="fulfilled">Bajarildi</option>
+                          <option value="failed">Bekor qilingan</option>
+                          <option value="refunded">Qaytarilgan</option>
                         </select>
                       </div>
                     </td>
@@ -277,7 +278,7 @@ export default function TransactionsPage() {
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1 text-xs text-slate-500">
                     {tx.phone_number && (
                       <span className="text-indigo-600 font-medium">
-                        📞 {tx.phone_number}
+                        {tx.phone_number}
                       </span>
                     )}
                     <span className="font-mono text-[11px]">TG: {tx.telegram_id}</span>
@@ -329,16 +330,16 @@ export default function TransactionsPage() {
                       <button
                         disabled={updatingId === tx.id}
                         onClick={() => handleStatusChange(tx.id, "completed")}
-                        className="py-1.5 text-xs bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-medium shadow-sm transition-colors text-center"
+                        className="py-1.5 text-xs bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-medium shadow-sm transition-colors text-center"
                       >
-                        ✅ Tasdiqlash
+                        Tasdiqlash
                       </button>
                       <button
                         disabled={updatingId === tx.id}
                         onClick={() => handleStatusChange(tx.id, "failed")}
-                        className="py-1.5 text-xs bg-rose-600 hover:bg-rose-700 text-white rounded-lg font-medium shadow-sm transition-colors text-center"
+                        className="py-1.5 text-xs bg-white border border-slate-300 hover:bg-red-50 hover:border-red-300 text-red-700 rounded-lg font-medium shadow-sm transition-colors text-center"
                       >
-                        ❌ Bekor qilish
+                        Bekor qilish
                       </button>
                     </div>
                   )}
@@ -346,9 +347,9 @@ export default function TransactionsPage() {
                     <button
                       disabled={updatingId === tx.id}
                       onClick={() => handleStatusChange(tx.id, "fulfilled")}
-                      className="w-full py-1.5 text-xs bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-medium shadow-sm transition-colors text-center"
+                      className="w-full py-1.5 text-xs bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 rounded-lg font-medium shadow-sm transition-colors text-center"
                     >
-                      🏁 Ish bajarildi (Mijozga baholash yuborish)
+                      Ish bajarildi (Mijozga baholash yuborish)
                     </button>
                   )}
                   <select
@@ -357,11 +358,11 @@ export default function TransactionsPage() {
                     onChange={(e) => handleStatusChange(tx.id, e.target.value)}
                     className="w-full text-xs border border-slate-300 rounded-lg px-3 py-2 bg-white text-slate-700 hover:border-slate-400 focus:ring-2 focus:ring-indigo-500"
                   >
-                    <option value="pending">⏳ Kutilmoqda</option>
-                    <option value="completed">✅ Tasdiqlangan</option>
-                    <option value="fulfilled">🏁 Bajarildi</option>
-                    <option value="failed">❌ Bekor qilingan</option>
-                    <option value="refunded">↩️ Qaytarilgan</option>
+                    <option value="pending">Kutilmoqda</option>
+                    <option value="completed">Tasdiqlangan</option>
+                    <option value="fulfilled">Bajarildi</option>
+                    <option value="failed">Bekor qilingan</option>
+                    <option value="refunded">Qaytarilgan</option>
                   </select>
                 </div>
               </div>
@@ -381,11 +382,11 @@ export default function TransactionsPage() {
                 </h3>
                 <p className="text-xs text-slate-500">{formatDate(selectedTx.created_at)}</p>
               </div>
-              <button
+              <button aria-label="Yopish"
                 onClick={() => setSelectedTx(null)}
                 className="text-slate-400 hover:text-slate-600 text-xl font-bold p-1"
               >
-                ✕
+                <X aria-hidden className="h-4 w-4" />
               </button>
             </div>
 
@@ -399,7 +400,7 @@ export default function TransactionsPage() {
                   <span className="text-slate-500 text-xs">Telefon:</span>{" "}
                   {selectedTx.phone_number ? (
                     <a href={`tel:${selectedTx.phone_number}`} className="font-semibold text-indigo-600 hover:underline">
-                      📞 {selectedTx.phone_number}
+                      {selectedTx.phone_number}
                     </a>
                   ) : (
                     <span className="text-slate-400 italic">Kiritilmagan</span>
@@ -454,16 +455,16 @@ export default function TransactionsPage() {
                     <button
                       disabled={updatingId === selectedTx.id}
                       onClick={() => handleStatusChange(selectedTx.id, "completed")}
-                      className="px-3 py-1.5 text-xs bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-medium shadow-sm transition-colors"
+                      className="px-3 py-1.5 text-xs bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-medium shadow-sm transition-colors"
                     >
-                      ✅ Tasdiqlash
+                      Tasdiqlash
                     </button>
                     <button
                       disabled={updatingId === selectedTx.id}
                       onClick={() => handleStatusChange(selectedTx.id, "failed")}
-                      className="px-3 py-1.5 text-xs bg-rose-600 hover:bg-rose-700 text-white rounded-lg font-medium shadow-sm transition-colors"
+                      className="px-3 py-1.5 text-xs bg-white border border-slate-300 hover:bg-red-50 hover:border-red-300 text-red-700 rounded-lg font-medium shadow-sm transition-colors"
                     >
-                      ❌ Bekor qilish
+                      Bekor qilish
                     </button>
                   </>
                 )}
@@ -471,9 +472,9 @@ export default function TransactionsPage() {
                   <button
                     disabled={updatingId === selectedTx.id}
                     onClick={() => handleStatusChange(selectedTx.id, "fulfilled")}
-                    className="px-3 py-1.5 text-xs bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-medium shadow-sm transition-colors"
+                    className="px-3 py-1.5 text-xs bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 rounded-lg font-medium shadow-sm transition-colors"
                   >
-                    🏁 Ish bajarildi
+                    Ish bajarildi
                   </button>
                 )}
                 <button

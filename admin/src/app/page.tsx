@@ -15,7 +15,7 @@ import {
   type ChartPoint,
 } from "@/lib/api";
 import { PLATFORM_LABELS, fillDays, formatCurrency, getRiskColor, stageLabel } from "@/lib/utils";
-import StatsCard from "@/components/stats-card";
+import StatsCard, { StatsStrip } from "@/components/stats-card";
 import SimpleChart from "@/components/simple-chart";
 
 const PERIODS = [7, 30, 90, 365];
@@ -77,10 +77,10 @@ export default function DashboardPage() {
     <div className="space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">Dashboard</h1>
+          <h1 className="text-2xl font-semibold text-slate-900">Bosh sahifa</h1>
           <p className="text-sm text-slate-500 mt-1">Umumiy ko&apos;rsatkichlar, mijozlar bosqichi, manbalar va jamoa</p>
         </div>
-        <div className="inline-flex rounded-lg border border-slate-300 overflow-hidden">
+        <div className="inline-flex shrink-0 self-start rounded-lg border border-slate-300 overflow-hidden sm:self-auto">
           {PERIODS.map((p) => (
             <button key={p} onClick={() => setDays(p)} className={`text-sm px-3 py-2 ${days === p ? "bg-indigo-600 text-white" : "bg-white text-slate-600 hover:bg-slate-50"}`}>
               {p} kun
@@ -91,13 +91,13 @@ export default function DashboardPage() {
 
       {error && (
         <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-          Dashboard yuklanmadi: {error}
+          Ma&apos;lumotlar yuklanmadi: {error}
         </div>
       )}
 
       {crm && (
         <div className="rounded-xl bg-white border border-slate-200 p-5">
-          <div className="text-sm font-semibold text-slate-800 mb-2">📝 Qisqacha xulosa</div>
+          <div className="text-sm font-semibold text-slate-800 mb-2">Qisqacha xulosa</div>
           <ul className="text-sm text-slate-700 space-y-1.5 list-disc pl-5">
             <li>So&apos;nggi {days} kunda <b>{crm.new_leads_period}</b> ta yangi murojaat keldi. Hammasi bo&apos;lib bazada <b>{crm.total_leads}</b> ta mijoz bor.</li>
             <li>
@@ -113,36 +113,36 @@ export default function DashboardPage() {
       )}
 
       {stats && crm && (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-          <StatsCard title="Jami foydalanuvchilar" value={stats.total_users} subtitle={`+${stats.users_today} bugun · +${crm.new_leads_period} so'nggi ${days} kunda`} icon="👥" color="indigo" />
-          <StatsCard title="Jami so'rovlar" value={stats.total_inquiries} subtitle={`+${stats.inquiries_today} bugun`} icon="💬" color="blue" />
-          <StatsCard title="Jami daromad" value={formatCurrency(stats.total_revenue)} subtitle={`${days} kunda: ${formatCurrency(crm.revenue_period)} · ${stats.pending_payments} kutilmoqda`} icon="💰" color="green" />
-          <StatsCard title="Referrallar" value={stats.referred_users} subtitle={`${stats.subscribers} obunachi`} icon="🔗" color="purple" />
-        </div>
+        <StatsStrip>
+          <StatsCard title="Jami foydalanuvchilar" value={stats.total_users} subtitle={`+${stats.users_today} bugun · +${crm.new_leads_period} so'nggi ${days} kunda`} />
+          <StatsCard title="Jami so'rovlar" value={stats.total_inquiries} subtitle={`+${stats.inquiries_today} bugun`} />
+          <StatsCard title="Jami daromad" value={formatCurrency(stats.total_revenue)} subtitle={`${days} kunda: ${formatCurrency(crm.revenue_period)} · ${stats.pending_payments} kutilmoqda`} />
+          <StatsCard title="Referrallar" value={stats.referred_users} subtitle={`${stats.subscribers} obunachi`} />
+        </StatsStrip>
       )}
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <Card title={`📈 Yangi foydalanuvchilar (${days} kun)`}>
-          <SimpleChart data={fillDays(usersChart, "count", days)} dataKey="count" color="#6366f1" label="Yangi foydalanuvchilar" />
+        <Card title={`Yangi foydalanuvchilar (${days} kun)`}>
+          <SimpleChart data={fillDays(usersChart, "count", days)} dataKey="count" label="Yangi foydalanuvchilar" />
         </Card>
-        <Card title={`📊 So'rovlar (${days} kun)`}>
-          <SimpleChart data={fillDays(inquiriesChart, "count", days)} dataKey="count" color="#3b82f6" label="So'rovlar" />
+        <Card title={`So'rovlar (${days} kun)`}>
+          <SimpleChart data={fillDays(inquiriesChart, "count", days)} dataKey="count" label="So'rovlar" />
         </Card>
       </div>
 
       <div className="bg-white rounded-xl border border-slate-200 p-6">
         <div className="mb-4 flex items-baseline justify-between">
-          <h3 className="text-sm font-semibold text-slate-700">💰 Daromad ({days} kun)</h3>
+          <h3 className="text-sm font-semibold text-slate-700">Daromad ({days} kun)</h3>
           <span className="text-sm font-semibold text-emerald-600">
             {formatCurrency(revenueChart.reduce((sum, p) => sum + Number(p.revenue || 0), 0))}
           </span>
         </div>
-        <SimpleChart data={fillDays(revenueChart, "revenue", days)} dataKey="revenue" color="#10b981" label="Daromad (so'm)" />
+        <SimpleChart data={fillDays(revenueChart, "revenue", days)} dataKey="revenue" label="Daromad (so'm)" />
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {crm && (
-          <Card title="🔻 Sotuv voronkasi">
+          <Card title="Sotuv voronkasi">
             <div className="space-y-3">
               {crm.funnel.map((f) => (
                 <Bar key={f.stage} label={stageLabel(f.stage)} count={f.count} max={maxFunnel} extra={f.value ? formatCurrency(f.value) : undefined} color={f.stage === "closed_lost" ? "bg-red-400" : f.stage === "closed_won" ? "bg-emerald-500" : "bg-indigo-500"} />
@@ -155,28 +155,28 @@ export default function DashboardPage() {
         )}
 
         {crm && (
-          <Card title="📥 Mijozlar qayerdan keldi">
+          <Card title="Mijozlar qayerdan keldi">
             <div className="space-y-3">
               {crm.sources.length === 0 && <div className="text-sm text-slate-400">Ma&apos;lumot yo&apos;q</div>}
               {[...crm.sources].sort((a, b) => b.count - a.count).map((s) => (
-                <Bar key={s.source} label={PLATFORM_LABELS[s.source] || s.source} count={s.count} max={maxSource} color="bg-sky-500" />
+                <Bar key={s.source} label={PLATFORM_LABELS[s.source] || s.source} count={s.count} max={maxSource} color="bg-indigo-500" />
               ))}
             </div>
           </Card>
         )}
 
         {crm && (
-          <Card title="👥 Jamoa yuklamasi (biriktirilgan mijozlar)">
+          <Card title="Jamoa yuklamasi (biriktirilgan mijozlar)">
             <div className="space-y-3">
               {crm.team.length === 0 && <div className="text-sm text-slate-400">Yurist yoki admin qo&apos;shilmagan (Sozlamalar)</div>}
               {crm.team.map((t) => (
-                <Bar key={t.id} label={t.name} count={t.leads} max={maxTeam} color="bg-violet-500" />
+                <Bar key={t.id} label={t.name} count={t.leads} max={maxTeam} color="bg-indigo-500" />
               ))}
             </div>
           </Card>
         )}
 
-        <Card title="⚠️ Xavf darajasi taqsimoti">
+        <Card title="Xavf darajasi taqsimoti">
           <div className="space-y-4">
             {risks.map((r) => {
               const pct = Math.round((r.count / riskTotal) * 100);

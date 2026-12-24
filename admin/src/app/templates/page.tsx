@@ -1,5 +1,6 @@
 "use client";
 
+import { Plus, Trash2, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import {
   attachDocTemplateFile,
@@ -90,7 +91,7 @@ export default function TemplatesPage() {
   function uploadButton(field: "body_uz" | "body_ru") {
     return (
       <label className="ml-2 inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-semibold text-blue-600 bg-blue-50 hover:bg-blue-100 rounded-lg cursor-pointer">
-        {uploading === field ? "O'qilmoqda..." : "📎 Fayldan yuklash (.docx, .pdf, .txt)"}
+        {uploading === field ? "O'qilmoqda..." : "Fayldan yuklash (.docx, .pdf, .txt)"}
         <input
           type="file"
           accept=".docx,.pdf,.txt"
@@ -182,16 +183,16 @@ export default function TemplatesPage() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-slate-900 flex items-center gap-2">
-            <span>📄</span> Ariza namunalari
+            Ariza namunalari
           </h1>
           <p className="text-xs text-slate-500 mt-0.5">
             Yuklangan asl fayl (.docx/.pdf) botda o&apos;zgarishsiz yuboriladi, fayl bo&apos;lmasa matndan DOCX yasaladi; ostida &quot;Yurist tayyorlab bersin&quot; (pullik) tugmasi chiqadi.
             Bo&apos;limni mijozlarga Sozlamalar → Bot menyulari orqali yoqing.
           </p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex shrink-0 flex-wrap gap-2">
           <label className="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-white border border-slate-300 text-slate-700 rounded-xl text-sm font-semibold hover:bg-slate-50 shadow-sm cursor-pointer">
-            <span>📥</span> {bulkBusy ? "Yuklanmoqda..." : "Ko'plab yuklash (.docx, .pdf)"}
+            {bulkBusy ? "Yuklanmoqda..." : "Ko'plab yuklash (.docx, .pdf)"}
             <input
               type="file"
               multiple
@@ -205,7 +206,7 @@ export default function TemplatesPage() {
             onClick={openAdd}
             className="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-indigo-600 text-white rounded-xl text-sm font-semibold hover:bg-indigo-700 shadow-sm"
           >
-            <span>➕</span> Yangi namuna
+            <Plus aria-hidden className="h-4 w-4" /> Yangi namuna
           </button>
         </div>
       </div>
@@ -222,7 +223,7 @@ export default function TemplatesPage() {
         categories.map((cat) => (
           <div key={cat} className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
             <div className="px-4 py-3 bg-slate-50 border-b border-slate-200 text-sm font-semibold text-slate-700">
-              📂 {cat}
+              {cat}
             </div>
             <ul className="divide-y divide-slate-100">
               {items
@@ -234,7 +235,7 @@ export default function TemplatesPage() {
                         {t.title_uz}
                         {t.file_name && (
                           <span className="ml-2 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-blue-50 text-blue-600">
-                            📎 {t.file_name.split(".").pop()}
+                            {t.file_name.split(".").pop()}
                           </span>
                         )}
                         {!t.is_active && (
@@ -252,14 +253,14 @@ export default function TemplatesPage() {
                         onClick={() => openEdit(t)}
                         className="px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:text-blue-600 hover:bg-blue-50 rounded-lg"
                       >
-                        ✏️ Tahrirlash
+                        Tahrirlash
                       </button>
                       <button
                         onClick={() => handleDelete(t)}
                         aria-label="O'chirish"
                         className="px-2.5 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-50 rounded-lg"
                       >
-                        🗑️
+                        <Trash2 aria-hidden className="h-4 w-4" />
                       </button>
                     </div>
                   </li>
@@ -274,14 +275,14 @@ export default function TemplatesPage() {
           <div className="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-3xl max-h-[90vh] overflow-y-auto">
             <div className="p-6 border-b border-slate-100 flex items-center justify-between">
               <h3 className="text-lg font-bold text-slate-900">
-                {editId ? "✏️ Namunani tahrirlash" : "➕ Yangi namuna"}
+                {editId ? "Namunani tahrirlash" : "Yangi namuna"}
               </h3>
               <button
                 onClick={() => setShowModal(false)}
                 aria-label="Yopish"
                 className="w-8 h-8 rounded-lg hover:bg-slate-100 text-slate-400 flex items-center justify-center"
               >
-                ✕
+                <X aria-hidden className="h-4 w-4" />
               </button>
             </div>
 
@@ -348,7 +349,7 @@ export default function TemplatesPage() {
                       aria-label="Faylni olib tashlash"
                       className="ml-1 text-emerald-700 hover:text-red-600"
                     >
-                      ✕
+                      <X aria-hidden className="h-4 w-4" />
                     </button>
                   </span>
                 )}

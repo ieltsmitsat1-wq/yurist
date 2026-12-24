@@ -114,7 +114,7 @@ export default function LawyerRequestsPage() {
       <div>
         <h1 className="text-2xl font-bold text-slate-900">Huquqshunosga murojaatlar</h1>
         <p className="text-sm text-slate-500">
-          Botdagi «👤 Huquqshunosga murojaat» orqali kelgan so‘rovlar. Holatni o‘zgartirsangiz, mijozga botda xabar boradi.
+          Botdagi «Huquqshunosga murojaat» orqali kelgan so‘rovlar. Holatni o‘zgartirsangiz, mijozga botda xabar boradi.
         </p>
       </div>
 
@@ -198,17 +198,17 @@ function RequestCard({
           <div className="mt-0.5 flex flex-wrap gap-x-3 text-xs text-slate-500">
             {r.client_phone && (
               <a href={`tel:${r.client_phone.replace(/\s/g, "")}`} className="text-indigo-600 hover:underline">
-                📱 {r.client_phone}
+                {r.client_phone}
               </a>
             )}
             {r.client_telegram_id && (
               <a href={`tg://user?id=${r.client_telegram_id}`} className="text-indigo-600 hover:underline">
-                ✈️ Telegram
+                Telegram
               </a>
             )}
-            <span>📍 {r.region}</span>
-            <span>🕘 {r.contact_time}</span>
-            {r.attachments_count > 0 && <span>📎 {r.attachments_count} ta ilova (botda)</span>}
+            <span>{r.region}</span>
+            <span>{r.contact_time}</span>
+            {r.attachments_count > 0 && <span>{r.attachments_count} ta ilova (botda)</span>}
           </div>
         </div>
         <div className="text-right text-xs text-slate-400">

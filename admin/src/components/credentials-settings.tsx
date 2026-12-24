@@ -64,7 +64,7 @@ export default function CredentialsSettings() {
     <div className="space-y-6">
       <div>
         <h2 className="text-xl font-bold text-slate-900 flex items-center gap-2">
-          <span>🔐</span> Login va parol
+          Login va parol
         </h2>
         <p className="text-xs text-slate-500 mt-0.5">
           CRMga kirish loginini va parolini o&apos;zgartirish. Tasdiqlash uchun joriy parol kerak.
