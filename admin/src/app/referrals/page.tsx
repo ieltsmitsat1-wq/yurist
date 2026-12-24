@@ -5,7 +5,7 @@ import {
   getReferralAnalytics,
   type ReferralAnalytics,
 } from "@/lib/api";
-import StatsCard from "@/components/stats-card";
+import StatsCard, { StatsStrip } from "@/components/stats-card";
 
 export default function ReferralsPage() {
   const [analytics, setAnalytics] = useState<ReferralAnalytics | null>(null);
@@ -45,37 +45,28 @@ export default function ReferralsPage() {
       </div>
 
       {analytics && (
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
+        <StatsStrip>
           <StatsCard
             title="Jami taklif qilinganlar"
             value={analytics.total_referred}
             subtitle="Referral havolasi orqali kirganlar"
-            icon="👥"
-            color="indigo"
           />
           <StatsCard
             title="Tasdiqlangan leadlar"
             value={analytics.verified_referred}
             subtitle="Telefon raqamini ulashganlar"
-            icon="📱"
-            color="green"
           />
           <StatsCard
             title="Konversiya darajasi"
             value={`${analytics.conversion_rate}%`}
             subtitle="Taklif -> Telefon ulashish"
-            icon="📈"
-            color="purple"
           />
-        </div>
+        </StatsStrip>
       )}
 
       {/* Top referrers leaderboard */}
       <div className="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm">
         <div className="p-6 border-b border-slate-100 flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center text-xl">
-            🏆
-          </div>
           <div>
             <h2 className="text-base font-bold text-slate-900">
               Eng faol do&apos;st taklif qiluvchilar

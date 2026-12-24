@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import Sidebar from "./sidebar";
 import { getSavedToken } from "@/lib/api";
+import { Scale } from "lucide-react";
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -68,10 +69,8 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         {/* Mobile Header */}
         <header className="lg:hidden flex items-center justify-between bg-white border-b border-slate-200 px-4 h-16 shrink-0">
           <div className="flex items-center gap-2">
-            <div className="w-8 h-8 bg-indigo-600 rounded-lg flex items-center justify-center">
-              <span className="text-white text-sm font-bold">⚖️</span>
-            </div>
-            <span className="text-lg font-bold text-slate-900">Yurist Admin</span>
+            <Scale className="h-6 w-6 text-indigo-600" strokeWidth={1.75} aria-hidden="true" />
+            <span className="text-lg font-semibold text-slate-900">Yurist</span>
           </div>
           <button 
             onClick={() => setSidebarOpen(true)}
@@ -86,7 +85,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
         {/* Main Content */}
         <main className="flex-1 overflow-y-auto w-full">
-          <div className="p-4 md:p-6 lg:p-8">
+          <div className="mx-auto max-w-[1400px] p-4 md:p-6 lg:p-8">
             {children}
           </div>
         </main>

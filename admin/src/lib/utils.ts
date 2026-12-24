@@ -5,6 +5,11 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
 
+/** 3000000 -> "3 000 000" with non-breaking spaces; some browsers put commas for uz-UZ. */
+function groupDigits(n: number): string {
+  return String(Math.round(n)).replace(/\B(?=(\d{3})+$)/g, "\u00a0");
+}
+
 export function formatCurrency(amount: number | string): string {
   if (typeof amount === "string") {
     const trimmed = amount.trim();
@@ -13,15 +18,9 @@ export function formatCurrency(amount: number | string): string {
     if (isNaN(num)) {
       return trimmed;
     }
-    return new Intl.NumberFormat("uz-UZ", {
-      style: "decimal",
-      maximumFractionDigits: 0,
-    }).format(num) + " so'm";
+    return `${groupDigits(num)}\u00a0so'm`;
   }
-  return new Intl.NumberFormat("uz-UZ", {
-    style: "decimal",
-    maximumFractionDigits: 0,
-  }).format(amount) + " so'm";
+  return `${groupDigits(amount)}\u00a0so'm`;
 }
 
 const UZ_MONTHS = ["yanvar", "fevral", "mart", "aprel", "may", "iyun", "iyul", "avgust", "sentabr", "oktabr", "noyabr", "dekabr"];
@@ -130,49 +129,42 @@ export const PIPELINE_STAGES = [
   {
     key: "new",
     label: "Yangi murojaat",
-    emoji: "🆕",
     hint: "Mijoz endigina yozdi.",
     todo: "Tezroq bog'laning — birinchi soat eng muhim.",
   },
   {
     key: "verified_lead",
     label: "Aloqa o'rnatildi",
-    emoji: "✅",
     hint: "Mijoz bilan gaplashildi, raqami bor.",
     todo: "Muammosini aniqlang va hujjatlarini so'rang.",
   },
   {
     key: "express_audit",
     label: "Muammo o'rganilmoqda",
-    emoji: "🔍",
     hint: "Vaziyat va hujjatlar tahlil qilinmoqda.",
     todo: "Tahlilni tugatib, mijozga yechim va narxni ayting.",
   },
   {
     key: "proposal_sent",
     label: "Taklif yuborildi",
-    emoji: "📨",
     hint: "Xizmat va narx taklif qilindi.",
     todo: "Javob kelmasa, 2 kundan keyin eslating.",
   },
   {
     key: "appointment_booked",
     label: "Uchrashuv belgilandi",
-    emoji: "📅",
     hint: "Konsultatsiya sanasi kelishildi.",
     todo: "Uchrashuvdan bir kun oldin eslatma yuboring.",
   },
   {
     key: "closed_won",
     label: "Mijoz bo'ldi",
-    emoji: "🏆",
     hint: "To'lov qildi yoki shartnoma tuzildi.",
     todo: "Ishni boshlang va mijozni xabardor qilib turing.",
   },
   {
     key: "closed_lost",
     label: "Yo'qotildi",
-    emoji: "❌",
     hint: "Rad etdi yoki javob bermay qo'ydi.",
     todo: "Sababini yozib qo'ying — keyingi safar foydali bo'ladi.",
   },
@@ -182,10 +174,10 @@ export function stageInfo(key: string) {
   return PIPELINE_STAGES.find((s) => s.key === key);
 }
 
-export const TEMPERATURE: Record<string, { label: string; icon: string; cls: string; help: string }> = {
-  hot: { label: "Issiq", icon: "🔥", cls: "bg-orange-50 text-orange-700 border border-orange-200", help: "Mijoz faol va bitimga yaqin — birinchi navbatda shu bilan ishlang." },
-  warm: { label: "Iliq", icon: "🙂", cls: "bg-amber-50 text-amber-700 border border-amber-200", help: "Qiziqish bor, lekin e'tibor kerak." },
-  cold: { label: "Sovuq", icon: "❄️", cls: "bg-sky-50 text-sky-700 border border-sky-200", help: "Ko'pdan beri jim yoki ma'lumot kam." },
+export const TEMPERATURE: Record<string, { label: string; cls: string; help: string }> = {
+  hot: { label: "Issiq", cls: "bg-orange-50 text-orange-700 border border-orange-200", help: "Mijoz faol va bitimga yaqin — birinchi navbatda shu bilan ishlang." },
+  warm: { label: "Iliq", cls: "bg-amber-50 text-amber-700 border border-amber-200", help: "Qiziqish bor, lekin e'tibor kerak." },
+  cold: { label: "Sovuq", cls: "bg-sky-50 text-sky-700 border border-sky-200", help: "Ko'pdan beri jim yoki ma'lumot kam." },
 };
 
 /** Human friendly "how long ago" in Uzbek. */
@@ -205,10 +197,10 @@ export const DUE_PRESETS: { key: string; label: string; at: () => Date }[] = [
 ];
 
 export const STEP_TYPES = [
-  { key: "call", label: "Qo'ng'iroq qilish", icon: "📞" },
-  { key: "message", label: "Xabar yozish", icon: "💬" },
-  { key: "meeting", label: "Uchrashuv", icon: "🤝" },
-  { key: "docs", label: "Hujjat so'rash", icon: "📄" },
+  { key: "call", label: "Qo'ng'iroq qilish" },
+  { key: "message", label: "Xabar yozish" },
+  { key: "meeting", label: "Uchrashuv" },
+  { key: "docs", label: "Hujjat so'rash" },
 ];
 
 function addDays(d: Date, n: number): Date {
@@ -288,13 +280,13 @@ export const PLATFORM_LABELS: Record<string, string> = {
   both: "TG + IG",
 };
 
-export const NOTE_TYPES: Record<string, { label: string; icon: string }> = {
-  note: { label: "Izoh", icon: "📝" },
-  call: { label: "Qo'ng'iroq", icon: "📞" },
-  meeting: { label: "Uchrashuv", icon: "🤝" },
-  email: { label: "Xat", icon: "✉️" },
-  stage_change: { label: "Bosqich", icon: "🔄" },
-  system: { label: "Tizim", icon: "⚙️" },
+export const NOTE_TYPES: Record<string, { label: string }> = {
+  note: { label: "Izoh" },
+  call: { label: "Qo'ng'iroq" },
+  meeting: { label: "Uchrashuv" },
+  email: { label: "Xat" },
+  stage_change: { label: "Bosqich" },
+  system: { label: "Tizim" },
 };
 
 /** Convert ISO string to value for <input type="datetime-local"> (local time). */

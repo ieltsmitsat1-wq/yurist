@@ -1,5 +1,6 @@
 "use client";
 
+import { Pencil, Plus, Search, Trash2, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import {
   getMandatoryChannels,
@@ -155,7 +156,7 @@ export default function MandatoryChannelsPage() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-slate-900 flex items-center gap-2">
-            <span>📢</span> Majburiy Obuna (Kanal va Guruhlar)
+            Majburiy Obuna (Kanal va Guruhlar)
           </h1>
           <p className="text-xs text-slate-500 mt-0.5">
             Mijozlar botdan foydalanishi uchun obuna bo&apos;lishi shart bo&apos;lgan rasmiy Telegram kanallar va guruhlar
@@ -165,13 +166,12 @@ export default function MandatoryChannelsPage() {
           onClick={handleOpenAdd}
           className="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-indigo-600 text-white rounded-xl text-sm font-semibold hover:bg-indigo-700 shadow-sm transition-all active:scale-95"
         >
-          <span>➕</span> Yangi Kanal / Guruh Qo&apos;shish
+          <Plus aria-hidden className="h-4 w-4" /> Yangi Kanal / Guruh Qo&apos;shish
         </button>
       </div>
 
       {/* Info Notice Banner */}
       <div className="p-4 bg-amber-50 border border-amber-200 rounded-2xl flex items-start gap-3">
-        <span className="text-amber-600 text-lg">💡</span>
         <div className="text-xs text-amber-800 leading-relaxed">
           <p className="font-semibold text-amber-900 mb-0.5">
             Muhim texnik talab:
@@ -188,9 +188,6 @@ export default function MandatoryChannelsPage() {
             <p className="text-xs text-slate-500 font-medium">Jami Kanallar</p>
             <p className="text-2xl font-bold text-slate-900 mt-1">{items.length}</p>
           </div>
-          <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center text-lg">
-            📢
-          </div>
         </div>
 
         <div className="p-4 bg-white border border-slate-200 rounded-2xl shadow-sm flex items-center justify-between">
@@ -198,18 +195,12 @@ export default function MandatoryChannelsPage() {
             <p className="text-xs text-slate-500 font-medium">Faol (Majburiy)</p>
             <p className="text-2xl font-bold text-emerald-600 mt-1">{activeCount}</p>
           </div>
-          <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-lg">
-            ✅
-          </div>
         </div>
 
         <div className="p-4 bg-white border border-slate-200 rounded-2xl shadow-sm flex items-center justify-between">
           <div>
             <p className="text-xs text-slate-500 font-medium">Nofaol (To&apos;xtatilgan)</p>
             <p className="text-2xl font-bold text-slate-400 mt-1">{items.length - activeCount}</p>
-          </div>
-          <div className="w-10 h-10 rounded-xl bg-slate-100 text-slate-500 flex items-center justify-center text-lg">
-            ⏸️
           </div>
         </div>
       </div>
@@ -224,13 +215,13 @@ export default function MandatoryChannelsPage() {
             onChange={(e) => setSearchQuery(e.target.value)}
             className="w-full pl-9 pr-3 py-2 bg-white border border-slate-200 rounded-xl text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 shadow-sm"
           />
-          <span className="absolute left-3 top-2.5 text-xs text-slate-400">🔍</span>
+          <span className="absolute left-3 top-2.5 text-xs text-slate-400"><Search aria-hidden className="h-4 w-4" /></span>
           {searchQuery && (
-            <button
+            <button aria-label="Yopish"
               onClick={() => setSearchQuery("")}
               className="absolute right-3 top-2 text-xs text-slate-400 hover:text-slate-600"
             >
-              ✕
+              <X aria-hidden className="h-4 w-4" />
             </button>
           )}
         </div>
@@ -245,7 +236,6 @@ export default function MandatoryChannelsPage() {
           </div>
         ) : filteredItems.length === 0 ? (
           <div className="p-12 text-center text-slate-500">
-            <span className="text-3xl block mb-2">📭</span>
             <p className="text-sm font-medium text-slate-800">Majburiy kanal yoki guruhlar topilmadi</p>
             <p className="text-xs text-slate-400 mt-1 max-w-sm mx-auto">
               Hozircha majburiy obuna o&apos;rnatilmagan. Yuqoridagi tugma orqali yangi kanal yoki guruh qo&apos;shishingiz mumkin.
@@ -278,7 +268,6 @@ export default function MandatoryChannelsPage() {
                     </td>
                     <td className="py-3 px-4 font-semibold text-slate-900">
                       <div className="flex items-center gap-2">
-                        <span className="text-blue-500">📢</span>
                         <span>{ch.title}</span>
                       </div>
                     </td>
@@ -317,19 +306,19 @@ export default function MandatoryChannelsPage() {
                       </button>
                     </td>
                     <td className="py-3 px-4 text-right space-x-1 whitespace-nowrap">
-                      <button
+                      <button aria-label="Tahrirlash"
                         onClick={() => handleOpenEdit(ch)}
                         className="p-1.5 text-slate-500 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
                         title="Tahrirlash"
                       >
-                        ✏️
+                        <Pencil aria-hidden className="h-4 w-4" />
                       </button>
-                      <button
+                      <button aria-label="O'chirish"
                         onClick={() => handleDelete(ch.id, ch.title)}
                         className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors"
                         title="O'chirish"
                       >
-                        🗑️
+                        <Trash2 aria-hidden className="h-4 w-4" />
                       </button>
                     </td>
                   </tr>
@@ -346,14 +335,14 @@ export default function MandatoryChannelsPage() {
           <div className="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-md overflow-hidden">
             <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
               <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
-                <span>{editId ? "✏️" : "➕"}</span>
+                <span>{editId ? <Pencil aria-hidden className="h-4 w-4" /> : <Plus aria-hidden className="h-4 w-4" />}</span>
                 {editId ? "Kanalni Tahrirlash" : "Yangi Kanal / Guruh Qo'shish"}
               </h3>
-              <button
+              <button aria-label="Yopish"
                 onClick={() => setShowModal(false)}
                 className="text-slate-400 hover:text-slate-600 text-lg leading-none p-1 rounded-lg hover:bg-slate-100"
               >
-                ✕
+                <X aria-hidden className="h-4 w-4" />
               </button>
             </div>
 

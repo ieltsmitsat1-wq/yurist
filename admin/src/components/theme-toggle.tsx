@@ -1,5 +1,6 @@
 "use client";
 
+import { Palette } from "lucide-react";
 import { useEffect, useLayoutEffect, useState } from "react";
 import { THEME_STORAGE_KEY, type UiTheme } from "@/lib/theme";
 
@@ -60,14 +61,14 @@ export default function ThemeToggle() {
       role="switch"
       aria-checked={isGlass}
       title={isGlass ? "Klassik dizaynga qaytish" : "Liquid Glass dizaynini yoqish"}
-      className="w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition-all text-left cursor-pointer"
+      className="w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium text-(--side-fg) hover:bg-(--side-active-bg) text-left cursor-pointer"
     >
-      <span className="text-base w-5 text-center">{isGlass ? "🫧" : "🎨"}</span>
+      <Palette className="h-[18px] w-[18px] shrink-0 opacity-80" strokeWidth={1.75} aria-hidden="true" />
       <span className="flex flex-1 items-center justify-between gap-2 whitespace-nowrap">
         <span>Liquid Glass</span>
         <span
           className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors ${
-            isGlass ? "bg-indigo-600" : "bg-slate-300"
+            isGlass ? "bg-indigo-600" : "bg-slate-400/60"
           }`}
         >
           <span

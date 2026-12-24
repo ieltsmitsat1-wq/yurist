@@ -53,7 +53,7 @@ export default function BotMenuSettings() {
     <div className="space-y-6">
       <div>
         <h2 className="text-xl font-bold text-slate-900 flex items-center gap-2">
-          <span>🤖</span> Bot menyulari
+          Bot menyulari
         </h2>
         <p className="text-xs text-slate-500 mt-0.5">
           O&apos;chirilgan bo&apos;lim mijozlar menyusidan va buyruqlar ro&apos;yxatidan yashiriladi, ochishga urinsa

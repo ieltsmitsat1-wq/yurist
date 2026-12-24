@@ -106,7 +106,7 @@ export default function LawDigestSettings() {
     <div className="space-y-6">
       <div>
         <h2 className="text-xl font-bold text-slate-900 flex items-center gap-2">
-          <span>📜</span> Haftalik qonun yangiliklari
+          Haftalik qonun yangiliklari
         </h2>
         <p className="text-xs text-slate-500 mt-0.5">
           Bot haftada bir marta Lex.uz rasmiy lentasidan o&apos;tgan 7 kunda e&apos;lon qilingan yangi va o&apos;zgartirilgan

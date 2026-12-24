@@ -1,5 +1,6 @@
 "use client";
 
+import { Plus, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import {
   getBotSettings,
@@ -157,7 +158,7 @@ export default function SettingsPage() {
       setOrgSettings(updated);
       setSavedCard({ card_number: updated.card_number, card_holder: updated.card_holder });
       setCardPassword("");
-      setOrgMessage({ type: "success", text: "✅ Tashkilot va to'lov ma'lumotlari muvaffaqiyatli saqlandi!" });
+      setOrgMessage({ type: "success", text: "Tashkilot va to'lov ma'lumotlari muvaffaqiyatli saqlandi!" });
     } catch (error: any) {
       console.error("Save org settings error:", error);
       setOrgMessage({ type: "error", text: `Xatolik: ${error.message || "Tarmoq xatosi"}` });
@@ -302,7 +303,7 @@ export default function SettingsPage() {
       };
 
       await updateBotSettings(payload);
-      setMessage({ type: "success", text: "✅ Sozlamalar muvaffaqiyatli saqlandi!" });
+      setMessage({ type: "success", text: "Sozlamalar muvaffaqiyatli saqlandi!" });
     } catch (error: any) {
       console.error("Save error:", error);
       setMessage({ type: "error", text: `Xatolik: ${error.message || "Tarmoq xatosi"}` });
@@ -322,7 +323,7 @@ export default function SettingsPage() {
 
     try {
       await updatePrompts(prompts);
-      setPromptMessage({ type: "success", text: "✅ Ko'rsatmalar (prompts) muvaffaqiyatli saqlandi!" });
+      setPromptMessage({ type: "success", text: "Ko'rsatmalar (prompts) muvaffaqiyatli saqlandi!" });
     } catch (error: any) {
       console.error("Save error:", error);
       setPromptMessage({ type: "error", text: `Xatolik: ${error.message || "Tarmoq xatosi"}` });
@@ -346,19 +347,19 @@ export default function SettingsPage() {
       case "lawyer":
         return (
           <span className="inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded-full font-semibold bg-amber-50 text-amber-800 border border-amber-200">
-            <span>👨‍⚖️</span> Huquqshunos
+            Huquqshunos
           </span>
         );
       case "group":
         return (
           <span className="inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded-full font-semibold bg-blue-50 text-blue-800 border border-blue-200">
-            <span>👥</span> Guruh
+            Guruh
           </span>
         );
       case "admin":
         return (
           <span className="inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded-full font-semibold bg-purple-50 text-purple-800 border border-purple-200">
-            <span>🔑</span> Admin
+            Admin
           </span>
         );
       default:
@@ -384,7 +385,7 @@ export default function SettingsPage() {
       {/* 1. Header & Section Tabs */}
       <div className="space-y-4">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">⚙️ Tizim Sozlamalari</h1>
+          <h1 className="text-2xl font-bold text-slate-900">Tizim Sozlamalari</h1>
           <p className="text-sm text-slate-500 mt-1">
             Bot konfiguratsiyasi, xabarlarni yig&apos;ish (debounce), ruxsatlar va AI ko&apos;rsatmalari.
           </p>
@@ -401,7 +402,7 @@ export default function SettingsPage() {
                 : "bg-white text-slate-600 hover:bg-slate-100 border border-slate-200"
             }`}
           >
-            <span>🏢</span> Tashkilot va To&apos;lov
+            Tashkilot va To&apos;lov
           </button>
           <button
             type="button"
@@ -412,7 +413,7 @@ export default function SettingsPage() {
                 : "bg-white text-slate-600 hover:bg-slate-100 border border-slate-200"
             }`}
           >
-            <span>🤖</span> Bot Sozlamalari &amp; Debounce
+            Bot Sozlamalari &amp; Debounce
           </button>
           <button
             type="button"
@@ -423,7 +424,7 @@ export default function SettingsPage() {
                 : "bg-white text-slate-600 hover:bg-slate-100 border border-slate-200"
             }`}
           >
-            <span>📋</span> Bot menyulari
+            Bot menyulari
           </button>
           <button
             type="button"
@@ -434,7 +435,7 @@ export default function SettingsPage() {
                 : "bg-white text-slate-600 hover:bg-slate-100 border border-slate-200"
             }`}
           >
-            <span>📜</span> Qonun yangiliklari
+            Qonun yangiliklari
           </button>
           <button
             type="button"
@@ -445,7 +446,7 @@ export default function SettingsPage() {
                 : "bg-white text-slate-600 hover:bg-slate-100 border border-slate-200"
             }`}
           >
-            <span>👥</span> Rollar va Ruxsatlar ({accessList.length})
+            Rollar va Ruxsatlar ({accessList.length})
           </button>
           <button
             type="button"
@@ -456,7 +457,7 @@ export default function SettingsPage() {
                 : "bg-white text-slate-600 hover:bg-slate-100 border border-slate-200"
             }`}
           >
-            <span>🧠</span> AI Ko&apos;rsatmalari (Prompts)
+            AI Ko&apos;rsatmalari (Prompts)
           </button>
           <button
             type="button"
@@ -467,7 +468,7 @@ export default function SettingsPage() {
                 : "bg-white text-slate-600 hover:bg-slate-100 border border-slate-200"
             }`}
           >
-            <span>🔐</span> Login va parol
+            Login va parol
           </button>
         </div>
       </div>
@@ -478,7 +479,7 @@ export default function SettingsPage() {
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
               <h2 className="text-xl font-bold text-slate-900 flex items-center gap-2">
-                <span>🏢</span> Tashkilot va To&apos;lov Rekvizitlari
+                Tashkilot va To&apos;lov Rekvizitlari
               </h2>
               <p className="text-xs text-slate-500 mt-0.5">
                 Botda va shaxsiy lichkada mijozlarga taqdim etiladigan rasmiy to&apos;lov kartasi, aloqa telefoni va ofis manzili
@@ -495,12 +496,12 @@ export default function SettingsPage() {
               }`}
             >
               <span>{orgMessage.text}</span>
-              <button
+              <button aria-label="Yopish"
                 type="button"
                 onClick={() => setOrgMessage(null)}
                 className="text-xs opacity-60 hover:opacity-100 font-bold ml-4"
               >
-                ✕
+                <X aria-hidden className="h-4 w-4" />
               </button>
             </div>
           )}
@@ -508,7 +509,7 @@ export default function SettingsPage() {
           <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
             {!loaded.org && (
               <div className="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-                ⚠️ {LOAD_ERROR_TEXT}
+                {LOAD_ERROR_TEXT}
               </div>
             )}
             <form onSubmit={handleSaveOrgSettings}>
@@ -516,7 +517,7 @@ export default function SettingsPage() {
                 {/* 1. Karta raqami */}
                 <div className="p-6">
                   <label className="block text-sm font-semibold text-slate-700 mb-1.5">
-                    💳 To&apos;lov Kartasi Raqami (P2P Karta)
+                    To&apos;lov Kartasi Raqami (P2P Karta)
                   </label>
                   <input
                     type="text"
@@ -536,7 +537,7 @@ export default function SettingsPage() {
                 {/* 2. Karta egasi / Qabul qiluvchi */}
                 <div className="p-6">
                   <label className="block text-sm font-semibold text-slate-700 mb-1.5">
-                    👤 Qabul Qiluvchi (Karta Egasi F.I.Sh yoki Tashkilot)
+                    Qabul Qiluvchi (Karta Egasi F.I.Sh yoki Tashkilot)
                   </label>
                   <input
                     type="text"
@@ -556,7 +557,7 @@ export default function SettingsPage() {
                 {cardChanged && (
                   <div className="p-6 bg-amber-50">
                     <label className="block text-sm font-semibold text-amber-900 mb-1.5">
-                      🔐 Karta o&apos;zgarmoqda: joriy CRM parolingizni kiriting
+                      Karta o&apos;zgarmoqda: joriy CRM parolingizni kiriting
                     </label>
                     <input
                       type="password"
@@ -575,7 +576,7 @@ export default function SettingsPage() {
                 {/* 3. Rasmiy telefon raqam */}
                 <div className="p-6">
                   <label className="block text-sm font-semibold text-slate-700 mb-1.5">
-                    📞 Rasmiy Aloqa Telefoni
+                    Rasmiy Aloqa Telefoni
                   </label>
                   <input
                     type="text"
@@ -595,7 +596,7 @@ export default function SettingsPage() {
                 {/* 4. Ofis manzili */}
                 <div className="p-6">
                   <label className="block text-sm font-semibold text-slate-700 mb-1.5">
-                    🏢 Ofis / Advokatlik Byurosi Manzili
+                    Ofis / Advokatlik Byurosi Manzili
                   </label>
                   <textarea
                     rows={2}
@@ -612,7 +613,7 @@ export default function SettingsPage() {
                 {/* 5. Ish vaqti */}
                 <div className="p-6">
                   <label className="block text-sm font-semibold text-slate-700 mb-1.5">
-                    ⏰ Ish Vaqti Tartibi
+                    Ish Vaqti Tartibi
                   </label>
                   <input
                     type="text"
@@ -647,7 +648,7 @@ export default function SettingsPage() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <h2 className="text-xl font-bold text-slate-900 flex items-center gap-2">
-              <span>👥</span> Ruxsatlar va Rollar Boshqaruvi
+              Ruxsatlar va Rollar Boshqaruvi
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
               Huquqshunoslar, bildirishnoma guruhlari va admin panel ruxsatlari ro'yxati
@@ -658,7 +659,7 @@ export default function SettingsPage() {
             onClick={() => handleOpenAddModal()}
             className="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-indigo-600 text-white rounded-xl text-sm font-semibold hover:bg-indigo-700 shadow-sm transition-all active:scale-95"
           >
-            <span>➕</span> Yangi Qo'shish
+            <Plus aria-hidden className="h-4 w-4" /> Yangi Qo'shish
           </button>
         </div>
 
@@ -672,7 +673,7 @@ export default function SettingsPage() {
                 : "text-slate-600 hover:bg-slate-100"
             }`}
           >
-            🌐 Barchasi ({accessList.length})
+            Barchasi ({accessList.length})
           </button>
 
           <button
@@ -683,7 +684,7 @@ export default function SettingsPage() {
                 : "text-slate-600 hover:bg-slate-100"
             }`}
           >
-            👨‍⚖️ Huquqshunoslar ({countLawyers})
+            Huquqshunoslar ({countLawyers})
           </button>
 
           <button
@@ -694,7 +695,7 @@ export default function SettingsPage() {
                 : "text-slate-600 hover:bg-slate-100"
             }`}
           >
-            👥 Guruhlar ({countGroups})
+            Guruhlar ({countGroups})
           </button>
 
           <button
@@ -705,7 +706,7 @@ export default function SettingsPage() {
                 : "text-slate-600 hover:bg-slate-100"
             }`}
           >
-            🔑 Adminlar ({countAdmins})
+            Adminlar ({countAdmins})
           </button>
         </div>
 
@@ -757,17 +758,17 @@ export default function SettingsPage() {
                           <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
                             {item.lead_topic_id && (
                               <span className="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-md font-mono font-bold bg-emerald-50 text-emerald-800 border border-emerald-200" title="Leadlar Topiki">
-                                📌 Lead: #{item.lead_topic_id}
+                                Lead: #{item.lead_topic_id}
                               </span>
                             )}
                             {item.contact_topic_id && (
                               <span className="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-md font-mono font-bold bg-blue-50 text-blue-800 border border-blue-200" title="Aloqa Topiki">
-                                📞 Aloqa: #{item.contact_topic_id}
+                                Aloqa: #{item.contact_topic_id}
                               </span>
                             )}
                             {item.payment_topic_id && (
                               <span className="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-md font-mono font-bold bg-purple-50 text-purple-800 border border-purple-200" title="To'lovlar Topiki">
-                                💳 To&apos;lov: #{item.payment_topic_id}
+                                To&apos;lov: #{item.payment_topic_id}
                               </span>
                             )}
                             {!item.lead_topic_id && !item.contact_topic_id && !item.payment_topic_id && (
@@ -807,13 +808,13 @@ export default function SettingsPage() {
                           onClick={() => handleOpenEditModal(item)}
                           className="px-2.5 py-1 text-xs font-semibold text-indigo-600 bg-indigo-50 hover:bg-indigo-100 rounded-lg transition-colors"
                         >
-                          ✏️ Tahrirlash
+                          Tahrirlash
                         </button>
                         <button
                           onClick={() => handleDeleteAccess(item.id, item.name)}
                           className="px-2.5 py-1 text-xs font-semibold text-red-600 bg-red-50 hover:bg-red-100 rounded-lg transition-colors"
                         >
-                          🗑️ O'chirish
+                          O'chirish
                         </button>
                       </td>
                     </tr>
@@ -860,17 +861,17 @@ export default function SettingsPage() {
                       <div className="flex flex-wrap items-center gap-1.5 mt-2">
                         {item.lead_topic_id && (
                           <span className="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-md font-mono font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">
-                            📌 Lead: #{item.lead_topic_id}
+                            Lead: #{item.lead_topic_id}
                           </span>
                         )}
                         {item.contact_topic_id && (
                           <span className="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-md font-mono font-bold bg-blue-50 text-blue-800 border border-blue-200">
-                            📞 Aloqa: #{item.contact_topic_id}
+                            Aloqa: #{item.contact_topic_id}
                           </span>
                         )}
                         {item.payment_topic_id && (
                           <span className="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-md font-mono font-bold bg-purple-50 text-purple-800 border border-purple-200">
-                            💳 To&apos;lov: #{item.payment_topic_id}
+                            To&apos;lov: #{item.payment_topic_id}
                           </span>
                         )}
                         {!item.lead_topic_id && !item.contact_topic_id && !item.payment_topic_id && (
@@ -892,13 +893,13 @@ export default function SettingsPage() {
                       onClick={() => handleOpenEditModal(item)}
                       className="px-3 py-1.5 text-xs font-semibold text-indigo-600 bg-indigo-50 rounded-lg"
                     >
-                      ✏️ Tahrirlash
+                      Tahrirlash
                     </button>
                     <button
                       onClick={() => handleDeleteAccess(item.id, item.name)}
                       className="px-3 py-1.5 text-xs font-semibold text-red-600 bg-red-50 rounded-lg"
                     >
-                      🗑️ O'chirish
+                      O'chirish
                     </button>
                   </div>
                 </div>
@@ -914,7 +915,7 @@ export default function SettingsPage() {
         <div className="space-y-6 pt-2">
           <div>
             <h2 className="text-xl font-bold text-slate-900 flex items-center gap-2">
-              <span>🤖</span> Bot Konfiguratsiyasi va Xabarlarni Yig&apos;ish (Debounce)
+              Bot Konfiguratsiyasi va Xabarlarni Yig&apos;ish (Debounce)
             </h2>
             <p className="text-sm text-slate-500 mt-0.5">
               Mijoz ketma-ket yozgan xabarlarini bitta savolga umumlashtirish vaqti va tizim sozlamalari
@@ -941,7 +942,7 @@ export default function SettingsPage() {
                   <div className="flex items-center justify-between mb-2">
                     <div>
                       <label className="block text-base font-bold text-slate-900">
-                        ⏱ Xabarlarni yig&apos;ish (Debounce) vaqti
+                        Xabarlarni yig&apos;ish (Debounce) vaqti
                       </label>
                       <p className="text-xs text-slate-500 mt-0.5">
                         Mijoz bir nechta xabar yozganda ularni bitta savolga birlashtirish uchun kutish vaqti
@@ -997,14 +998,14 @@ export default function SettingsPage() {
                   </div>
 
                   <div className="mt-3 p-3 bg-amber-50/80 border border-amber-200/80 rounded-xl text-xs text-amber-900 leading-relaxed">
-                    💡 <b>Qanday ishlaydi:</b> Mijoz Telegram&apos;da ketma-ket bir nechta xabar yozganda (masalan: <i>&quot;Salom yaxshimisiz&quot;</i>, so&apos;ng <i>&quot;Menda meros bo&apos;yicha savol bor edi&quot;</i>), bot har biriga alohida-alohida javob qaytarmaydi. Belgilangan soniya ichida barcha xabarlar bitta to&apos;liq savol sifatida yig&apos;iladi va AI yuristga yuboriladi.
+                    <b>Qanday ishlaydi:</b> Mijoz Telegram&apos;da ketma-ket bir nechta xabar yozganda (masalan: <i>&quot;Salom yaxshimisiz&quot;</i>, so&apos;ng <i>&quot;Menda meros bo&apos;yicha savol bor edi&quot;</i>), bot har biriga alohida-alohida javob qaytarmaydi. Belgilangan soniya ichida barcha xabarlar bitta to&apos;liq savol sifatida yig&apos;iladi va AI yuristga yuboriladi.
                   </div>
                 </div>
 
                 {/* 2. Lawyer ID */}
                 <div className="p-6">
                   <label className="block text-sm font-semibold text-slate-700 mb-1.5">
-                    👨‍⚖️ Birlamchi Huquqshunos Telegram ID
+                    Birlamchi Huquqshunos Telegram ID
                   </label>
                   <input
                     type="number"
@@ -1026,7 +1027,7 @@ export default function SettingsPage() {
                 {/* 3. Admin Group */}
                 <div className="p-6">
                   <label className="block text-sm font-semibold text-slate-700 mb-1.5">
-                    👥 Birlamchi Admin Guruh ID
+                    Birlamchi Admin Guruh ID
                   </label>
                   <input
                     type="number"
@@ -1048,7 +1049,7 @@ export default function SettingsPage() {
                 {/* 4. Admin IDs */}
                 <div className="p-6">
                   <label className="block text-sm font-semibold text-slate-700 mb-1.5">
-                    🔑 Birlamchi Admin Telegram ID lari
+                    Birlamchi Admin Telegram ID lari
                   </label>
                   <input
                     type="text"
@@ -1088,7 +1089,7 @@ export default function SettingsPage() {
         <div className="space-y-6 pt-2">
         <div>
           <h2 className="text-xl font-bold text-slate-900 flex items-center gap-2">
-            <span>🧠</span> AI Huquqshunos Ko'rsatmalari (Prompts)
+            AI Huquqshunos Ko'rsatmalari (Prompts)
           </h2>
           <p className="text-sm text-slate-500 mt-1">
             Sun'iy intellektning harakteri, huquqiy tahlili va savdo takliflarini sozlang.
@@ -1113,7 +1114,7 @@ export default function SettingsPage() {
               {/* O'zbekcha Persona Prompt */}
               <div className="p-6">
                 <label className="block text-sm font-semibold text-slate-700 mb-2">
-                  🇺🇿 O'zbekcha Huquqshunos Personasi (Bosh Ko'rsatma)
+                  O'zbekcha Huquqshunos Personasi (Bosh Ko'rsatma)
                 </label>
                 <textarea
                   rows={8}
@@ -1127,7 +1128,7 @@ export default function SettingsPage() {
               {/* Ruscha Persona Prompt */}
               <div className="p-6">
                 <label className="block text-sm font-semibold text-slate-700 mb-2">
-                  🇷🇺 Ruscha Huquqshunos Personasi (Bosh Ko'rsatma)
+                  Ruscha Huquqshunos Personasi (Bosh Ko'rsatma)
                 </label>
                 <textarea
                   rows={8}
@@ -1141,7 +1142,7 @@ export default function SettingsPage() {
               {/* O'zbekcha Audit Prompt */}
               <div className="p-6">
                 <label className="block text-sm font-semibold text-slate-700 mb-2">
-                  📄 Hujjatlarni Audit Qilish Ko'rsatmasi (O'zbekcha)
+                  Hujjatlarni Audit Qilish Ko'rsatmasi (O'zbekcha)
                 </label>
                 <textarea
                   rows={6}
@@ -1155,7 +1156,7 @@ export default function SettingsPage() {
               {/* Ruscha Audit Prompt */}
               <div className="p-6">
                 <label className="block text-sm font-semibold text-slate-700 mb-2">
-                  📄 Hujjatlarni Audit Qilish Ko'rsatmasi (Ruscha)
+                  Hujjatlarni Audit Qilish Ko'rsatmasi (Ruscha)
                 </label>
                 <textarea
                   rows={6}
@@ -1187,13 +1188,13 @@ export default function SettingsPage() {
           <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 animate-in fade-in zoom-in-95 duration-150">
             <div className="flex items-center justify-between pb-4 border-b border-slate-100">
               <h3 className="font-bold text-lg text-slate-900">
-                {editingAccess ? "✏️ Ruxsatni Tahrirlash" : "➕ Yangi Ruxsat / Rol Qo'shish"}
+                {editingAccess ? "Ruxsatni Tahrirlash" : "Yangi Ruxsat / Rol Qo'shish"}
               </h3>
-              <button
+              <button aria-label="Yopish"
                 onClick={() => setShowAccessModal(false)}
                 className="text-slate-400 hover:text-slate-600 text-xl font-bold px-2 py-1 rounded-lg"
               >
-                ✕
+                <X aria-hidden className="h-4 w-4" />
               </button>
             </div>
 
@@ -1219,9 +1220,9 @@ export default function SettingsPage() {
                   }
                   className="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm bg-white focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
                 >
-                  <option value="lawyer">👨‍⚖️ Huquqshunos (Lawyer — cheksiz savollar va mijozga javob)</option>
-                  <option value="group">👥 Bildirishnoma Guruhi (Yangi lidlar va to'lovlar guruhi)</option>
-                  <option value="admin">🔑 Admin Panel Ruxsati (Boshqaruv paneli administratori)</option>
+                  <option value="lawyer">Huquqshunos (Lawyer — cheksiz savollar va mijozga javob)</option>
+                  <option value="group">Bildirishnoma Guruhi (Yangi lidlar va to'lovlar guruhi)</option>
+                  <option value="admin">Admin Panel Ruxsati (Boshqaruv paneli administratori)</option>
                 </select>
               </div>
 
@@ -1276,7 +1277,6 @@ export default function SettingsPage() {
               {accessForm.role === "group" && (
                 <div className="p-4 bg-indigo-50/60 rounded-xl border border-indigo-200/80 space-y-3.5">
                   <div className="flex items-center gap-2">
-                    <span className="text-base">💬</span>
                     <div>
                       <h4 className="text-xs font-bold text-indigo-950 uppercase tracking-wider">
                         Telegram Forum Topiklari (Thread ID)
@@ -1291,7 +1291,7 @@ export default function SettingsPage() {
                     {/* Lead Topic ID */}
                     <div>
                       <label className="block text-xs font-semibold text-slate-800 mb-1 flex items-center gap-1.5">
-                        <span>📌</span> Leadlar Topik ID:
+                        Leadlar Topik ID:
                       </label>
                       <input
                         type="number"
@@ -1313,7 +1313,7 @@ export default function SettingsPage() {
                     {/* Contact Topic ID */}
                     <div>
                       <label className="block text-xs font-semibold text-slate-800 mb-1 flex items-center gap-1.5">
-                        <span>📞</span> Aloqa Topik ID:
+                        Aloqa Topik ID:
                       </label>
                       <input
                         type="number"
@@ -1335,7 +1335,7 @@ export default function SettingsPage() {
                     {/* Payment Topic ID */}
                     <div>
                       <label className="block text-xs font-semibold text-slate-800 mb-1 flex items-center gap-1.5">
-                        <span>💳</span> To&apos;lovlar Topik ID:
+                        To&apos;lovlar Topik ID:
                       </label>
                       <input
                         type="number"
@@ -1356,7 +1356,7 @@ export default function SettingsPage() {
                   </div>
 
                   <div className="p-2.5 bg-amber-50/90 border border-amber-200/90 rounded-lg text-[11px] text-amber-900 leading-snug">
-                    💡 <b>Topik ID sini qanday olish mumkin:</b> Telegram guruhdagi kerakli topik ustiga o&apos;ng tugmani bosib <b>«Copy Link»</b> qiling. Havola oxiridagi raqam (masalan: <code>t.me/c/1234567890/<b>45</b></code>) — topik ID si bo&apos;ladi. Agar topik ID kiritilmasa, ushbu turdagi xabarlar guruhga yuborilmaydi.
+                    <b>Topik ID sini qanday olish mumkin:</b> Telegram guruhdagi kerakli topik ustiga o&apos;ng tugmani bosib <b>«Copy Link»</b> qiling. Havola oxiridagi raqam (masalan: <code>t.me/c/1234567890/<b>45</b></code>) — topik ID si bo&apos;ladi. Agar topik ID kiritilmasa, ushbu turdagi xabarlar guruhga yuborilmaydi.
                   </div>
                 </div>
               )}

@@ -114,7 +114,7 @@ export default function QuizPage() {
         <div>
           <h1 className="text-2xl font-bold text-slate-900">Huquqiy testlar</h1>
           <p className="text-sm text-slate-500">
-            Botdagi «🎓 Huquqiy testlar» uchun savollar bazasi. Har bir savolda manba (qonun va modda) majburiy.
+            Botdagi «Huquqiy testlar» uchun savollar bazasi. Har bir savolda manba (qonun va modda) majburiy.
           </p>
         </div>
         <button
@@ -179,13 +179,13 @@ export default function QuizPage() {
                 <div className="min-w-0 flex-1">
                   <div className="text-sm font-medium text-slate-900">{q.question}</div>
                   <div className="mt-0.5 text-xs text-slate-500">
-                    📚 {q.subject}
-                    {q.topic && ` · ${q.topic}`} · {DIFFICULTY[q.difficulty]} · ✅ {q.correct_option} · 📖 {q.source}
+                    {q.subject}
+                    {q.topic && ` · ${q.topic}`} · {DIFFICULTY[q.difficulty]} · javob: {q.correct_option} · {q.source}
                   </div>
                   <div className="mt-0.5 text-xs text-slate-400">
                     Javoblar: {q.times_answered}
                     {q.times_answered > 0 && ` · to‘g‘ri ${Math.round((q.times_correct / q.times_answered) * 100)}%`}
-                    {q.open_reports > 0 && <span className="ml-2 text-red-600">⚠️ {q.open_reports} shikoyat</span>}
+                    {q.open_reports > 0 && <span className="ml-2 text-red-600">{q.open_reports} shikoyat</span>}
                     {!q.is_active && <span className="ml-2 text-amber-600">o‘chirilgan</span>}
                   </div>
                 </div>
@@ -221,9 +221,9 @@ export default function QuizPage() {
               <div key={r.id} className="rounded-xl border border-slate-200 bg-white p-4">
                 <div className="text-sm font-medium text-slate-900">{r.question.question}</div>
                 <div className="mt-1 text-xs text-slate-500">
-                  To‘g‘ri javob: {r.question.correct_option}) {r.question[`option_${r.question.correct_option.toLowerCase()}` as "option_a"]} · 📖 {r.question.source}
+                  To‘g‘ri javob: {r.question.correct_option}) {r.question[`option_${r.question.correct_option.toLowerCase()}` as "option_a"]} · {r.question.source}
                 </div>
-                {r.comment && <div className="mt-1 text-xs text-slate-600">💬 {r.comment}</div>}
+                {r.comment && <div className="mt-1 text-xs text-slate-600">{r.comment}</div>}
                 <div className="mt-3 flex gap-2 text-xs">
                   <button onClick={() => setEditing({ id: r.question.id, form: toInput(r.question) })} className="rounded-lg bg-indigo-600 px-3 py-1.5 font-medium text-white hover:bg-indigo-700">
                     Savolni tuzatish
